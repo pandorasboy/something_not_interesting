@@ -5,6 +5,10 @@
 #include <fstream>
 #include <set>
 #include <sys/stat.h>
+#include <mutex>
+#include <unistd.h>
+#include <fcntl.h>
+#include "music_preview_dex.hpp"
 
 namespace music_android {
 music_preview::Preview preview;
@@ -17,6 +21,8 @@ namespace {
 constexpr const char* kHelper="com.osgtqol.music.MusicImportActivity";
 constexpr size_t kMaxFile=12+168*4096+9;
 constexpr size_t kMaxSongs=64;
+std::mutex helperMutex;
+jclass helperClass=nullptr;
 struct Jni {
     JavaVM* vm=game::GameHarness::get().getJavaVM();
     JNIEnv* e=nullptr;
@@ -42,16 +48,69 @@ struct Jni {
     }
     jclass helper(jobject a) {
         if(!a||!ok()) return nullptr;
+        std::lock_guard<std::mutex> lock(helperMutex);
+        if(helperClass)return helperClass;
         jclass ac=e->GetObjectClass(a);
         jmethodID get=e->GetMethodID(ac,"getClassLoader","()Ljava/lang/ClassLoader;");
-        if(!ok()||!get) return nullptr;
-        jobject loader=e->CallObjectMethod(a,get);
-        if(!ok()||!loader) return nullptr;
+        if(!ok()||!get)return nullptr;
+        jobject parent=e->CallObjectMethod(a,get);
+        if(!ok()||!parent)return nullptr;
+        jobject loader=nullptr;
+        jclass dex=e->FindClass("dalvik/system/InMemoryDexClassLoader");
+        if(ok()&&dex) {
+            jmethodID ctor=e->GetMethodID(dex,"<init>","(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V");
+            if(ok()&&ctor) {
+                jobject buf=e->NewDirectByteBuffer(const_cast<unsigned char*>(kMusicPreviewDex),sizeof(kMusicPreviewDex));
+                if(ok()&&buf) {loader=e->NewObject(dex,ctor,buf,parent);if(!ok())loader=nullptr;}
+            }
+        }
+        if(!loader) {
+            // Android 21-25 fallback: private, read-only code-cache DEX.
+            jmethodID cache=e->GetMethodID(ac,"getCodeCacheDir","()Ljava/io/File;");
+            if(!ok()||!cache)return nullptr;
+            jobject dir=e->CallObjectMethod(a,cache);
+            if(!ok()||!dir)return nullptr;
+            jclass fc=e->GetObjectClass(dir);
+            jmethodID abs=e->GetMethodID(fc,"getAbsolutePath","()Ljava/lang/String;");
+            if(!ok()||!abs)return nullptr;
+            auto js=static_cast<jstring>(e->CallObjectMethod(dir,abs));
+            if(!ok()||!js)return nullptr;
+            const char* raw=e->GetStringUTFChars(js,nullptr);
+            if(!raw){ok();return nullptr;}
+            std::string cachePath(raw);e->ReleaseStringUTFChars(js,raw);
+            std::string path=cachePath+"/qol-music-XXXXXX";
+            std::vector<char> name(path.begin(),path.end());name.push_back(0);
+            int fd=mkstemp(name.data());if(fd<0)return nullptr;
+            bool good=fchmod(fd,S_IRUSR)==0;
+            size_t pos=0;
+            while(good&&pos<sizeof(kMusicPreviewDex)) {
+                auto n=write(fd,kMusicPreviewDex+pos,sizeof(kMusicPreviewDex)-pos);
+                if(n<=0)good=false;else pos+=static_cast<size_t>(n);
+            }
+            if(close(fd)!=0)good=false;
+            std::string dexPath=std::string(name.data())+".dex";
+            if(good&&rename(name.data(),dexPath.c_str())!=0)good=false;
+            if(!good){unlink(name.data());return nullptr;}
+            dex=e->FindClass("dalvik/system/DexClassLoader");
+            if(!ok()||!dex){unlink(dexPath.c_str());return nullptr;}
+            jmethodID ctor=e->GetMethodID(dex,"<init>","(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/ClassLoader;)V");
+            if(!ok()||!ctor){unlink(dexPath.c_str());return nullptr;}
+            jstring file=e->NewStringUTF(dexPath.c_str()),cacheDir=e->NewStringUTF(cachePath.c_str());
+            if(!ok()||!file||!cacheDir){unlink(dexPath.c_str());return nullptr;}
+            loader=e->NewObject(dex,ctor,file,cacheDir,nullptr,parent);
+            if(!ok()||!loader){unlink(dexPath.c_str());return nullptr;}
+        }
         jclass lc=e->GetObjectClass(loader);
         jmethodID load=e->GetMethodID(lc,"loadClass","(Ljava/lang/String;)Ljava/lang/Class;");
-        if(!ok()||!load) return nullptr;
+        if(!ok()||!load)return nullptr;
         auto c=static_cast<jclass>(e->CallObjectMethod(loader,load,e->NewStringUTF(kHelper)));
-        return ok()?c:nullptr;
+        if(!ok()||!c)return nullptr;
+        jmethodID install=e->GetStaticMethodID(c,"install","(Landroid/content/Context;)V");
+        if(!ok()||!install)return nullptr;
+        e->CallStaticVoidMethod(c,install,a);
+        if(!ok())return nullptr;
+        helperClass=static_cast<jclass>(e->NewGlobalRef(c));
+        return ok()?helperClass:nullptr;
     }
 };
 std::string folder() {
@@ -85,7 +144,7 @@ bool prepareAudio() {
     }
     if(paths.empty()) {status="No playable notes";return false;}
     Jni j; jobject a=j.app(); jclass c=j.helper(a);
-    if(!c) {status="Install MusicImportActivity in the APK";return false;}
+    if(!c) {status="Embedded music helper unavailable";return false;}
     jclass sc=j.e->FindClass("java/lang/String");
     if(!j.ok()||!sc) return false;
     jobjectArray arr=j.e->NewObjectArray(static_cast<jsize>(paths.size()),sc,nullptr);
@@ -129,13 +188,14 @@ bool extension(const std::string& name) {
     return ext==".gmsf";
 }
 }
+void initialize() {Jni j; j.helper(j.app());}
 bool openPicker() {
     Jni j; jobject a=j.app(); jclass c=j.helper(a);
-    if(!c) {status="Install MusicImportActivity in the APK";return false;}
+    if(!c) {status="Embedded music helper unavailable";return false;}
     jmethodID m=j.e->GetStaticMethodID(c,"openPicker","(Landroid/content/Context;)Z");
     if(!j.ok()||!m)return false;
     bool r=j.e->CallStaticBooleanMethod(c,m,a);
-    if(!j.ok()||!r) {status="Could not open document picker";return false;}
+    if(!j.ok()||!r) {status="Could not open document picker (activity not ready)";return false;}
     status="Select a GMSF file";return true;
 }
 void refreshSongs() {

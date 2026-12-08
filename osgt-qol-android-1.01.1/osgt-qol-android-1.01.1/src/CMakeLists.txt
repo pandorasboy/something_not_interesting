@@ -92,7 +92,13 @@ endif()
 
 configure_file(version.h.in "${CMAKE_CURRENT_BINARY_DIR}/version.h" @ONLY)
 
+set(MUSIC_BRIDGE_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/../build/music-preview/music_preview_dex.hpp")
+if(NOT EXISTS "${MUSIC_BRIDGE_HEADER}")
+    message(FATAL_ERROR "Run bash mod-assets/music-preview/build-bridge.sh before configuring")
+endif()
+
 target_include_directories(${PROJECT_NAME} PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../build/music-preview"
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}
 )

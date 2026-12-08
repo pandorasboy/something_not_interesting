@@ -1,4 +1,5 @@
 #include "game/game.hpp"
+#include "game/music_preview_android.hpp"
 #include "game/local_wardrobe.hpp"
 #include "patch/patch.hpp"
 #include "utils/utils.hpp"
@@ -22,6 +23,7 @@ void setup(JavaVM* vm)
     auto& events = game::EventsAPI::get();
 
     game.initialize(vm);
+    music_android::initialize();
     game.resolveSharedSigs();
 
     // Do what we do on PC and kill one of the LogMsg spammers.

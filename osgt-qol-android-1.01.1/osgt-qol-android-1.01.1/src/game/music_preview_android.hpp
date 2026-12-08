@@ -9,6 +9,7 @@ extern size_t selected;
 extern int originX, originY;
 extern std::string status;
 extern bool preparing;
+void initialize();
 bool openPicker();
 void refreshSongs();
 void select(size_t i,const void* world);
