@@ -8,10 +8,7 @@ import java.lang.ref.WeakReference;
 import java.io.FilenameFilter;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
-import android.media.AudioAttributes;
-import android.media.SoundPool;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
@@ -20,9 +17,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Locale;
 
 public final class MusicImportActivity extends Fragment {
@@ -147,54 +141,4 @@ public final class MusicImportActivity extends Fragment {
         if(!any)throw new IOException("Empty song");
     }
 
-    // Independent local SoundPool; never use game networking or world music state.
-    private static SoundPool pool;
-    private static final HashMap<String,Integer> samples=new HashMap<>();
-    private static final HashSet<Integer> pending=new HashSet<>();
-    private static final ArrayList<File> temporary=new ArrayList<>();
-    private static boolean failed;
-    public static synchronized boolean prepareAudio(Context context,String[] paths) {
-        stopAudio();
-        if(paths.length==0||paths.length>512)return false;
-        try {
-            pool=new SoundPool.Builder().setMaxStreams(70).setAudioAttributes(
-                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()).build();
-            pool.setOnLoadCompleteListener(new SoundPool.OnLoadCompleteListener(){ public void onLoadComplete(SoundPool source,int id,int status){
-                synchronized(MusicImportActivity.class){
-                    if(source!=pool)return;
-                    pending.remove(id);if(status!=0)failed=true;
-                }
-            }});
-            for(String path:paths) {
-                if(!path.matches("audio/notes/[a-z_]+[0-9]+\\.wav"))throw new IOException("Invalid audio path");
-                int id;
-                try(AssetFileDescriptor afd=context.getAssets().openFd(path)) {id=pool.load(afd,1);}
-                catch(IOException ex) {
-                    File f=File.createTempFile("qol-note-",".wav",context.getCacheDir());temporary.add(f);
-                    try(InputStream in=context.getAssets().open(path);FileOutputStream out=new FileOutputStream(f)){
-                        byte[] buf=new byte[8192];int n,total=0;
-                        while((n=in.read(buf))!=-1){total+=n;if(total>2*1024*1024)throw new IOException("Audio asset too large");out.write(buf,0,n);}
-                    }
-                    id=pool.load(f.getAbsolutePath(),1);
-                }
-                if(id==0)throw new IOException("Cannot load note");
-                samples.put(path,id);pending.add(id);
-            }
-            return true;
-        } catch(IOException|RuntimeException e) {stopAudio();return false;}
-    }
-    public static synchronized int audioReady() {
-        return pool==null||failed?-1:pending.isEmpty()?1:0;
-    }
-    public static synchronized void playNote(String path,float gain) {
-        if(pool==null||failed||!pending.isEmpty())return;
-        Integer id=samples.get(path);if(id==null)return;
-        float v=.25f*Math.max(0,Math.min(1,gain));pool.play(id,v,v,1,0,1);
-    }
-    public static synchronized void stopAudio() {
-        if(pool!=null){pool.release();pool=null;}
-        samples.clear();pending.clear();failed=false;
-        for(File f:temporary)f.delete();temporary.clear();
-    }
 }

@@ -1,5 +1,7 @@
 #include "music_preview_android.hpp"
 #include "game/game.hpp"
+#include "game/signatures.hpp"
+#include "game/struct/components/gamelogic.hpp"
 #include <chrono>
 #include <dirent.h>
 #include <fstream>

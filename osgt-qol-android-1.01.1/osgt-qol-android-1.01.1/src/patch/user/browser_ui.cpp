@@ -1663,7 +1663,7 @@ void updateMusic() {
         killChatInput(false);
         if(find("ConsoleInputBG")||find("ConsoleInputBox"))return;
     }
-    if(menuOpen()||editor) {musicRequestWorld=nullptr;return;}
+    if(menuOpen()||editor)return;
     musicRequestWorld=nullptr;
     Entity* parent=find("GUI");if(!parent)return;
     if(music_android::preview.world!=current) {
