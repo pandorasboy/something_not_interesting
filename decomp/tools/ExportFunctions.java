@@ -32,9 +32,10 @@ public class ExportFunctions extends GhidraScript {
     }
     @Override public void run() throws Exception {
         String[] args = getScriptArgs();
-        if (args.length != 1) throw new IllegalArgumentException("Specify output directory");
+        if (args.length < 1 || args.length > 2) throw new IllegalArgumentException("Specify output directory [fixture SHA-256]");
+        String expected = args.length == 2 ? args[1] : EXPECTED;
         String hash = currentProgram.getExecutableSHA256();
-        if (!EXPECTED.equalsIgnoreCase(hash)) throw new IllegalArgumentException("ELF SHA-256 mismatch: " + hash);
+        if (!expected.equalsIgnoreCase(hash)) throw new IllegalArgumentException("ELF SHA-256 mismatch: " + hash);
         Path root = Paths.get(args[0]).toAbsolutePath();
         Files.createDirectories(root);
         String identity = "sha256=" + hash + "\nghidra=" + Application.getApplicationVersion() +
@@ -48,6 +49,14 @@ public class ExportFunctions extends GhidraScript {
         long done = 0, failed = 0, skipped = 0;
         try {
             if (!iface.openProgram(currentProgram)) throw new IllegalStateException("Decompiler initialization failed");
+            StringBuilder plan = new StringBuilder();
+            FunctionIterator planned = currentProgram.getFunctionManager().getFunctions(true);
+            while (planned.hasNext()) {
+                monitor.checkCancelled();
+                Function f = planned.next();
+                if (!f.isExternal()) plan.append(f.getEntryPoint()).append('\n');
+            }
+            atomic(root.resolve("planned-addresses.txt"), plan.toString());
             FunctionIterator it = currentProgram.getFunctionManager().getFunctions(true);
             while (it.hasNext()) {
                 monitor.checkCancelled();

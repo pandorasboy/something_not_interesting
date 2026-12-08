@@ -42,3 +42,7 @@ See [manual/audio-renderer-002.md](manual/audio-renderer-002.md). Six additional
 ## Next resume task
 
 Continue with WorldRenderer::AdvanceSong (0xd699e4, 9348 bytes); divide its control flow into staff traversal, tile classification, note dispatch and state mutation, verifying rather than assuming these stages. Then lift AudioManagerAndroid::Preload (0x9ee918, 3764 bytes) and Play (0x9ef7cc, 4332 bytes). Cross-check field names against existing headers. The exact binary is still required; its hash was reverified in batch 002. Ghidra is unavailable and an attempted GitHub download failed DNS resolution. No automated export was performed. Update this checkpoint after each batch.
+
+## Automated full-decompilation milestone (runner setup)
+
+Added a GitHub Actions workflow for headless Ghidra 12.1.4, a genuine AArch64 fixture smoke test, SHA-256-gated input download, per-function export checkpoints, exact coverage accounting and compressed artifacts. This supersedes manual tiny batches as the primary approach. The workflow requires the repository Actions secret GT403_BINARY_URL to provide a runner-accessible authorized copy of the exact ELF. The public repository does not contain the original library, and the local chat upload is not directly transferable to the hosted runner through the available GitHub connector. Full export is therefore blocked until the secret is configured. No full-binary results or smoke-test success are claimed until the GitHub run is inspected. See README for invocation, output visibility and retention.
