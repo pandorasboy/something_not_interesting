@@ -8,13 +8,15 @@ This repository contains the modified native source and build inputs. Unchanged 
 2. Download the libosgtqol-403-music-preview artifact and extract libosgtqol.so.
 3. Select the original Growtopia 4.03 ARM64 APK and libosgtqol.so in [GrowSlopPatcher](https://github.com/cernodile/GrowSlopPatcher), patch, then install the resulting APK.
 
-There is only one deliverable, libosgtqol.so. The Android picker/audio helper is compiled to DEX at build time and embedded in the ELF; it is loaded by the native library at runtime. No extra APK files, manifest changes, additional native libraries or custom patcher are required.
+There is only one deliverable, libosgtqol.so. The Android document-picker helper is compiled to DEX at build time and embedded in the ELF; it is loaded by the native library at runtime. No extra APK files, manifest changes, additional native libraries or custom patcher are required.
 
 ## Music Preview
 
 Import a .GMSF from the start menu Options, then enter a world and type /music. Playback and sheet preview are independent and local-only. The import is saved in private app storage. The in-game world is not changed.
 
-Experimental: runtime picker lifecycle, note assets, rendering and packet isolation still require testing on an original 4.03 ARM64 client.
+The BPM field accepts 20–200; Apply BPM updates playback in place and Reset BPM restores the imported tempo. The only preview commands are the 4.03-native /items, /effects, /weather, and /music. Newer-client catalogs, bundled texture tooling and carrier previews are not included.
+
+Regular world music: a guarded native FindMusic cache reuses sheet-discovery results on stable tilemaps, invalidates on map/revision changes and periodically revalidates. It does not replace native audio scheduling. Preview note columns are pre-indexed. Native symbol availability, actual timing improvements, picker lifecycle, rendering and packet isolation still require testing on an original 4.03 ARM64 client.
 
 ## Local build
 

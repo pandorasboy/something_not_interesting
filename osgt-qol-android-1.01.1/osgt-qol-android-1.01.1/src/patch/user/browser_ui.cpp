@@ -1502,13 +1502,19 @@ void layoutMusicPanel(Entity* dialog) {
     const size_t start=musicPage*kMusicPageSize;
     const size_t count=std::min(kMusicPageSize,music_android::songs.size()-std::min(start,music_android::songs.size()));
     const bool paged=musicPages()>1;
-    // Title/BPM, four control rows, checkbox, status, list heading,
+    // Title, native BPM input, two control rows, checkbox, status, list heading,
     // optional page controls and only as many song rows as actually exist.
     const size_t rows=7+std::max<size_t>(1,count)+(paged?1:0);
     const float panelH=2*pad+rows*row+(rows-1)*gap;
     Entity* bpmInput=find("input_string|music_bpm",dialog);
+    Entity* bpmParent=bpmInput?bpmInput->GetParent():nullptr;
+    // Detach before the picker disables the native scroll's input controls.
+    const bool detached=bpmParent&&n.remove(bpmParent,bpmInput,false);
     Entity* panel=pickerPanel(dialog,W-pad-panelW,H*.095f,panelW,panelH);
-    if(!panel)return;
+    if(!panel) {
+        if(detached)bpmParent->AddEntity(bpmInput);
+        return;
+    }
     musicScale=n.enforceFont(1,1.f,23.f);
     if(auto* measure=real::CreateTextLabelEntity(panel,"QolMusicMeasure",0,0,"Show sheets: OFF")) {
         const char* controls[]={"Show sheets: OFF","Playback: OFF","Reset BPM","Music Preview","Apply BPM","Next page","Previous page"};
@@ -1542,7 +1548,7 @@ void layoutMusicPanel(Entity* dialog) {
     text("QolMusicTitle","`oMusic Preview",pad,y);
     button("button_cancel","Close",pad+half+gap,y,half);
     y+=row+gap;
-    if(bpmInput&&bpmInput->GetParent()&&n.remove(bpmInput->GetParent(),bpmInput,false)) {
+    if(detached) {
         panel->AddEntity(bpmInput);
         set(bpmInput,"alpha",Variant(1.f));
         set(bpmInput,"alignment",Variant(uint32_t(ALIGNMENT_UPPER_LEFT)));

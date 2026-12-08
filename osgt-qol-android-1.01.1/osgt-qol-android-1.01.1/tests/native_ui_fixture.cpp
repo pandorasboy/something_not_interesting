@@ -44,7 +44,6 @@ void* stockLocalAvatar=reinterpret_cast<void*>(1);
 int punchEffect=-1;
 bool nativeKeyboard=false;
 game::local_wardrobe::Selection wardrobeFixtureSlots{};
-int fixtureImportedClothing=0;
 int weatherRenderer=0, weatherResets=0, previewWeatherId=-1, avatarIconUpdates=0;
 bool weatherApplySucceeds=true, weatherDialogCancelled=false;
 std::string previewWeatherParameter;
@@ -295,10 +294,6 @@ void bind(){
   slot=slot==id?0:id;
   return true;
  };
- n.importedClothingCarrier=+[](int id){return id==16468 ? 46 : id==16576 ? 350 : id==5078 ? 92 : 0;};
- n.importedClothingSelected=+[](int id){return fixtureImportedClothing==id;};
- n.importedClothingIcon=n.wardrobeIcon;
- n.toggleImportedClothing=+[](int id){fixtureImportedClothing=fixtureImportedClothing==id ? 0 : id;return true;};
  n.wardrobeSelected=+[](int id){
   if (id==3774) return wardrobeFixtureSlots[4]==id;
   return wardrobeFixtureSlots[5]==id || wardrobeFixtureSlots[6]==id;
@@ -310,7 +305,6 @@ void bind(){
  n.nativeUI=+[](){return nativeKeyboard;};
  n.worldRenderer=+[]()->void*{return &weatherRenderer;};
  n.weatherRevision=+[](void*,const void*){return stockBackgroundRevision;};
- n.importedWeatherAvailable=+[](int id){return id==game::local_weather::kParadiseCity;};
  n.resetWeather=+[](void* renderer){
   assert(renderer==&weatherRenderer);
   ++weatherResets;
@@ -946,10 +940,8 @@ int main(){
   assert(sentPacket==beforeWeatherPacket && !localPreviewDialog);
   nativeKeyboard=true;
   tick();
-  assert(!localPreviewDialog && weatherRequest.id==kOpenWeatherDialog);
-  nativeKeyboard=false;
-  tick();
   assert(localPreviewDialog && weatherStatus()=="Picker - dialog ready" && weatherActivations==0);
+  nativeKeyboard=false;
   testPickerWorldTouches(false);
   testPickerControls();
   const Box first=box(find("_button_qol_weather_1",localPreviewDialog));
@@ -979,9 +971,7 @@ int main(){
   assert(localPreviewDialog && localPreviewDialog->GetName()=="GenericDialogClosing");
   if (Entity* panel=find("QolPickerPanel",localPreviewDialog)) {
    assert(pickerCloses>0 && panel->GetVar("alpha")->GetFloat()==0.f);
-   Entity* label=find(importedCatalog==ImportedCatalog::Clothing ? "ImportedDetail" :
-       importedCatalog!=ImportedCatalog::None ? "ImportedTitle" :
-       punchEffectsDialog ? "EffectsTitle" : wardrobeDialog ? "QolWardrobeDetail" : "WeatherTitle",panel);
+   Entity* label=find(punchEffectsDialog ? "EffectsTitle" : wardrobeDialog ? "QolWardrobeDetail" : "WeatherTitle",panel);
    assert(label && label->GetVar("alpha")->GetFloat()==0.f);
   }
   remove(localPreviewDialog->GetParent(),localPreviewDialog,true);
@@ -1075,9 +1065,11 @@ int main(){
  tick();
  assert(weatherResets==2 && weatherStatus()=="Server weather - no local preview active");
  weatherApplySucceeds=true;
+ nativeKeyboard=true;
  sendPacket(2,"action|input\n|text|/items",&peer);
  assert(sentPacket==beforeWeatherPacket);
  tick();
+ nativeKeyboard=false;
  assert(localPreviewDialog && wardrobeDialog && wardrobeSlot==0);
  const Box panel=box(find("QolPickerPanel",localPreviewDialog));
  assert(std::abs(panel.l-W*.5f)<.01f && panel.r<=W && panel.b<=H);
@@ -1158,7 +1150,7 @@ int main(){
  clickWeatherButton("_button_qol_items_reset");
  tick();
  assert(localPreviewDialog && wardrobeChoice==0 && wardrobeResets==1 && wardrobeFixtureSlots[4]==0);
- assert(previewPreference(kItemsSelection)=="0 0 0 0 0 0 0 0 0 0 ");
+ assert(previewPreference(kItemsSelection)=="0 0 0 0 0 0 0 0 0 ");
  set(pref(kKeepItems),Variant(uint32_t(0)));
  set(pref(kKeepWeather),Variant(uint32_t(0)));
  clickWeatherButton("button_cancel");
@@ -1167,10 +1159,8 @@ int main(){
  sendPacket(2,"action|input\ntext|/effects\n",&peer);
  nativeKeyboard=true;
  tick();
- assert(!localPreviewDialog);
- nativeKeyboard=false;
- tick();
  assert(localPreviewDialog && punchEffectsDialog && wardrobePage==0);
+ nativeKeyboard=false;
  testPickerWorldTouches(true);
  const auto expectedScale=find("_button_qol_effects_0",localPreviewDialog)->GetVar("fixtureFontScale")->GetFloat();
  const Box effectPanel=box(find("QolPickerPanel",localPreviewDialog));
@@ -1220,110 +1210,12 @@ int main(){
  }
  assert(camera.shift(&app,false,W*.80f,W,now)==0.f);
  assert(camera.shift(&peer,true,W*.80f,W,now)==0.f);
- const auto legacyChoices=n.wardrobeChoices;
- n.wardrobeChoices=+[](){
-  return std::vector<game::local_wardrobe::Choice>{{16578,0,"Immortal Giant Eye Head"},{16576,6,"Wrong name"}};
- };
- n.standaloneEffectKey=+[](int id,const char* script)->std::string {
-  if ((id==16426 || id==15788) && *script) return script;
-  return id==16578 && !*script ? "eye-beam" : "";
- };
- n.selectedStandaloneEffect=+[](){return punchEffect;};
- n.selectConfiguredEffect=+[](int id){punchEffect=id;return true;};
- sendPacket(2,"action|input\n|text|/items2\n",&peer);
- nativeKeyboard=true;
- tick();
- assert(!localPreviewDialog);
- nativeKeyboard=false;
- tick();
- assert(importedCatalog==ImportedCatalog::Clothing && importedRows.size()==479);
- auto* hatHit=find("_button_qol_import_16468",localPreviewDialog);
- assert(hatHit && hatHit->GetVar("text")->GetString().empty());
- auto* hatIcon=find("WardrobeIcon",hatHit->GetParent());
- assert(hatIcon);
- auto* hatFrame=hatIcon->GetComponentByName("ItemRender");
- assert(hatFrame && hatFrame->GetVar("fixtureItemBox")->GetUINT32()==kBlueItemBox);
- const auto preHatOutfit=wardrobeFixtureSlots;
- clickWeatherButton("_button_qol_import_16468");
- tick();
- assert(fixtureImportedClothing==16468 && wardrobeFixtureSlots==preHatOutfit);
- assert(hatFrame->GetVar("fixtureItemBox")->GetUINT32()==kGreenItemBox);
- assert(find("ImportedDetail",localPreviewDialog)->GetVar("text")->GetString()=="`2Sad Jester Cap");
- clickWeatherButton("_button_qol_import_16468");
- tick();
- assert(fixtureImportedClothing==0 && wardrobeFixtureSlots==preHatOutfit);
- assert(hatFrame->GetVar("fixtureItemBox")->GetUINT32()==kBlueItemBox);
- clickWeatherButton("_button_qol_import_16578");
- tick();
- assert(wardrobeChoice==16578);
- clickWeatherButton("_button_qol_import_slot_6");
- finishWeatherDialog();
- assert(wardrobeSlot==6 && importedPage==0);
- clickWeatherButton("_button_qol_import_16576");
- tick();
- assert(fixtureImportedClothing==16576 && find("ImportedDetail",localPreviewDialog)->GetVar("text")->GetString()==
-        "`2Immortal Razor Wings");
- clickWeatherButton("_button_qol_import_slot_9");
- finishWeatherDialog();
- tick();
- assert(wardrobeSlot==9 && importedRows.size()==47);
- clickWeatherButton("_button_qol_import_next");
- finishWeatherDialog();
- tick();
- clickWeatherButton("_button_qol_import_5078");
- tick();
- assert(fixtureImportedClothing==5078);
- clickWeatherButton("button_cancel");
- finishWeatherDialog();
- n.wardrobeChoices=legacyChoices;
-
- sendPacket(2,"action|input\ntext|/effects2",&peer);
- tick();
- assert(importedCatalog==ImportedCatalog::Effects && importedRows.size()==2);
- assert(importedRows.front().name=="Sword Slash");
- const auto effectOutfit=wardrobeFixtureSlots;
- const auto previousClothes=fixtureImportedClothing;
- clickWeatherButton("_button_qol_import_16426");
- tick();
- assert(punchEffect==16426 && effectOutfit==wardrobeFixtureSlots && previousClothes==fixtureImportedClothing);
- assert(find("_button_qol_import_16426",localPreviewDialog)->GetVar("text")->GetString()=="`2Sword Slash`o");
- clickWeatherButton("_button_qol_import_82114");
- tick();
- assert(punchEffect==82114 && effectOutfit==wardrobeFixtureSlots && previousClothes==fixtureImportedClothing);
- clickWeatherButton("_button_qol_import_reset");
- tick();
- assert(punchEffect==-1);
- clickWeatherButton("button_cancel");
- finishWeatherDialog();
-
- sendPacket(2,"action|input\n|text|/weather2",&peer);
- tick();
- assert(importedCatalog==ImportedCatalog::Weather && importedRows.size()==52);
- clickWeatherButton("_button_qol_import_16406");
- tick();
- assert(previewWeatherId==game::local_weather::kParadiseCity);
- assert(weatherStatus().find("Paradise City")==0);
- clickWeatherButton("_button_qol_import_15802");
- assert(find("ImportedDetail",localPreviewDialog)->GetVar("text")->GetString()==
-        "`oThis entry needs newer client support");
- while(!find("_button_qol_import_3694",localPreviewDialog)) {
-  clickWeatherButton("_button_qol_import_next");
-  finishWeatherDialog();
+ // Removed 5.62 commands must no longer dispatch local preview dialogs.
+ for(const char* command:{"/items2","/effects2","/weather2","/transform2"}) {
+  const std::string packet=std::string("action|input\ntext|")+command;
+  sendPacket(2,packet,&peer);tick();
+  assert(!localPreviewDialog && sentPacket==packet);
  }
- clickWeatherButton("_button_qol_import_3694");
- finishWeatherDialog();
- assert(weatherForm==game::local_weather::kHeatwave);
- clickWeatherButton("_button_qol_weather_list");
- finishWeatherDialog();
- assert(importedCatalog==ImportedCatalog::Weather && find("_button_qol_import_3694",localPreviewDialog));
- clickWeatherButton("button_cancel");
- finishWeatherDialog();
- sendPacket(2,"action|input\ntext|/weather",&peer);
- tick();
- assert(importedCatalog==ImportedCatalog::None && find("_button_qol_weather_1",localPreviewDialog));
- clickWeatherButton("button_cancel");
- finishWeatherDialog();
- assert(sentPacket==beforeWeatherPacket && avatarIconUpdates==0);
  if (n.component(grab,kChatInterpolator,false)) {advanceChatTween(1);tick();}
  // The real Options entry and reset are inside scroll content, never on-world.
  auto* opt=add(find("GUI"),"OptionsMenu",0,0,W,H);auto* content=add(opt,"scroll_child",0,0,W,H);
