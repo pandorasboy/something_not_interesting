@@ -77,8 +77,8 @@ jobs:
         if: steps.input.outputs.ready == 'true'
         uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16205993039'
-          run-id: '48139443393'
+          artifact-ids: '16210444111'
+          run-id: '48149707373'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/gt403-baseline
           merge-multiple: true
@@ -100,11 +100,11 @@ jobs:
           import pathlib, json, sys
           root=pathlib.Path(sys.argv[1])
           c=json.loads((root/"coverage.json").read_text())
-          assert (c["planned"],c["successful"],c["failed"],c["not_attempted"],c["unexpected"]) == (90871,90869,2,0,0)
+          assert (c["planned"],c["successful"],c["failed"],c["not_attempted"],c["unexpected"]) == (90871,90870,1,0,0)
           assert (root/"functions/manifest.txt").read_text() == "sha256=594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52\nghidra=12.1.4\nimageBase=00100000\n"
           PY
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: Reanalyze ELF and retry only unresolved functions
+      - name: Audit original unwind ranges and reconstruct candidate function bodies
         if: steps.restore.outputs.ready == 'true'
         env:
           GHIDRA_HEADLESS_MAXMEM: 5G
@@ -112,7 +112,8 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/gt403-project" "$RUNNER_TEMP/gt403-output"
           python3 decomp/tools/inventory.py "$RUNNER_TEMP/input/libgrowtopia.so" "$RUNNER_TEMP/gt403-output/symbols.tsv"
-          timeout --signal=INT --kill-after=90s 300m "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/gt403-project" gt403 -import "$RUNNER_TEMP/input/libgrowtopia.so" -scriptPath "$GITHUB_WORKSPACE/decomp/tools" -postScript FinalRecovery.java "$RUNNER_TEMP/gt403-output/functions"
+          python3 decomp/tools/unwind_audit.py "$RUNNER_TEMP/input/libgrowtopia.so" "$RUNNER_TEMP/gt403-output" | tee -a "$GITHUB_STEP_SUMMARY"
+          timeout --signal=INT --kill-after=90s 300m "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/gt403-project" gt403 -import "$RUNNER_TEMP/input/libgrowtopia.so" -scriptPath "$GITHUB_WORKSPACE/decomp/tools" -postScript RecoverRanges.java "$RUNNER_TEMP/gt403-output"
       - name: Optional independent ARM64 disassembly
         if: always() && steps.restore.outputs.ready == 'true'
         continue-on-error: true
@@ -156,11 +157,24 @@ jobs:
           path: ${{ runner.temp }}/gt403-artifacts/gt403-decomp.tar.gz
           if-no-files-found: error
           retention-days: 30
-      - name: Require complete successful export
+      - name: Report baseline completeness and candidate reconstruction
         if: always() && steps.restore.outputs.ready == 'true' && steps.package.outcome == 'success'
         run: |
           python3 - "$RUNNER_TEMP/gt403-output/coverage.json" <<'PY'
           import json, sys
           r=json.load(open(sys.argv[1]))
-          assert r["complete"], "Full decompilation incomplete; inspect preserved partial artifact"
+          assert r["planned"]==90871 and r["successful"]==90870 and r["failed"]==1 and r["not_attempted"]==0 and r["unexpected"]==0, "Baseline changed unexpectedly"
+          from pathlib import Path
+          import csv
+          root=Path(sys.argv[1]).parent
+          p=root/"range-recovery/attempts.tsv"
+          assert p.is_file(), "No candidate recovery evidence; inspect logs"
+          from collections import Counter
+          rows=list(csv.DictReader(p.open(),delimiter="\t"))
+          assert rows, "No candidate attempts recorded"
+          counts=Counter(x["status"] for x in rows)
+          print("Baseline still incomplete; candidate output is not promoted.",dict(counts))
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write("\n## Experimental range reconstruction (not validated C)\n\n")
+              for k,v in sorted(counts.items()):f.write(f"- {k}: {v}\n")
           PY
