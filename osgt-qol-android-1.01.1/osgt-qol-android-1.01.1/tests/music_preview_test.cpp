@@ -1,4 +1,5 @@
 #include "game/music_preview.hpp"
+#include "game/stock_music_403.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -16,6 +17,27 @@ static std::vector<uint8_t> fixture() {
     b.insert(b.end(),{77,69,84,65,0,70,83,77,71}); return b;
 }
 int main(int argc,char** argv) {
+    using stock_music_403::correctedAccumulator;
+    assert(std::abs(correctedAccumulator(.030f,.1f,20,10.)-.020f)<.00001f);
+    assert(std::abs(correctedAccumulator(.030f,.1f,20,50.)-.060f)<.00001f);
+    assert(correctedAccumulator(.030f,.1f,20,500.)==.030f);
+    // Test that the effective accumulated time follows actual elapsed time,
+    // even when the game delta uses a moving average.
+    float acc=0;double total=0;
+    for(int i=0;i<60;++i) {
+        const double elapsed=(i%3==0)?28.:10.;
+        acc=correctedAccumulator(acc,.1f,16,elapsed)+.016f;
+        total+=elapsed*.001;
+    }
+    assert(std::abs(acc-total)<.00001);
+    stock_music_403::PathCache paths;int resolves=0;
+    auto resolver=[&]{++resolves;return std::string("resolved");};
+    assert(stock_music_403::isSheetNote("audio/notes/piano_20.wav"));
+    assert(!stock_music_403::isSheetNote("audio/punch.wav"));
+    assert(paths.get("audio/notes/piano_20.wav",100.,resolver)=="resolved");
+    assert(paths.get("audio/notes/piano_20.wav",200.,resolver)=="resolved"&&resolves==1);
+    assert(paths.get("audio/notes/piano_20.wav",30100.,resolver)=="resolved"&&resolves==2);
+    paths.clear();paths.get("audio/notes/piano_20.wav",30101.,resolver);assert(resolves==3);
     Song s; std::string error; auto b=fixture(); assert(parse(b,s,error));
     assert(s.columnMs()==100 && s.columns[1].size()==2 && s.columns[2].size()==2);
     assert(s.columns[2][0].volume==70 && samplePath(s.columns[2][0])=="audio/notes/piano_1.wav");
