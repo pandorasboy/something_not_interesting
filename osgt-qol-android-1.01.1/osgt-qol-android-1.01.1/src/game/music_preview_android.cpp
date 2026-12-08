@@ -135,13 +135,28 @@ double nowMs() {
 }
 // Native 4.03 sheet-note audio path. Only resolve ABI-exact exported names;
 // do not call the live world's AdvanceSong or edit its music/lock state.
-// Exact exported ABI verified against supplied 4.03 ARM64 ELF (0xbdeab8).
-using NativeMusic=void(*)(GameLogicComponent*,std::string,float);
-NativeMusic nativeMusic=nullptr;
+using NativeMusicRefGain=void(*)(GameLogicComponent*,const std::string&,float);
+using NativeMusicValueGain=void(*)(GameLogicComponent*,std::string,float);
+using NativeMusicRef=void(*)(GameLogicComponent*,const std::string&);
+using NativeMusicValue=void(*)(GameLogicComponent*,std::string);
+using NativeMusicCStrGain=void(*)(GameLogicComponent*,const char*,float);
+using NativeMusicCStr=void(*)(GameLogicComponent*,const char*);
+NativeMusicRefGain nativeRefGain=nullptr;
+NativeMusicValueGain nativeValueGain=nullptr;
+NativeMusicRef nativeRef=nullptr;
+NativeMusicValue nativeValue=nullptr;
+NativeMusicCStrGain nativeCStrGain=nullptr;
+NativeMusicCStr nativeCStr=nullptr;
 bool resolveNativeAudio() {
-    auto* handle=game::GameHarness::get().getGameHandle();
-    nativeMusic=handle?reinterpret_cast<NativeMusic>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicESsf")):nullptr;
-    return nativeMusic!=nullptr;
+    void* handle=game::GameHarness::get().getGameHandle();
+    if(!handle)return false;
+    nativeRefGain=reinterpret_cast<NativeMusicRefGain>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicERKSsf"));
+    nativeValueGain=reinterpret_cast<NativeMusicValueGain>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicESsf"));
+    nativeRef=reinterpret_cast<NativeMusicRef>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicERKSs"));
+    nativeValue=reinterpret_cast<NativeMusicValue>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicESs"));
+    nativeCStrGain=reinterpret_cast<NativeMusicCStrGain>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicEPKcf"));
+    nativeCStr=reinterpret_cast<NativeMusicCStr>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicEPKc"));
+    return nativeRefGain||nativeValueGain||nativeRef||nativeValue||nativeCStrGain||nativeCStr;
 }
 void stopAudio() {} // Native one-shot notes finish naturally; never stop the real world's music.
 bool prepareAudio() {
@@ -156,7 +171,12 @@ void emit(const std::vector<music_preview::Note>& notes) {
     for(const auto& note:notes) {
         const auto p=music_preview::samplePath(note);if(p.empty())continue;
         const float gain=note.volume/100.f;
-        nativeMusic(logic,p,gain);
+        if(nativeRefGain)nativeRefGain(logic,p,gain);
+        else if(nativeValueGain)nativeValueGain(logic,p,gain);
+        else if(nativeCStrGain)nativeCStrGain(logic,p.c_str(),gain);
+        else if(nativeRef)nativeRef(logic,p);
+        else if(nativeValue)nativeValue(logic,p);
+        else if(nativeCStr)nativeCStr(logic,p.c_str());
     }
 }
 bool extension(const std::string& name) {
