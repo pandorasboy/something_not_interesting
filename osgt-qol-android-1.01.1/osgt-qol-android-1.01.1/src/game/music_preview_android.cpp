@@ -220,8 +220,8 @@ void refreshSongs() {
         if(!music_preview::parse(b,song,err)){++invalid;continue;}
         songs.push_back({name,std::move(song)});
     }
-    status=std::to_string(songs.size())+" local song(s)";
-    if(invalid)status+="; "+std::to_string(invalid)+" invalid file(s)";
+    status=music_preview::decimal(songs.size())+" local song(s)";
+    if(invalid)status+="; "+music_preview::decimal(invalid)+" invalid file(s)";
 }
 void clear() {
     if(preview.playing||preparing||preview.world)stopAudio();
@@ -232,7 +232,7 @@ void select(size_t i,const void* world) {
     if(i>=songs.size()||!world)return;
     stopAudio();preparing=false;preview.clear();
     selected=i;preview.world=world;preview.song=songs[i].song;
-    status=std::to_string(preview.song.bpm)+" BPM";
+    status=music_preview::decimal(preview.song.bpm)+" BPM";
 }
 bool place(int x,int y,int width,int height) {
     if(!music_preview::layout(preview.song,x,y,width,height,preview.placements)) {

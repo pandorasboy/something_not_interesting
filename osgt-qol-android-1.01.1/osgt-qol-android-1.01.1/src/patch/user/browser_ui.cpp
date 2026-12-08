@@ -1649,8 +1649,8 @@ void updateMusic() {
     text+="add_smalltext|Local only. Tap song name to select next.|\n";
     text+="add_button|qol_music_song|"+musicName()+"|noflags|0|0|\n";
     text+="add_button|qol_music_previous|Previous song|noflags|0|0|\n";
-    text+="add_text_input|music_x|First column X|"+std::to_string(music_android::originX)+"|3|\n";
-    text+="add_text_input|music_y|Top row Y|"+std::to_string(music_android::originY)+"|3|\n";
+    text+="add_text_input|music_x|First column X|"+music_preview::decimal(music_android::originX)+"|3|\n";
+    text+="add_text_input|music_y|Top row Y|"+music_preview::decimal(music_android::originY)+"|3|\n";
     text+="add_button|qol_music_origin|Apply position|noflags|0|0|\n";
     text+="add_button|qol_music_play|Playback: OFF|noflags|0|0|\n";
     text+="add_button|qol_music_sheets|Show sheets: OFF|noflags|0|0|\n";

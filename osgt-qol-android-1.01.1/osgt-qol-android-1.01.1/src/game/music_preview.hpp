@@ -3,11 +3,16 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <sstream>
 #include <vector>
 #include <utility>
 
 // Local-only GMSF data. No game, network, filesystem or audio APIs are used here.
 namespace music_preview {
+// NDK r17c's Android GNU STL omits std::to_string.
+template<class Integer> inline std::string decimal(Integer value) {
+    std::ostringstream s; s << value; return s.str();
+}
 struct Note { int type, row, volume; };
 struct Cell { int x, row, type; std::vector<Note> notes; };
 struct Song {
@@ -65,7 +70,7 @@ inline std::string samplePath(const Note& n) {
     static const int pitch[]={24,22,20,18,17,15,13,12,10,8,6,5,3,1};
     const char* stem=nullptr; int offset=0;
     const int t=n.type;
-    if(t==7) return "audio/notes/drum_"+std::to_string(n.row%7)+".wav";
+    if(t==7) return "audio/notes/drum_"+decimal(n.row%7)+".wav";
     if(t==14) stem="spooky"; else if(t==19) stem="festive";
     else {
         const int starts[]={1,4,9,16,20,23,26,29,32};
@@ -74,7 +79,7 @@ inline std::string samplePath(const Note& n) {
             stem=names[k]; offset=t==starts[k]+1?1:t==starts[k]+2?-1:0; break;
         }
     }
-    return stem?std::string("audio/notes/")+stem+"_"+std::to_string(pitch[n.row]+offset)+".wav":std::string();
+    return stem?std::string("audio/notes/")+stem+"_"+decimal(pitch[n.row]+offset)+".wav":std::string();
 }
 struct Placement { int x,y,type; };
 // Start is the top-left of the first populated column; wrap at the right edge in 14-row bands.
