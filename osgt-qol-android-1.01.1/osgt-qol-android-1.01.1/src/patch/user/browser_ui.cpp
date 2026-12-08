@@ -1590,7 +1590,7 @@ std::string musicName() {
         return "No imported songs";
     std::string name=music_android::songs[music_android::selected].name;
     for(char& c:name) if(c=='|'||c=='`'||c=='\r'||c=='\n'||static_cast<unsigned char>(c)<32) c='_';
-    if(name.size()>48) name=name.substr(0,45)+"...";
+    if(name.size()>26) name=name.substr(0,23)+"...";
     return name;
 }
 void refreshMusicButtons() {
@@ -1599,34 +1599,64 @@ void refreshMusicButtons() {
         if(auto* row=find(std::string("_button_qol_music_")+id,localPreviewDialog)) n.setText(row,text+"`o");
     };
     const auto& v=music_android::preview;
-    label("song",std::string(music_android::songs.empty()?"`o":"`2")+musicName());
+    if(auto* song=find("QolMusicSong",localPreviewDialog))
+        n.setText(song,std::string(music_android::songs.empty()?"`o":"`2")+musicName()+"`o");
     label("play",std::string(v.playing?"`2":"`o")+"Playback: "+(v.playing?"ON":"OFF"));
     label("sheets",std::string(v.sheets?"`2":"`o")+"Show sheets: "+(v.sheets?"ON":"OFF"));
     if(auto* status=find("QolMusicStatus",localPreviewDialog))
         n.setText(status,"`o"+(music_android::status.empty()?std::string("Local only"):music_android::status));
 }
 void layoutMusicPanel(Entity* dialog) {
-    const float W=width(),H=height(),pad=H*.021f,gap=H*.009f,row=H*.067f;
-    const float panelW=W*.5f-pad,panelH=2*pad+6*row+5*gap,innerW=panelW-2*pad;
-    Entity* panel=pickerPanel(dialog,W*.5f,H*.095f,panelW,panelH);
+    // Use the stock picker controls with a single compact font scale, not
+    // full-width stretched buttons or individually resized labels.
+    const float W=width(),H=height(),pad=H*.014f,gap=H*.005f;
+    const float panelW=std::min(W*.5f-pad,std::max(W*.36f,H*.56f));
+    const float innerW=panelW-2*pad;
+    const float fs=n.enforceFont(1,1.f,23.f);
+    const float row=H*.052f;
+    const float panelH=2*pad+6*row+5*gap;
+    Entity* panel=pickerPanel(dialog,W-pad-panelW,H*.095f,panelW,panelH);
     if(!panel)return;
-    const float fs=n.enforceFont(1,1.f,15.6f);
-    if(auto* title=real::CreateTextLabelEntity(panel,"QolMusicTitle",pad,pad,"`oMusic Preview"))
-        real::SetupTextEntity(title,1,fs);
-    float y=pad+row+gap;
-    pickerButton(panel,"_button_qol_music_song",musicName(),pad,y,innerW,row,!music_android::songs.empty(),ButtonSize::Cell);
-    y+=row+gap;
     const float half=(innerW-gap)*.5f;
-    pickerButton(panel,"_button_qol_music_previous","Previous song",pad,y,half,row,false,ButtonSize::Cell);
-    pickerButton(panel,"_button_qol_music_next","Next song",pad+half+gap,y,half,row,false,ButtonSize::Cell);
+    float scale=fs;
+    if(auto* measure=real::CreateTextLabelEntity(panel,"QolMusicMeasure",0,0,"Show sheets: OFF")) {
+        real::SetupTextEntity(measure,1,scale);
+        auto m=vec(measure,"size2d");
+        scale*=std::min({1.f,(half-H*.02f)/std::max(1.f,m.x),row*.59f/std::max(1.f,m.y)});
+        n.setText(measure,"Overlay wallpapers");
+        real::SetupTextEntity(measure,1,scale);
+        m=vec(measure,"size2d");
+        scale*=std::min(1.f,(innerW-H*.07f)/std::max(1.f,m.x));
+        n.remove(panel,measure,true);
+    }
+    auto text=[&](const char* name,const std::string& label,float x,float y) {
+        if(auto* e=real::CreateTextLabelEntity(panel,name,x,y,label))
+            real::SetupTextEntity(e,1,scale);
+    };
+    auto button=[&](const char* name,const std::string& label,float x,float y,float w) {
+        pickerButton(panel,name,label,x,y,w,row,false,ButtonSize::Label,scale);
+    };
+    text("QolMusicTitle","`oMusic Preview",pad,pad);
+    button("button_cancel","Close",pad+half+gap,pad,half);
+    float y=pad+row+gap;
+    // Selected filename is a plain, green label. Previous/Next have a
+    // consistent native button size even when the next filename is longer.
+    text("QolMusicSong",std::string(music_android::songs.empty()?"`o":"`2")+musicName(),pad,y);
     y+=row+gap;
-    pickerButton(panel,"_button_qol_music_play","Playback: OFF",pad,y,half,row,false,ButtonSize::Cell);
-    pickerButton(panel,"_button_qol_music_sheets","Show sheets: OFF",pad+half+gap,y,half,row,false,ButtonSize::Cell);
+    button("_button_qol_music_previous","Previous",pad,y,half);
+    button("_button_qol_music_next","Next",pad+half+gap,y,half);
     y+=row+gap;
-    if(auto* status=real::CreateTextLabelEntity(panel,"QolMusicStatus",pad,y,"`oLocal only"))
-        real::SetupTextEntity(status,1,fs*.82f);
+    button("_button_qol_music_play","Playback: OFF",pad,y,half);
+    button("_button_qol_music_sheets","Show sheets: OFF",pad+half+gap,y,half);
     y+=row+gap;
-    pickerButton(panel,"button_cancel","Close",pad,y,innerW,row,false,ButtonSize::Cell);
+    if(auto* check=n.createCheckBox(panel,"qol_music_overlay","Overlay wallpapers",pad,y,
+                                   music_android::preview.overlayWallpapers,1,scale,false,"",false,"")) {
+        check->GetFunction("OnButtonSelected")->sig_function.connect([check](VariantList*) {
+            music_android::preview.overlayWallpapers=check->GetVar("checked")->GetUINT32()==1;
+        });
+    }
+    y+=row+gap;
+    text("QolMusicStatus","`oLocal only",pad,y);
 }
 bool applyMusicLayout() {
     auto* logic=real::GetApp()->GetGameLogic();
@@ -1638,9 +1668,11 @@ void selectMusicButton(const std::string& name) {
     if(!world()||!music_android::preview.world)return;
     if((name=="qol_music_song"||name=="qol_music_next"||name=="qol_music_previous") && !music_android::songs.empty()) {
         const bool wasPlaying=music_android::preview.playing,wasSheets=music_android::preview.sheets;
+        const bool overlay=music_android::preview.overlayWallpapers;
         const size_t count=music_android::songs.size();
         const size_t index=(music_android::selected+(name=="qol_music_previous"?count-1:1))%count;
         music_android::select(index,real::GetApp()->GetGameLogic()->m_pWorld);
+        music_android::preview.overlayWallpapers=overlay;
         if(applyMusicLayout()) {
             music_android::preview.sheets=wasSheets;
             if(wasPlaying)music_android::togglePlayback();
@@ -2628,7 +2660,8 @@ void levelTouch(void* component,const CL_Vec2f& worldPoint,bool firstPress) {
         // native tap and hold handlers before converting it to world space.
         float screenX;
         std::memcpy(&screenX,static_cast<const unsigned char*>(component)+0xbc,sizeof(screenX));
-        passThrough=screenX>=0.f && screenX<width()*.5f;
+        const float panelLeft=musicDialog ? box(localPreviewDialog).l : width()*.5f;
+        passThrough=screenX>=0.f && screenX<panelLeft;
     }
     const bool previous=dispatchingPickerWorldTouch;
     dispatchingPickerWorldTouch=passThrough;

@@ -26,7 +26,14 @@ int main(int argc,char** argv) {
     v.tick(1000,emit);v.tick(1099,emit);assert(count==0);v.tick(1100,emit);assert(count==2);
     v.sheets=false;v.tick(1200,emit);assert(count==4);v.tick(1800,emit);assert(v.playing&&v.activeColumn==0);v.tick(1900,emit);assert(count==6&&v.activeColumn==1);v.sheets=true;v.stop();assert(v.sheets&&!v.playing&&v.activeColumn==-1);
     std::vector<Placement> shifted;assert(layout(s,0,1,10,28,shifted));auto shiftedNotes=notesAt(shifted,1);assert(shiftedNotes.size()==2&&shiftedNotes[0].row==2&&shiftedNotes[0].type==1);assert(samplePath(shiftedNotes[0])=="audio/notes/piano_20.wav");
-    v.checkWorld(nullptr);assert(!v.sheets&&!v.playing&&v.placements.empty());
+    Placement sheet{1,2,1,420,1,{}},rack{2,4,15,4632,2,{}};
+    assert(!v.overlayWallpapers);
+    assert(showWallpaper(sheet,0,0,false)&&showWallpaper(sheet,0,2,false));
+    assert(!showWallpaper(sheet,424,0,false)&&showWallpaper(sheet,424,0,true));
+    assert(!showWallpaper(sheet,420,0,false)&&!showWallpaper(sheet,420,0,true));
+    assert(showWallpaper(rack,100,0,false)&&!showWallpaper(rack,0,4632,true));
+    v.overlayWallpapers=true;
+    v.checkWorld(nullptr);assert(!v.sheets&&!v.playing&&!v.overlayWallpapers&&v.placements.empty());
     for(size_t i=0;i<b.size()-9;++i){auto shortB=std::vector<uint8_t>(b.begin(),b.begin()+i);assert(!parse(shortB,s,error));}
     b[0]='X';assert(!parse(b,s,error));
     if(argc==2) {

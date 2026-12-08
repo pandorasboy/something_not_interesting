@@ -1698,6 +1698,7 @@ class Buildomatica : public patch::BasePatch
             }
         }
         real::WorldRendererDrawBackgroundTiles(this_, tiles);
+        DrawMusicWallpapers(this_);
         if (!m_bModEnabled || m_bDrawNotesOnly)
             return;
         // Draw our foreground "hologram" from fake tilemap after world bgs has been drawn.
@@ -1794,9 +1795,10 @@ class Buildomatica : public patch::BasePatch
         real::RenderBatcherFlush(real::g_fireBatcher, 0, -1);
     }
 
-    // Independent local sheet preview, using the same native draw call as Buildomatica.
-    // Only temporary Tile objects are passed; never modify or register a world tile.
-    static void DrawMusicPreview(WorldRenderer* renderer)
+    // Music sheets are virtual background tiles, rendered during the actual
+    // background pass. Real foregrounds, players, water, etc. remain in front.
+    // The live tilemap is read-only; never register or mutate a world tile.
+    static void DrawMusicWallpapers(WorldRenderer* renderer)
     {
         const auto& preview=music_android::preview;
         if(!renderer || !renderer->m_pWorld || !preview.sheets || preview.world!=renderer->m_pWorld)
@@ -1807,6 +1809,11 @@ class Buildomatica : public patch::BasePatch
         for(const auto& p:preview.placements) {
             if(p.x<0 || p.y<0 || p.x>=map.m_sizeX || p.y>=map.m_sizeY || p.x>255 || p.y>255)
                 continue;
+            const auto index=static_cast<size_t>(p.y)*map.m_sizeX+p.x;
+            if(index>=map.m_tiles.size())continue;
+            const Tile& actual=map.m_tiles[index];
+            if(!music_preview::showWallpaper(p,static_cast<uint16_t>(actual.m_itemBGID),
+                    static_cast<uint16_t>(actual.m_itemID),preview.overlayWallpapers))continue;
             const int id=p.item;
             if(id<=0 || static_cast<size_t>(id)>=items.size() || items[id].m_itemID!=static_cast<unsigned>(id))
                 continue;
@@ -1816,40 +1823,47 @@ class Buildomatica : public patch::BasePatch
             if(x+32<pos.x || y+32<pos.y || x>pos.x+view.x || y>pos.y+view.y)continue;
             Tile tile{};
             tile.x=p.x;tile.y=p.y;
+            tile.m_mapIndex=actual.m_mapIndex;
             tile.m_worldRect.left=x;tile.m_worldRect.top=y;
             tile.m_worldRect.right=x+32;tile.m_worldRect.bottom=y+32;
-            tile.m_lightLevel=1.f;tile.currentColor=0xffffff88;
-            const bool rack=p.type==15;
+            tile.m_lightLevel=actual.m_lightLevel;
+            // Subtle ghost tint distinguishes a virtual sheet from a placed one.
+            tile.currentColor=0xffffffd0;
             CL_Vec2f screen;
             renderer->m_camera.WorldToScreen(&screen,CL_Vec2f(x,y));
-            if(rack) {
-                // Racks have native TileExtra data; do not invoke that renderer on a fake tile.
-                CL_Vec2f end, zero(0.f,0.f);
+            if(p.type==15) {
+                // A rack needs native TileExtra. Keep its placeholder in the
+                // background layer, and never cover a real foreground object.
+                CL_Vec2f end,zero(0.f,0.f);
                 renderer->m_camera.WorldToScreen(&end,CL_Vec2f(x+32.f,y+32.f));
                 Rectf rect;
                 rect.left=screen.x;rect.top=screen.y;rect.right=end.x;rect.bottom=end.y;
                 real::DrawFilledRect(rect,0x36c9de88,0.f,&zero);
             } else {
                 tile.m_itemBGID=id;
-                real::DrawTile(renderer,id,0,&screen,0xffffff88,&tile,1,0);
+                real::DrawTile(renderer,id,0,&screen,0xffffffd0,&tile,1,0);
             }
         }
-        // Original RenderMusicBlockOverlay: translucent white column, 14 rows high.
-        if(preview.playing&&preview.activeColumn>=0&&preview.staffWidth>0) {
-            const int col=preview.activeColumn%preview.staffWidth;
-            const int staff=14*(preview.activeColumn/preview.staffWidth);
-            CL_Vec2f top,bottom,zero(0.f,0.f);
-            renderer->m_camera.WorldToScreen(&top,CL_Vec2f(col*32.f,staff*32.f));
-            renderer->m_camera.WorldToScreen(&bottom,CL_Vec2f((col+1)*32.f,(staff+14)*32.f));
-            Rectf rect;
-            rect.left=top.x;rect.top=top.y;rect.right=bottom.x;rect.bottom=bottom.y;
-            real::DrawFilledRect(rect,0xffffff20u,0.f,&zero);
-        }
+    }
+
+    static void DrawMusicPlayhead(WorldRenderer* renderer)
+    {
+        const auto& preview=music_android::preview;
+        if(!renderer||!renderer->m_pWorld||preview.world!=renderer->m_pWorld||
+           !preview.sheets||!preview.playing||preview.activeColumn<0||preview.staffWidth<=0)return;
+        const int col=preview.activeColumn%preview.staffWidth;
+        const int staff=14*(preview.activeColumn/preview.staffWidth);
+        CL_Vec2f top,bottom,zero(0.f,0.f);
+        renderer->m_camera.WorldToScreen(&top,CL_Vec2f(col*32.f,staff*32.f));
+        renderer->m_camera.WorldToScreen(&bottom,CL_Vec2f((col+1)*32.f,(staff+14)*32.f));
+        Rectf rect;
+        rect.left=top.x;rect.top=top.y;rect.right=bottom.x;rect.bottom=bottom.y;
+        real::DrawFilledRect(rect,0xffffff20u,0.f,&zero);
     }
 
     static void WorldRendererOnRender(void* this__, CL_Vec2f*)
     {
-        DrawMusicPreview(static_cast<WorldRenderer*>(this__));
+        DrawMusicPlayhead(static_cast<WorldRenderer*>(this__));
         // TODO: highlight for backgrounds as well on mismatch.
         WorldRenderer* this_ = (WorldRenderer*)this__;
         if (!m_bModEnabled)

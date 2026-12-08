@@ -136,8 +136,15 @@ inline std::vector<Note> notesAt(const std::vector<Placement>& placements,int co
     }
     return notes;
 }
+// Only preview a missing background sheet; never obscure an already correct
+// real sheet. The optional override applies to mismatched backgrounds only.
+// Audio racks are foreground objects, so they never replace real foregrounds.
+inline bool showWallpaper(const Placement& p,int realBackground,int realForeground,bool overlay) {
+    if(p.type==15)return realForeground==0;
+    return realBackground!=p.item&&(realBackground==0||overlay);
+}
 struct Preview {
-    bool playing=false, sheets=false;
+    bool playing=false, sheets=false, overlayWallpapers=false;
     const void* world=nullptr;
     Song song;
     std::vector<Placement> placements;
