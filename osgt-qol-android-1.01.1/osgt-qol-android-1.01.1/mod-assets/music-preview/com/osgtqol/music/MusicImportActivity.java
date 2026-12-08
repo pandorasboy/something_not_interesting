@@ -83,7 +83,7 @@ public final class MusicImportActivity extends Fragment {
         } catch(RuntimeException ignored) {}
         return n;
     }
-    @Override protected void onActivityResult(int request,int result,Intent data) {
+    @Override public void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if(request!=PICK)return;
         if(result!=Activity.RESULT_OK||data==null||data.getData()==null){closePicker();return;}

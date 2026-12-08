@@ -1,3 +1,29 @@
-# Android ARM64 QoL test builds
+# Growtopia 4.03 ARM64 QoL test build
 
-Build-only workspace for Growtopia 4.03 native QoL. No original APK or song fixtures included.
+This repository contains the modified native source and build inputs. Unchanged upstream code and vendor dependencies are obtained from the pinned public gtModLoader/osgt-qol-android commit 02f414a8950e4d266c3324287b0aa489001d18aa during CI. Original APKs, song files, and previous binaries are not included.
+
+## Installation
+
+1. Open the latest successful [Android ARM64 QOL test build](../../actions/workflows/android-arm64-test.yml).
+2. Download the libosgtqol-403-music-preview artifact and extract libosgtqol.so.
+3. Select the original Growtopia 4.03 ARM64 APK and libosgtqol.so in [GrowSlopPatcher](https://github.com/cernodile/GrowSlopPatcher), patch, then install the resulting APK.
+
+There is only one deliverable, libosgtqol.so. The Android picker/audio helper is compiled to DEX at build time and embedded in the ELF; it is loaded by the native library at runtime. No extra APK files, manifest changes, additional native libraries or custom patcher are required.
+
+## Music Preview
+
+Import a .GMSF from the start menu Options, then enter a world and type /music. Playback and sheet preview are independent and local-only. The import is saved in private app storage. The in-game world is not changed.
+
+Experimental: runtime picker lifecycle, note assets, rendering and packet isolation still require testing on an original 4.03 ARM64 client.
+
+## Local build
+
+Clone this repository. Clone the pinned public upstream repository, copy its missing src files and vendor directory into the nested project directory without replacing modified files. Set ANDROID_NDK to NDK r17c and ANDROID_HOME to an SDK with Android build-tools and platform installed. From the nested project directory:
+
+```sh
+bash mod-assets/music-preview/build-bridge.sh
+cmake --preset "android-arm64 Release" -DCMAKE_CXX_COMPILER_WORKS=ON -DCMAKE_C_COMPILER_WORKS=ON
+cmake --build --preset build-release --parallel 2
+```
+
+Output: build/arm64-rel/src/libosgtqol.so. See the upstream MIT license in the nested project.
