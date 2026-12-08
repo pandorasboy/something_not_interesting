@@ -1608,6 +1608,7 @@ std::string musicFit(Entity* e,const std::string& value,float maxWidth) {
     // Import sanitizes filenames to ASCII; retain the leading color code
     // and measure the actual native font instead of guessing glyph widths.
     std::string base=value;
+    if(base.size()>=2&&base.compare(base.size()-2,2,"`o")==0)base.resize(base.size()-2);
     while(base.size()>5) {
         base.pop_back();
         shown=base+"...`o";
@@ -1645,7 +1646,8 @@ void refreshMusicButtons() {
         musicCellText(localPreviewDialog,"_button_qol_music_pick_"+music_preview::decimal(i),
                       std::string(i==music_android::selected?"`2":"`o")+musicName(i)+"`o");
     if(auto* status=find("QolMusicStatus",localPreviewDialog))
-        n.setText(status,"`o"+(music_android::status.empty()?std::string("Local only"):music_android::status));
+        musicFit(status,"`o"+(music_android::status.empty()?std::string("Local only"):music_android::status),
+                 std::max(1.f,vec(localPreviewDialog,"size2d").x-height()*.028f));
 }
 void layoutMusicPanel(Entity* dialog) {
     const float W=width(),H=height(),pad=H*.014f,gap=H*.005f,row=H*.049f;
