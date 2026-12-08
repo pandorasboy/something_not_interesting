@@ -21,7 +21,7 @@
 | ELF fingerprint and dynamic symbol counts | Verified using readelf |
 | QoL music optimization rollback | Verified identical source tree; no device build/test performed |
 | Manual instruction-level reconstruction | 15 entry addresses reviewed: 9 in audio-renderer-001.md, 6 in audio-renderer-002.md |
-| Full Ghidra analysis and pseudocode export | First full export: 90,847/90,871 records; 24 failures. See run 48128970485 below. |
+| Full Ghidra analysis and pseudocode export | Recovery export: 90,869/90,871 records; 2 failures. See run 48139443393 below. |
 | Ghidra exporter | Smoke test and full first-pass export succeeded on GitHub Actions. |
 | Cross-references, class layouts, full C++ reconstruction | Not completed |
 | Runtime validation | Not performed |
@@ -61,3 +61,13 @@ Added a GitHub Actions workflow for headless Ghidra 12.1.4, a genuine AArch64 fi
 ## Recovery workflow infrastructure correction
 
 Run [48138919215](https://github.com/pandorasboy/something_not_interesting/actions/runs/48138919215) installed Ghidra, passed the AArch64 fixture smoke test, verified the exact ELF and downloaded the first-pass artifact with matching digest. It failed before retry analysis because download-artifact placed the tarball inside gt403-baseline/gt403-decomp-48128970485-1/ rather than directly in gt403-baseline/. Subsequent index, upload and coverage errors were cascading infrastructure errors, not new decompilation failures. The original artifact is unchanged. The next run requests merged extraction and independently discovers exactly one matching archive, validates the original checkpoint before allowing analysis or publication, and packages the preserved checkpoint even if indexing fails. Recovery success remains unverified until the next run completes.
+
+## Recovery milestone — 48139443393
+
+- [Run](https://github.com/pandorasboy/something_not_interesting/actions/runs/48139443393) / [artifact](https://github.com/pandorasboy/something_not_interesting/actions/runs/48139443393/artifacts/16205993039).
+- Artifact ID 16205993039; size 22,815,431 bytes; locally verified SHA256 59e9c764b9e5dbc3545d85dc528c65aea0689214611d95ca17e7fc642c1813bc; expiration 2027-01-07 19:35:56 UTC.
+- 22 additional successful records, 90,847 skipped from baseline; 90,869/90,871 exported. Native text 57,570/57,572 exported (99.9965%); 48,119/48,120 defined symbol starts exported. 385 synthetic external placeholders remain excluded from native coverage.
+- Final assertion alone failed; artifact, index and all prior successful records were retained. Archive downloaded, checksum, manifest and final failure records inspected.
+- Two outstanding entries: Particle::Render Ghidra 00c9d044 / ELF b9d044, Ghidra body 908 bytes but ELF dynamic symbol size 53,396 bytes (end exclusive baa0d8). The actual disassembly has a jump table at ELF 17f4f00, selector this+8 minus one, range 0..393, and many branches outside the analyzed body. The full symbol boundary needs independent semantic review even if the entry can be decompiled. Last errors: response buffer size exceeded, overriding symbol with different type size.
+- FUN_01831e18 / ELF 1731e18, Ghidra body 6064 bytes; varnode hash error in both previous variants. Assembly compares PNG chunk IDs IHDR (49484452), PLTE (504c5445), tRNS (74524e53); likely PNG parser, exact upstream identity not established. Disassembly window is not a proven contiguous function boundary.
+- Next targeted pass restores artifact 16205993039, verifies the address set, exports both functions' exact Ghidra body ranges, raw p-code and assembly, and attempts C-only large-buffer and conservative settings, then normalized high-p-code diagnostics if still unresolved. Normalized IR is not promoted as C. Previous failure evidence preserved. No Ghidra coverage increase is claimed until the run is inspected. Function-entry coverage is not byte coverage or source equivalence.

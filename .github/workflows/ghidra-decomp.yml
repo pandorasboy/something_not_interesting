@@ -73,12 +73,12 @@ jobs:
           fi
           echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/input/libgrowtopia.so" | sha256sum -c -
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: Restore verified first-pass archive
+      - name: Restore verified latest recovery archive
         if: steps.input.outputs.ready == 'true'
         uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16199244962'
-          run-id: '48128970485'
+          artifact-ids: '16205993039'
+          run-id: '48139443393'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/gt403-baseline
           merge-multiple: true
@@ -100,7 +100,7 @@ jobs:
           import pathlib, json, sys
           root=pathlib.Path(sys.argv[1])
           c=json.loads((root/"coverage.json").read_text())
-          assert (c["planned"],c["successful"],c["failed"],c["not_attempted"],c["unexpected"]) == (90871,90847,24,0,0)
+          assert (c["planned"],c["successful"],c["failed"],c["not_attempted"],c["unexpected"]) == (90871,90869,2,0,0)
           assert (root/"functions/manifest.txt").read_text() == "sha256=594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52\nghidra=12.1.4\nimageBase=00100000\n"
           PY
           echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -112,7 +112,10 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/gt403-project" "$RUNNER_TEMP/gt403-output"
           python3 decomp/tools/inventory.py "$RUNNER_TEMP/input/libgrowtopia.so" "$RUNNER_TEMP/gt403-output/symbols.tsv"
-          timeout --signal=INT --kill-after=90s 300m "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/gt403-project" gt403 -import "$RUNNER_TEMP/input/libgrowtopia.so" -scriptPath "$GITHUB_WORKSPACE/decomp/tools" -postScript ExportFunctions.java "$RUNNER_TEMP/gt403-output/functions"
+          mkdir -p "$RUNNER_TEMP/gt403-output/diagnostics"
+          llvm-objdump -d --demangle --start-address=0xb9d044 --stop-address=0xbaa0d8 "$RUNNER_TEMP/input/libgrowtopia.so" > "$RUNNER_TEMP/gt403-output/diagnostics/Particle-Render-full-symbol.asm"
+          llvm-objdump -d --demangle --start-address=0x1731e18 --stop-address=0x17335c8 "$RUNNER_TEMP/input/libgrowtopia.so" > "$RUNNER_TEMP/gt403-output/diagnostics/png-parser-candidate.asm"
+          timeout --signal=INT --kill-after=90s 300m "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/gt403-project" gt403 -import "$RUNNER_TEMP/input/libgrowtopia.so" -scriptPath "$GITHUB_WORKSPACE/decomp/tools" -postScript FinalRecovery.java "$RUNNER_TEMP/gt403-output/functions"
       - name: Validate coverage and generate index
         if: always() && steps.restore.outputs.ready == 'true'
         run: |
