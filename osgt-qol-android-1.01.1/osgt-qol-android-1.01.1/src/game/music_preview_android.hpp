@@ -14,6 +14,7 @@ void refreshSongs();
 void select(size_t i,const void* world);
 bool place(int width,int height);
 void togglePlayback();
+void setBpm(int value);
 void tick(const void* world);
 void clear();
 }

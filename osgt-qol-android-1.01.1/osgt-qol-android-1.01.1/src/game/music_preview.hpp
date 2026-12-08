@@ -152,14 +152,26 @@ struct Preview {
     size_t next=0;
     int activeColumn=-1;
     int staffWidth=0;
+    int bpmOverride=0;
     double startedMs=0;
+    int bpm() const { return bpmOverride?bpmOverride:song.bpm; }
+    double columnMs() const { return bpm()>0?15000.0/bpm():0; }
+    // Keep the fractional column position when tempo changes during playback.
+    bool setBpm(int value,double now) {
+        if(value<20||value>200||song.bpm<20)return false;
+        const double oldStep=columnMs();
+        if(playing&&oldStep>0&&now>=startedMs)
+            startedMs=now-(now-startedMs)/oldStep*(15000.0/value);
+        bpmOverride=value==song.bpm?0:value;
+        return true;
+    }
     void clear() { *this=Preview(); }
     void checkWorld(const void* w) { if(world!=w) clear(); }
     bool start(double now) { if(!world || !timeline(song,order)) return false; next=0; activeColumn=-1; startedMs=now; playing=true; return true; }
     void stop() { playing=false; next=0; activeColumn=-1; }
     template<class Emit> void tick(double now,Emit emit) {
         if(!playing) return;
-        const double step=song.columnMs();
+        const double step=columnMs();
         if(now<startedMs || step<=0) {stop();return;}
         // Don't burst many stale columns after a stalled or backgrounded game thread.
         if(order.empty()) {stop();return;}

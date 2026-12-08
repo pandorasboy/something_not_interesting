@@ -25,6 +25,14 @@ int main(int argc,char** argv) {
     int count=0; auto emit=[&](const std::vector<Note>& n){count+=n.size();};
     v.tick(1000,emit);v.tick(1099,emit);assert(count==0);v.tick(1100,emit);assert(count==2);
     v.sheets=false;v.tick(1200,emit);assert(count==4);v.tick(1800,emit);assert(v.playing&&v.activeColumn==0);v.tick(1900,emit);assert(count==6&&v.activeColumn==1);v.sheets=true;v.stop();assert(v.sheets&&!v.playing&&v.activeColumn==-1);
+    // Tempo override preserves the current fractional column, without
+    // restarting or repeating already emitted notes. Original BPM is intact.
+    assert(v.start(2000)); count=0;v.tick(2000,emit);v.tick(2050,emit);
+    assert(v.setBpm(100,2050)&&v.bpm()==100&&v.song.bpm==150);
+    v.tick(2124,emit);assert(count==0);
+    v.tick(2125,emit);assert(count==2&&v.activeColumn==1);
+    assert(!v.setBpm(201,2125)&&v.bpm()==100);
+    assert(v.setBpm(150,2125)&&v.bpmOverride==0);v.stop();
     std::vector<Placement> shifted;assert(layout(s,0,1,10,28,shifted));auto shiftedNotes=notesAt(shifted,1);assert(shiftedNotes.size()==2&&shiftedNotes[0].row==2&&shiftedNotes[0].type==1);assert(samplePath(shiftedNotes[0])=="audio/notes/piano_20.wav");
     Placement sheet{1,2,1,420,1,{}},rack{2,4,15,4632,2,{}};
     assert(!v.overlayWallpapers);

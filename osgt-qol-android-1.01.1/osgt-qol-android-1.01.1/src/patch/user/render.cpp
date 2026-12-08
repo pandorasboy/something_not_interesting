@@ -1827,8 +1827,8 @@ class Buildomatica : public patch::BasePatch
             tile.m_worldRect.left=x;tile.m_worldRect.top=y;
             tile.m_worldRect.right=x+32;tile.m_worldRect.bottom=y+32;
             tile.m_lightLevel=actual.m_lightLevel;
-            // Subtle ghost tint distinguishes a virtual sheet from a placed one.
-            tile.currentColor=0xffffffd0;
+            // Use the original preview alpha (0x88, about 53% opacity), clearly distinct from placed sheets.
+            tile.currentColor=0xffffff88;
             CL_Vec2f screen;
             renderer->m_camera.WorldToScreen(&screen,CL_Vec2f(x,y));
             if(p.type==15) {
@@ -1841,7 +1841,7 @@ class Buildomatica : public patch::BasePatch
                 real::DrawFilledRect(rect,0x36c9de88,0.f,&zero);
             } else {
                 tile.m_itemBGID=id;
-                real::DrawTile(renderer,id,0,&screen,0xffffffd0,&tile,1,0);
+                real::DrawTile(renderer,id,0,&screen,0xffffff88,&tile,1,0);
             }
         }
     }

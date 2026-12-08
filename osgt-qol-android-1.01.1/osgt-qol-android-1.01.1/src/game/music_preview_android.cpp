@@ -230,7 +230,7 @@ void select(size_t i,const void* world) {
     if(i>=songs.size()||!world)return;
     stopAudio();preparing=false;preview.clear();
     selected=i;preview.world=world;preview.song=songs[i].song;
-    status=music_preview::decimal(preview.song.bpm)+" BPM";
+    status="Ready";
 }
 bool place(int width,int height) {
     preview.placements.clear();preview.staffWidth=0;
@@ -238,6 +238,10 @@ bool place(int width,int height) {
         status="Song does not fit in this world";return false;
     }
     preview.staffWidth=width;return true;
+}
+void setBpm(int value) {
+    if(preview.setBpm(std::max(20,std::min(200,value)),nowMs())&&!preview.playing)
+        status="Ready";
 }
 void togglePlayback() {
     if(preview.playing||preparing) {preview.stop();preparing=false;stopAudio();status="Playback stopped";return;}
