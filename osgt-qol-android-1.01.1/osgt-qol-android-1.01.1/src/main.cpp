@@ -1,6 +1,5 @@
 #include "game/game.hpp"
 #include "game/music_preview_android.hpp"
-#include "game/stock_music_cache.hpp"
 #include "game/local_wardrobe.hpp"
 #include "patch/patch.hpp"
 #include "utils/utils.hpp"
@@ -34,7 +33,6 @@ void setup(JavaVM* vm)
     optionsMgr.addOptionPage("qol", "OSGT-QOL Settings");
     patchMgr.applyPatchesFromFile("patches.txt");
     events.initialize();
-    stock_music::initialize();
     weatherMgr.initialize();
     game::local_wardrobe::initialize();
 

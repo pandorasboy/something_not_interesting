@@ -1,5 +1,4 @@
 #include "game/music_preview.hpp"
-#include "game/stock_music_cache.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -17,19 +16,6 @@ static std::vector<uint8_t> fixture() {
     b.insert(b.end(),{77,69,84,65,0,70,83,77,71}); return b;
 }
 int main(int argc,char** argv) {
-    stock_music::ScanCache cache;
-    int calls=0;
-    stock_music::Key key{&cache,&calls,&calls,100,60,1};
-    auto scan=[&]{return ++calls;};
-    assert(cache.find(key,false,false,0,scan)==1);
-    assert(cache.find(key,false,false,3000,scan)==1&&calls==1);
-    assert(cache.find(key,true,false,3000,scan)==2);
-    key.revision++;
-    assert(cache.find(key,false,false,4000,scan)==3);
-    assert(cache.find(key,false,true,4001,scan)==4);
-    assert(cache.find(key,false,false,4002,scan)==5);
-    assert(cache.find(key,false,false,16002,scan)==6);
-    cache.clear();assert(cache.find(key,false,false,16003,scan)==7);
     Song s; std::string error; auto b=fixture(); assert(parse(b,s,error));
     assert(s.columnMs()==100 && s.columns[1].size()==2 && s.columns[2].size()==2);
     assert(s.columns[2][0].volume==70 && samplePath(s.columns[2][0])=="audio/notes/piano_1.wav");

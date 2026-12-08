@@ -1,5 +1,4 @@
 #include "game/game.hpp"
-#include "game/stock_music_cache.hpp"
 #include "utils/utils.hpp"
 
 REGISTER_GAME_FUNCTION(NetControllerLocalOnArcadeInput, "_ZN18NetControllerLocal13OnArcadeInputEib", void, void* this_,
@@ -76,7 +75,6 @@ void game::EventsAPI::AddWASDKeys()
 }
 void game::EventsAPI::OnMapLoaded(void* this_, int64_t p1, int64_t p2, int64_t p3)
 {
-    stock_music::invalidate();
     real::OnMapLoaded(this_, p1, p2, p3);
     auto& EventsAPI = game::EventsAPI::get();
     (EventsAPI.m_sig_onMapLoaded)(this_, p1, p2, p3);

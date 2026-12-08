@@ -376,6 +376,7 @@ bool punchEffectsDialog=false;
 bool musicDialog=false;
 #ifdef __ANDROID__
 const void* musicRequestWorld=nullptr;
+bool musicBpmForm=false;
 #endif
 constexpr const char* kWardrobeSlots[]={"Hat","Shirt","Pants","Shoes","Face","Hand","Back","Hair","Chest"};
 constexpr size_t kWardrobeColumns=6, kWardrobeRows=4;
@@ -1384,8 +1385,12 @@ void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bo
     if (localPreviewDialog && items)
         wardrobeDialogWorld=real::GetApp()->GetGameLogic()->m_pWorld;
 #ifdef __ANDROID__
-    if (localPreviewDialog && music) layoutMusicPanel(localPreviewDialog);
-    else
+    if (localPreviewDialog && music) {
+        // Native BPM editor uses the original dialog and scroll. Its text
+        // field and all sibling background/focus entities stay together.
+        if(musicBpmForm)set(localPreviewDialog,"color",Variant(kPickerPanelColor));
+        else layoutMusicPanel(localPreviewDialog);
+    } else
 #endif
     if (localPreviewDialog && (!items && weatherForm)) {
         set(localPreviewDialog,"color",Variant(kPickerPanelColor));
@@ -1479,57 +1484,58 @@ bool applyMusicBpmField() {
     music_android::status="Enter BPM 20-200";return false;
 }
 void refreshMusicButtons() {
-    if(!musicDialog||!localPickerOpen())return;
+    if(!musicDialog||musicBpmForm||!localPickerOpen())return;
     auto label=[](const char* id,const std::string& text) {
         musicCellText(localPreviewDialog,std::string("_button_qol_music_")+id,text+"`o");
     };
     const auto& v=music_android::preview;
     label("play",std::string(v.playing?"`2":"`o")+"Playback: "+(v.playing?"ON":"OFF"));
     label("sheets",std::string(v.sheets?"`2":"`o")+"Show sheets: "+(v.sheets?"ON":"OFF"));
+    label("bpm_edit",std::string("`oBPM: ")+(v.bpm()>0?music_preview::decimal(v.bpm()):"-"));
 
     for(size_t i=musicPage*kMusicPageSize;i<music_android::songs.size()&&i<(musicPage+1)*kMusicPageSize;++i)
         musicCellText(localPreviewDialog,"_button_qol_music_pick_"+music_preview::decimal(i),
                       std::string(i==music_android::selected?"`2":"`o")+musicName(i)+"`o");
-    if(auto* status=find("QolMusicStatus",localPreviewDialog))
-        musicFit(status,"`o"+(music_android::status.empty()?std::string("Local only"):music_android::status),
-                 std::max(1.f,vec(localPreviewDialog,"size2d").x-height()*.028f));
+    if(auto* status=find("QolMusicStatus",localPreviewDialog)) {
+        const auto& message=music_android::status;
+        std::string visible=message;
+        if(message=="Ready"||message=="Playback stopped"||message.empty())visible=v.playing?"Playing locally":"";
+        else if(message=="Song does not fit in this world")visible="Song too large";
+        else if(message=="Native music function unavailable")visible="Audio unavailable";
+        musicFit(status,"`o"+visible,std::max(1.f,(vec(localPreviewDialog,"size2d").x-height()*.033f)*.5f));
+    }
 }
 void layoutMusicPanel(Entity* dialog) {
-    const float W=width(),H=height(),pad=H*.014f,gap=H*.005f,row=H*.049f;
+    const float W=width(),H=height(),pad=H*.012f,gap=H*.006f,row=H*.049f;
     const float panelW=std::min(W*.5f-pad,std::max(W*.36f,H*.59f));
     const float innerW=panelW-2*pad,half=(innerW-gap)*.5f;
     musicPage=std::min(musicPage,musicPages()-1);
     const size_t start=musicPage*kMusicPageSize;
     const size_t count=std::min(kMusicPageSize,music_android::songs.size()-std::min(start,music_android::songs.size()));
     const bool paged=musicPages()>1;
-    // Title, native BPM input, two control rows, checkbox, status, list heading,
-    // optional page controls and only as many song rows as actually exist.
-    const size_t rows=7+std::max<size_t>(1,count)+(paged?1:0);
+    // Two matching button columns, a single checkbox/status row and a
+    // full-width song list. No empty heading/status rows.
+    const size_t rows=4+std::max<size_t>(1,count)+(paged?1:0);
     const float panelH=2*pad+rows*row+(rows-1)*gap;
-    Entity* bpmInput=find("input_string|music_bpm",dialog);
-    Entity* bpmParent=bpmInput?bpmInput->GetParent():nullptr;
-    // Detach before the picker disables the native scroll's input controls.
-    const bool detached=bpmParent&&n.remove(bpmParent,bpmInput,false);
     Entity* panel=pickerPanel(dialog,W-pad-panelW,H*.095f,panelW,panelH);
-    if(!panel) {
-        if(detached)bpmParent->AddEntity(bpmInput);
-        return;
-    }
+    if(!panel)return;
     musicScale=n.enforceFont(1,1.f,23.f);
     if(auto* measure=real::CreateTextLabelEntity(panel,"QolMusicMeasure",0,0,"Show sheets: OFF")) {
-        const char* controls[]={"Show sheets: OFF","Playback: OFF","Reset BPM","Music Preview","Apply BPM","Next page","Previous page"};
+        const char* controls[]={"Show sheets: OFF","Playback: OFF","Reset BPM","Music Preview","BPM: 200","Playing locally","Audio unavailable","Next page","Previous page"};
         for(const auto* value:controls) {
             n.setText(measure,value);real::SetupTextEntity(measure,1,musicScale);
             const auto m=vec(measure,"size2d");
             musicScale*=std::min({1.f,(half-H*.017f)/std::max(1.f,m.x),row*.59f/std::max(1.f,m.y)});
         }
         n.setText(measure,"Overlay wallpapers");real::SetupTextEntity(measure,1,musicScale);
-        musicScale*=std::min(1.f,(innerW-H*.07f)/std::max(1.f,vec(measure,"size2d").x));
+        musicScale*=std::min(1.f,std::max(1.f,half-H*.055f)/std::max(1.f,vec(measure,"size2d").x));
         n.remove(panel,measure,true);
     }
     auto text=[&](const char* name,const std::string& label,float x,float y) {
-        if(auto* e=real::CreateTextLabelEntity(panel,name,x,y,label))
+        if(auto* e=real::CreateTextLabelEntity(panel,name,x,y,label)) {
             real::SetupTextEntity(e,1,musicScale);
+            pos(e,x,y+std::max(0.f,row*.5f-vec(e,"size2d").y*.61f));
+        }
     };
     // All control cells use the same exact width/height, fixed native
     // button backing rectangle and one font. Song rows alone span both cells.
@@ -1548,22 +1554,9 @@ void layoutMusicPanel(Entity* dialog) {
     text("QolMusicTitle","`oMusic Preview",pad,y);
     button("button_cancel","Close",pad+half+gap,y,half);
     y+=row+gap;
-    if(detached) {
-        panel->AddEntity(bpmInput);
-        set(bpmInput,"alpha",Variant(1.f));
-        set(bpmInput,"alignment",Variant(uint32_t(ALIGNMENT_UPPER_LEFT)));
-        pos(bpmInput,pad,y);size(bpmInput,half,row);
-        if(auto* c=n.component(bpmInput,"InputTextRender",false)) {
-            if(auto* v=c->GetShared()->GetVarIfExists("font"))if(v->GetType()==Variant::TYPE_UINT32)set(v,Variant(1u));
-            if(auto* v=c->GetShared()->GetVarIfExists("fontScale"))if(v->GetType()==Variant::TYPE_FLOAT)set(v,Variant(musicScale));
-        }
-    } else text("QolMusicBpmMissing","`oBPM field unavailable",pad,y);
-    button("_button_qol_music_bpm_apply","Apply BPM",pad+half+gap,y,half);
-    y+=row+gap;
     pair("_button_qol_music_play","Playback: OFF","_button_qol_music_sheets","Show sheets: OFF",y);
     y+=row+gap;
-    button("_button_qol_music_bpm_reset","Reset BPM",pad,y,half);
-    text("QolMusicBpmHint","`o20-200 BPM",pad+half+gap,y);
+    pair("_button_qol_music_bpm_edit","BPM: 150","_button_qol_music_bpm_reset","Reset BPM",y);
     y+=row+gap;
     if(auto* check=n.createCheckBox(panel,"qol_music_overlay","Overlay wallpapers",pad,y,
                                    music_android::preview.overlayWallpapers,1,musicScale,false,"",false,"")) {
@@ -1571,15 +1564,12 @@ void layoutMusicPanel(Entity* dialog) {
             music_android::preview.overlayWallpapers=check->GetVar("checked")->GetUINT32()==1;
         });
     }
-    y+=row+gap;
-    text("QolMusicStatus","`oLocal only",pad,y);
-    y+=row+gap;
-    std::string heading="`oSongs";
-    if(paged)heading+=" "+music_preview::decimal(musicPage+1)+"/"+music_preview::decimal(musicPages());
-    text("QolMusicListTitle",heading,pad,y);
+    text("QolMusicStatus","`o",pad+half+gap,y);
     y+=row+gap;
     if(paged) {
-        pair("_button_qol_music_page_prev","Previous page","_button_qol_music_page_next","Next page",y);
+        const auto page=music_preview::decimal(musicPage+1)+"/"+music_preview::decimal(musicPages());
+        button("_button_qol_music_page_prev","< "+page,pad,y,half);
+        button("_button_qol_music_page_next",page+" >",pad+half+gap,y,half);
         y+=row+gap;
     }
     if(!count)text("QolMusicEmpty","`oNo imported songs",pad,y);
@@ -1594,8 +1584,29 @@ bool applyMusicLayout() {
     const auto& map=logic->m_pWorld->m_tiles;
     return music_android::place(map.m_sizeX,map.m_sizeY);
 }
+void changeMusicView(bool editBpm) {
+    if(auto* scroll=find("scroll_child",localPreviewDialog)) {
+        musicBpmForm=editBpm;
+        musicRequestWorld=real::GetApp()->GetGameLogic()->m_pWorld;
+        killDialog(scroll,false,false);
+    }
+}
 void selectMusicButton(const std::string& name) {
     if(!world())return;
+    if(musicBpmForm) {
+        if(name=="qol_music_bpm_apply") {
+            if(applyMusicBpmField())changeMusicView(false);
+            else real::LogToConsole("`oEnter a BPM from 20 to 200.");
+        } else if(name=="qol_music_bpm_reset") {
+            music_android::setBpm(music_android::preview.song.bpm);
+            syncMusicBpmField();
+        } else if(name=="qol_music_bpm_back"||name=="button_cancel")changeMusicView(false);
+        return;
+    }
+    if(name=="qol_music_bpm_edit") {
+        if(music_android::preview.world)changeMusicView(true);
+        return;
+    }
     if(name=="qol_music_page_prev"||name=="qol_music_page_next") {
         const size_t pages=musicPages();
         const size_t page=(musicPage+(name=="qol_music_page_prev"?pages-1:1))%pages;
@@ -1623,17 +1634,11 @@ void selectMusicButton(const std::string& name) {
                 if(wasPlaying)music_android::togglePlayback();
             }
         }
-    } else if(name=="qol_music_play") {
-        if(music_android::preview.playing||!musicBpmInput()||applyMusicBpmField())music_android::togglePlayback();
-    }
+    } else if(name=="qol_music_play")music_android::togglePlayback();
     else if(name=="qol_music_sheets") {
         if(music_android::preview.sheets)music_android::preview.sheets=false;
         else if(!music_android::preview.placements.empty()||applyMusicLayout())music_android::preview.sheets=true;
-    } else if(name=="qol_music_bpm_apply")applyMusicBpmField();
-    else if(name=="qol_music_bpm_reset") {
-        music_android::setBpm(music_android::preview.song.bpm);
-        syncMusicBpmField();
-    }
+    } else if(name=="qol_music_bpm_reset")music_android::setBpm(music_android::preview.song.bpm);
     refreshMusicButtons();
 }
 void updateMusic() {
@@ -1653,9 +1658,17 @@ void updateMusic() {
         }
     }
     weatherForm=0;
-    const int bpm=music_android::preview.bpm();
-    std::string text="set_default_color|`o\nadd_text_input|music_bpm|BPM|"+
-        (bpm>0?music_preview::decimal(bpm):std::string())+"|3|\nend_dialog|qol_local_music|||\n";
+    std::string text="set_default_color|`o\n";
+    if(musicBpmForm&&music_android::preview.world==current) {
+        text+="add_label|small|Music tempo|left|\n";
+        text+="add_text_input|music_bpm|BPM (20-200)|"+music_preview::decimal(music_android::preview.bpm())+"|3|\n";
+        text+="add_button|qol_music_bpm_apply|Apply BPM|noflags|0|0|\n";
+        text+="add_button|qol_music_bpm_reset|Reset BPM|noflags|0|0|\n";
+        text+="end_dialog|qol_local_music_bpm|Back||\n";
+    } else {
+        musicBpmForm=false;
+        text+="add_spacer|small|\nend_dialog|qol_local_music|||\n";
+    }
     openLocalPreviewDialog(parent,text,false,false,true);
     refreshMusicButtons();
 }
@@ -1681,6 +1694,9 @@ void selectDialogButton(VariantList* args) {
     if (name.compare(0,sizeof(nativePrefix)-1,nativePrefix)==0)
         name.erase(0,sizeof(nativePrefix)-1);
     if (cancel) {
+#ifdef __ANDROID__
+        if(musicDialog&&musicBpmForm) {selectMusicButton("button_cancel");return;}
+#endif
         if (Entity* scroll=find("scroll_child",localPreviewDialog))
             killDialog(scroll,true,false);
         return;
@@ -1960,6 +1976,7 @@ void showMenus(bool skipLog,bool skipItems,bool enableDrag,bool enableControls) 
 void setConnecting(bool active) {
 #ifdef __ANDROID__
     musicRequestWorld=nullptr;
+    musicBpmForm=false;
     music_android::clear();
 #endif
     connecting=active;
@@ -2406,6 +2423,7 @@ void sendPacket(int type,const std::string& message,void* peer) {
     };
 #ifdef __ANDROID__
     if (matchesChatCommand("/music")) {
+        musicBpmForm=false;
         musicRequestWorld=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
         return;
     }
@@ -2513,7 +2531,11 @@ bool dialogIsOpen(GameLogicComponent* logic) {
 
 void levelTouch(void* component,const CL_Vec2f& worldPoint,bool firstPress) {
     bool passThrough=false;
-    if ((wardrobeDialog || musicDialog) && localPickerOpen() && !n.nativeUI()) {
+    bool sidePicker=wardrobeDialog;
+#ifdef __ANDROID__
+    sidePicker=sidePicker||(musicDialog&&!musicBpmForm);
+#endif
+    if (sidePicker && localPickerOpen() && !n.nativeUI()) {
         // OnTouchStart and OnOverMove write the screen point used by the
         // native tap and hold handlers before converting it to world space.
         float screenX;

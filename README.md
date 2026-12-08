@@ -14,7 +14,7 @@ There is only one deliverable, libosgtqol.so. The Android document-picker helper
 
 Import a .GMSF from the start menu Options, then enter a world and type /music. Playback and sheet preview are independent and local-only. The import is saved in private app storage. The in-game world is not changed.
 
-The BPM field accepts 20–200; Apply BPM updates playback in place and Reset BPM restores the imported tempo. The only preview commands are the 4.03-native /items, /effects, /weather, and /music. Newer-client catalogs, bundled texture tooling and carrier previews are not included.
+Tap BPM on the right-side picker to open a stock native text-entry dialog, then enter 20–200 and Apply BPM. Reset BPM restores the imported tempo. The only preview commands are the 4.03-native /items, /effects, /weather, and /music. Newer-client catalogs, bundled texture tooling and carrier previews are not included.
 
 Regular world music: a guarded native FindMusic cache reuses sheet-discovery results on stable tilemaps, invalidates on map/revision changes and periodically revalidates. It does not replace native audio scheduling. Preview note columns are pre-indexed. Native symbol availability, actual timing improvements, picker lifecycle, rendering and packet isolation still require testing on an original 4.03 ARM64 client.
 
