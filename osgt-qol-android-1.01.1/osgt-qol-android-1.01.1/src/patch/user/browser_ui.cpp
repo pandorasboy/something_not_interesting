@@ -1457,6 +1457,27 @@ void musicCellText(Entity* dialog,const std::string& name,const std::string& val
     set(hit,"touchPadding",Variant(Rectf(ix,iy,ix,std::max(0.f,wh.y-iy-measured.y))));
     if(auto* bg=find("BGRect"+name,cell)) {pos(bg,0,0);size(bg,wh.x,wh.y);}
 }
+Variant* musicBpmInput() {
+    auto* input=localPreviewDialog?find("input_string|music_bpm",localPreviewDialog):nullptr;
+    auto* component=input?n.component(input,"InputTextRender",false):nullptr;
+    auto* value=component?component->GetShared()->GetVarIfExists("text"):nullptr;
+    return value&&value->GetType()==Variant::TYPE_STRING?value:nullptr;
+}
+void syncMusicBpmField() {
+    if(auto* value=musicBpmInput())
+        value->Set(music_android::preview.bpm()>0?music_preview::decimal(music_android::preview.bpm()):std::string());
+}
+bool applyMusicBpmField() {
+    auto* value=musicBpmInput();
+    int bpm=0;char extra;
+    if(value) {
+        std::istringstream in(value->GetString());
+        if((in>>bpm)&&!(in>>extra)&&bpm>=20&&bpm<=200) {
+            music_android::setBpm(bpm);syncMusicBpmField();return true;
+        }
+    }
+    music_android::status="Enter BPM 20-200";return false;
+}
 void refreshMusicButtons() {
     if(!musicDialog||!localPickerOpen())return;
     auto label=[](const char* id,const std::string& text) {
@@ -1465,8 +1486,7 @@ void refreshMusicButtons() {
     const auto& v=music_android::preview;
     label("play",std::string(v.playing?"`2":"`o")+"Playback: "+(v.playing?"ON":"OFF"));
     label("sheets",std::string(v.sheets?"`2":"`o")+"Show sheets: "+(v.sheets?"ON":"OFF"));
-    if(auto* bpm=find("QolMusicBpm",localPreviewDialog))
-        n.setText(bpm,v.bpm()>0?"`oBPM: "+music_preview::decimal(v.bpm()):"`oBPM: -");
+
     for(size_t i=musicPage*kMusicPageSize;i<music_android::songs.size()&&i<(musicPage+1)*kMusicPageSize;++i)
         musicCellText(localPreviewDialog,"_button_qol_music_pick_"+music_preview::decimal(i),
                       std::string(i==music_android::selected?"`2":"`o")+musicName(i)+"`o");
@@ -1484,13 +1504,14 @@ void layoutMusicPanel(Entity* dialog) {
     const bool paged=musicPages()>1;
     // Title/BPM, four control rows, checkbox, status, list heading,
     // optional page controls and only as many song rows as actually exist.
-    const size_t rows=8+std::max<size_t>(1,count)+(paged?1:0);
+    const size_t rows=7+std::max<size_t>(1,count)+(paged?1:0);
     const float panelH=2*pad+rows*row+(rows-1)*gap;
+    Entity* bpmInput=find("input_string|music_bpm",dialog);
     Entity* panel=pickerPanel(dialog,W-pad-panelW,H*.095f,panelW,panelH);
     if(!panel)return;
     musicScale=n.enforceFont(1,1.f,23.f);
     if(auto* measure=real::CreateTextLabelEntity(panel,"QolMusicMeasure",0,0,"Show sheets: OFF")) {
-        const char* controls[]={"Show sheets: OFF","Playback: OFF","Reset BPM","Music Preview","BPM: 200","Next page","Previous page"};
+        const char* controls[]={"Show sheets: OFF","Playback: OFF","Reset BPM","Music Preview","Apply BPM","Next page","Previous page"};
         for(const auto* value:controls) {
             n.setText(measure,value);real::SetupTextEntity(measure,1,musicScale);
             const auto m=vec(measure,"size2d");
@@ -1519,15 +1540,24 @@ void layoutMusicPanel(Entity* dialog) {
     };
     float y=pad;
     text("QolMusicTitle","`oMusic Preview",pad,y);
-    text("QolMusicBpm","`oBPM: -",pad+half+gap,y);
+    button("button_cancel","Close",pad+half+gap,y,half);
+    y+=row+gap;
+    if(bpmInput&&bpmInput->GetParent()&&n.remove(bpmInput->GetParent(),bpmInput,false)) {
+        panel->AddEntity(bpmInput);
+        set(bpmInput,"alpha",Variant(1.f));
+        set(bpmInput,"alignment",Variant(uint32_t(ALIGNMENT_UPPER_LEFT)));
+        pos(bpmInput,pad,y);size(bpmInput,half,row);
+        if(auto* c=n.component(bpmInput,"InputTextRender",false)) {
+            if(auto* v=c->GetShared()->GetVarIfExists("font"))if(v->GetType()==Variant::TYPE_UINT32)set(v,Variant(1u));
+            if(auto* v=c->GetShared()->GetVarIfExists("fontScale"))if(v->GetType()==Variant::TYPE_FLOAT)set(v,Variant(musicScale));
+        }
+    } else text("QolMusicBpmMissing","`oBPM field unavailable",pad,y);
+    button("_button_qol_music_bpm_apply","Apply BPM",pad+half+gap,y,half);
     y+=row+gap;
     pair("_button_qol_music_play","Playback: OFF","_button_qol_music_sheets","Show sheets: OFF",y);
     y+=row+gap;
-    pair("_button_qol_music_bpm_down","BPM -1","_button_qol_music_bpm_up","BPM +1",y);
-    y+=row+gap;
-    pair("_button_qol_music_bpm_down5","BPM -5","_button_qol_music_bpm_up5","BPM +5",y);
-    y+=row+gap;
-    pair("_button_qol_music_bpm_reset","Reset BPM","button_cancel","Close",y);
+    button("_button_qol_music_bpm_reset","Reset BPM",pad,y,half);
+    text("QolMusicBpmHint","`o20-200 BPM",pad+half+gap,y);
     y+=row+gap;
     if(auto* check=n.createCheckBox(panel,"qol_music_overlay","Overlay wallpapers",pad,y,
                                    music_android::preview.overlayWallpapers,1,musicScale,false,"",false,"")) {
@@ -1580,21 +1610,24 @@ void selectMusicButton(const std::string& name) {
             const bool wasPlaying=music_android::preview.playing,wasSheets=music_android::preview.sheets;
             const bool overlay=music_android::preview.overlayWallpapers;
             music_android::select(index,real::GetApp()->GetGameLogic()->m_pWorld);
+            syncMusicBpmField();
             music_android::preview.overlayWallpapers=overlay;
             if(applyMusicLayout()) {
                 music_android::preview.sheets=wasSheets;
                 if(wasPlaying)music_android::togglePlayback();
             }
         }
-    } else if(name=="qol_music_play")music_android::togglePlayback();
+    } else if(name=="qol_music_play") {
+        if(music_android::preview.playing||!musicBpmInput()||applyMusicBpmField())music_android::togglePlayback();
+    }
     else if(name=="qol_music_sheets") {
         if(music_android::preview.sheets)music_android::preview.sheets=false;
         else if(!music_android::preview.placements.empty()||applyMusicLayout())music_android::preview.sheets=true;
-    } else if(name=="qol_music_bpm_down")music_android::setBpm(music_android::preview.bpm()-1);
-    else if(name=="qol_music_bpm_up")music_android::setBpm(music_android::preview.bpm()+1);
-    else if(name=="qol_music_bpm_down5")music_android::setBpm(music_android::preview.bpm()-5);
-    else if(name=="qol_music_bpm_up5")music_android::setBpm(music_android::preview.bpm()+5);
-    else if(name=="qol_music_bpm_reset")music_android::setBpm(music_android::preview.song.bpm);
+    } else if(name=="qol_music_bpm_apply")applyMusicBpmField();
+    else if(name=="qol_music_bpm_reset") {
+        music_android::setBpm(music_android::preview.song.bpm);
+        syncMusicBpmField();
+    }
     refreshMusicButtons();
 }
 void updateMusic() {
@@ -1614,7 +1647,10 @@ void updateMusic() {
         }
     }
     weatherForm=0;
-    openLocalPreviewDialog(parent,"set_default_color|`o\nadd_spacer|small|\nend_dialog|qol_local_music|||\n",false,false,true);
+    const int bpm=music_android::preview.bpm();
+    std::string text="set_default_color|`o\nadd_text_input|music_bpm|BPM|"+
+        (bpm>0?music_preview::decimal(bpm):std::string())+"|3|\nend_dialog|qol_local_music|||\n";
+    openLocalPreviewDialog(parent,text,false,false,true);
     refreshMusicButtons();
 }
 

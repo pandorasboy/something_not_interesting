@@ -2,6 +2,7 @@ set(SOURCES
     main.cpp
     game/events.cpp
     game/music_preview_android.cpp
+    game/stock_music_cache.cpp
     game/game.cpp
     game/options.cpp
     game/signatures.cpp

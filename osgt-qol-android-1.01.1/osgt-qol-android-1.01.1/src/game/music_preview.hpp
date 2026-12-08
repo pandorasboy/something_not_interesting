@@ -149,6 +149,7 @@ struct Preview {
     Song song;
     std::vector<Placement> placements;
     std::vector<int> order;
+    std::vector<std::vector<Note>> noteColumns;
     size_t next=0;
     int activeColumn=-1;
     int staffWidth=0;
@@ -167,7 +168,18 @@ struct Preview {
     }
     void clear() { *this=Preview(); }
     void checkWorld(const void* w) { if(world!=w) clear(); }
-    bool start(double now) { if(!world || !timeline(song,order)) return false; next=0; activeColumn=-1; startedMs=now; playing=true; return true; }
+    bool start(double now) {
+        if(!world||!timeline(song,order))return false;
+        noteColumns.assign(song.width,{});
+        for(const auto& p:placements) {
+            if(p.column<0||p.column>=song.width)continue;
+            const int type=typeForItem(p.item);
+            auto& notes=noteColumns[p.column];
+            if(type==15)notes.insert(notes.end(),p.rack.begin(),p.rack.end());
+            else if(audible(type))notes.push_back({type,p.y%14,100});
+        }
+        next=0;activeColumn=-1;startedMs=now;playing=true;return true;
+    }
     void stop() { playing=false; next=0; activeColumn=-1; }
     template<class Emit> void tick(double now,Emit emit) {
         if(!playing) return;
@@ -178,7 +190,7 @@ struct Preview {
         const size_t due=static_cast<size_t>((now-startedMs)/step);
         if(due>=next) {
             activeColumn=order[due%order.size()];
-            emit(notesAt(placements,activeColumn));
+            emit(noteColumns[activeColumn]);
             next=due+1;
         }
     }
