@@ -961,6 +961,8 @@ Entity* optionsMenu(Entity* parent,bool fromMainMenu) {
 }
 constexpr uint32_t kPickerPanelColor=0x9f7d27a0u;
 constexpr uint32_t kDialogButtonColor=0xccb887ffu;
+// Native 4.03 AddEndDialog cancel/Back style.
+constexpr uint32_t kDialogCancelColor=0x04ccfdffu;
 constexpr int kBlueItemBox=0, kGreenItemBox=3;
 
 struct PreviewCameraBlend {
@@ -1104,7 +1106,8 @@ enum class ButtonSize { Label, Cell, Flow };
 float pickerButton(Entity* parent,const std::string& name,const std::string& text,
                    float x,float y,float w,float h,bool active=false,ButtonSize buttonSize=ButtonSize::Label,
                    float uniformScale=0.f) {
-    const std::string label=(active ? "`2" : "`o")+text+"`o";
+    const bool cancel=name=="button_cancel";
+    const std::string label=cancel ? text : (active ? "`2" : "`o")+text+"`o";
     Entity* button=real::CreateTextButtonEntity(parent,name,0,0,label,false,0,"",false,"",true,false);
     if (!button) return 0.f;
     constexpr unsigned font=1;
@@ -1126,7 +1129,8 @@ float pickerButton(Entity* parent,const std::string& name,const std::string& tex
     set(button,"alignment",Variant(uint32_t(ALIGNMENT_UPPER_LEFT)));
     pos(button,x+insetX,y+insetY);
     SetTextShadowColor(button,150);
-    real::AddBMPRectAroundEntity(button,kDialogButtonColor,kDialogButtonColor,pad,true,fs,font,false);
+    const uint32_t tint=cancel?kDialogCancelColor:kDialogButtonColor;
+    real::AddBMPRectAroundEntity(button,tint,tint,pad,true,fs,font,false);
     if (Entity* background=find("BGRect"+name,parent)) {
         const float bgW=buttonSize==ButtonSize::Cell ? w : std::min(w,measured.x+2*pad);
         const float bgH=buttonSize!=ButtonSize::Label ? h : std::min(h,std::max(h*.72f,measured.y+1.8f*pad));
@@ -1543,7 +1547,7 @@ void layoutMusicPanel(Entity* dialog) {
         if(auto* cell=n.rect(panel,CL_Vec2f(x,y),CL_Vec2f(w,row),0,0)) {
             n.setName(cell,"QolMusicCell"+name);
             pickerButton(cell,name,label,0,0,w,row,active,ButtonSize::Cell,musicScale);
-            musicCellText(cell,name,std::string(active?"`2":"`o")+label+"`o");
+            musicCellText(cell,name,name=="button_cancel"?label:std::string(active?"`2":"`o")+label+"`o");
         }
     };
     auto pair=[&](const char* a,const char* al,const char* b,const char* bl,float y) {
