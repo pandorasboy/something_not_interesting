@@ -1,5 +1,6 @@
 #include "game/music_preview.hpp"
 #include "game/stock_music_clock.hpp"
+#include "game/stock_music_buffered_core.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -47,6 +48,15 @@ int main(int argc,char** argv) {
     for(const auto& w:stock_music_clock::kUpdateWords)std::memcpy(words+w.offset,&w.value,4);
     assert(stock_music_clock::matches(words));words[0x228]^=1;
     assert(!stock_music_clock::matches(words)&&!stock_music_clock::matches(nullptr));
+    // A late frame can still target the original musical beat rather than
+    // its delayed arrival. Chord notes share the same deadline.
+    using stock_music_buffered::deadline;
+    using stock_music_buffered::delayMs;
+    const double regular=deadline(1100.,.084f,.1f,16);
+    const double late=deadline(1125.,.109f,.1f,16);
+    assert(std::abs(regular-late)<.001);
+    assert(delayMs(regular,1100.)==180&&delayMs(late,1125.)==155);
+    assert(delayMs(regular,1275.)==-1);
     Song s; std::string error; auto b=fixture(); assert(parse(b,s,error));
     assert(s.columnMs()==100 && s.columns[1].size()==2 && s.columns[2].size()==2);
     assert(s.columns[2][0].volume==70 && samplePath(s.columns[2][0])=="audio/notes/piano_1.wav");

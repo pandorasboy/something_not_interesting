@@ -17,4 +17,8 @@ void togglePlayback();
 void setBpm(int value);
 void tick(const void* world);
 void clear();
+bool prepareStockMixer(const std::vector<std::pair<std::string,std::string>>& files);
+int stockMixerState();
+bool queueStockNote(const std::string& key,float gain,int delayMs);
+void stopStockMixer();
 }
