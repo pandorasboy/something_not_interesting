@@ -82,6 +82,29 @@ public class FinalRecovery extends GhidraScript {
         FunctionIterator all=currentProgram.getFunctionManager().getFunctions(true);
         while(all.hasNext()) { Function f=all.next(); if(!f.isExternal()) current.add(f.getEntryPoint().toString()); }
         if(!current.equals(plan)) throw new IllegalStateException("Analyzed addresses changed");
+        // Export exact disjoint ranges before any slow recovery attempts.
+        // A body byte count alone does not establish coverage of an ELF symbol.
+        Path rangeFile=root.getParent().resolve("function-ranges.tsv");
+        Path pending=Files.createTempFile(rangeFile.getParent(),".ranges-",".tmp");
+        try {
+            try (java.io.BufferedWriter writer=Files.newBufferedWriter(pending)) {
+                writer.write("entry\tstart\tend_exclusive\n");
+                FunctionIterator rangeFunctions=currentProgram.getFunctionManager().getFunctions(true);
+                while(rangeFunctions.hasNext()) {
+                    monitor.checkCancelled();
+                    Function fn=rangeFunctions.next();
+                    if(fn.isExternal()) continue;
+                    AddressRangeIterator ri=fn.getBody().getAddressRanges();
+                    while(ri.hasNext()) {
+                        AddressRange range=ri.next();
+                        writer.write(fn.getEntryPoint()+"\t"+range.getMinAddress()+"\t"+
+                            Long.toUnsignedString(range.getMaxAddress().getOffset()+1,16)+"\n");
+                    }
+                }
+            }
+            Files.move(pending,rangeFile,StandardCopyOption.REPLACE_EXISTING);
+        } finally { Files.deleteIfExists(pending); }
+        println("Exact function ranges exported: "+rangeFile);
         for (String key : new String[]{"00c9d044","01831e18"}) {
             monitor.checkCancelled();
             String group=key.substring(0,key.length()-3);

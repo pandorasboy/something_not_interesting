@@ -112,16 +112,35 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/gt403-project" "$RUNNER_TEMP/gt403-output"
           python3 decomp/tools/inventory.py "$RUNNER_TEMP/input/libgrowtopia.so" "$RUNNER_TEMP/gt403-output/symbols.tsv"
-          mkdir -p "$RUNNER_TEMP/gt403-output/diagnostics"
-          llvm-objdump -d --demangle --start-address=0xb9d044 --stop-address=0xbaa0d8 "$RUNNER_TEMP/input/libgrowtopia.so" > "$RUNNER_TEMP/gt403-output/diagnostics/Particle-Render-full-symbol.asm"
-          llvm-objdump -d --demangle --start-address=0x1731e18 --stop-address=0x17335c8 "$RUNNER_TEMP/input/libgrowtopia.so" > "$RUNNER_TEMP/gt403-output/diagnostics/png-parser-candidate.asm"
           timeout --signal=INT --kill-after=90s 300m "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/gt403-project" gt403 -import "$RUNNER_TEMP/input/libgrowtopia.so" -scriptPath "$GITHUB_WORKSPACE/decomp/tools" -postScript FinalRecovery.java "$RUNNER_TEMP/gt403-output/functions"
+      - name: Optional independent ARM64 disassembly
+        if: always() && steps.restore.outputs.ready == 'true'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gt403-output/diagnostics"
+          tool=""
+          for candidate in llvm-objdump llvm-objdump-21 llvm-objdump-20 llvm-objdump-19 llvm-objdump-18 llvm-objdump-17 aarch64-linux-gnu-objdump; do
+            if command -v "$candidate" >/dev/null 2>&1; then
+              tool=$(command -v "$candidate")
+              break
+            fi
+          done
+          if [[ -z "$tool" ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y binutils-aarch64-linux-gnu
+            tool=$(command -v aarch64-linux-gnu-objdump)
+          fi
+          "$tool" --version | head -n 1
+          "$tool" -d --demangle --start-address=0xb9d044 --stop-address=0xbaa0d8 "$RUNNER_TEMP/input/libgrowtopia.so" > "$RUNNER_TEMP/gt403-output/diagnostics/Particle-Render-full-symbol.asm"
+          "$tool" -d --demangle --start-address=0x1731e18 --stop-address=0x17335c8 "$RUNNER_TEMP/input/libgrowtopia.so" > "$RUNNER_TEMP/gt403-output/diagnostics/png-parser-candidate.asm"
       - name: Validate coverage and generate index
         if: always() && steps.restore.outputs.ready == 'true'
         run: |
           set -euo pipefail
           python3 decomp/tools/coverage.py "$RUNNER_TEMP/gt403-output" | tee "$GITHUB_STEP_SUMMARY"
           python3 decomp/tools/index.py "$RUNNER_TEMP/gt403-output" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 decomp/tools/boundary_audit.py "$RUNNER_TEMP/gt403-output" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Package preserved results even if validation fails
         id: package
         if: always() && steps.restore.outputs.ready == 'true'
