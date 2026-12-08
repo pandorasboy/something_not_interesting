@@ -1,6 +1,5 @@
 #include "game.hpp"
 #include "game/struct/graphics/background.hpp"
-#include "imported_weather.hpp"
 #include "local_weather.hpp"
 #include "local_wardrobe.hpp"
 #include "struct/world/world.hpp"
@@ -234,21 +233,9 @@ static_assert(__builtin_offsetof(Tile, m_pTileExtra) == 0x28, "4.03 tile extra o
 const char* WeatherManager::previewWeather(void* nativeRenderer, int id, const std::string& parameter)
 {
     auto* renderer = static_cast<WorldRenderer*>(nativeRenderer);
-    const auto* choice = local_weather::findPreview(id);
+    const auto* choice = local_weather::find(id);
     if (!choice || !renderer || !renderer->m_pWorld || !renderer->m_pBackground || renderer->m_bWeatherLock)
         return "native preview unavailable";
-    if (!local_weather::find(id))
-    {
-        auto replacement = imported_weather::create(id, renderer->m_pWorld->m_tiles.m_sizeX * 32.f);
-        if (!replacement)
-            return "could not load imported weather textures";
-        if (preview.renderer)
-            restorePreview(preview.renderer);
-        replacement->m_areaSize = CL_Vec2f(real::GetScreenSizeXf(), real::GetScreenSizeYf());
-        preview = {renderer, renderer->m_pWorld, renderer->m_pBackground, replacement.release(), renderer->m_curWeather, id};
-        renderer->m_pBackground = preview.replacement;
-        return nullptr;
-    }
     if (id == kMascot && !hasMascotConfiguration(renderer->m_pWorld))
         return "native preview unavailable";
 

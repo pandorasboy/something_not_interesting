@@ -5,8 +5,6 @@
 #include "browser_touch_layout.hpp"
 #include "browser_device_ppi.hpp"
 #include "game/game.hpp"
-#include "game/imported_preview_catalog.hpp"
-#include "game/imported_weather.hpp"
 #include "game/local_weather.hpp"
 #include "game/local_wardrobe.hpp"
 #include "game/signatures.hpp"
@@ -80,20 +78,12 @@ struct Native {
     bool (*resetWeather)(void*);
     unsigned (*weatherRevision)(void*,const void*);
     void* (*wardrobeAvatar)();
-    std::string (*standaloneEffectKey)(int,const char*);
-    int (*selectedStandaloneEffect)();
-    bool (*selectConfiguredEffect)(int);
-    bool (*toggleImportedTransformation)();
     game::local_wardrobe::Selection (*wardrobeSelection)();
     void (*restoreWardrobe)(const game::local_wardrobe::Selection&);
     std::vector<game::local_wardrobe::Choice> (*wardrobeChoices)();
     Entity* (*wardrobeIcon)(Entity*,int);
     void (*setItemFrame)(EntityComponent*,int,int,int);
     bool (*wardrobeToggle)(int);
-    int (*importedClothingCarrier)(int);
-    bool (*importedClothingSelected)(int);
-    bool (*toggleImportedClothing)(int);
-    Entity* (*importedClothingIcon)(Entity*,int);
     bool (*wardrobeSelected)(int);
     bool (*selectPunchEffect)(int);
     int (*selectedPunchEffect)();
@@ -101,7 +91,6 @@ struct Native {
     bool (*nativeUI)();
     void (*wardrobeReset)();
     const char* (*weatherPreview)(void*,int,const std::string&);
-    bool (*importedWeatherAvailable)(int);
     Entity* (*createChatInput)(bool);
     void (*killChatInput)(bool);
     void (*activateChatInput)(Entity*);
@@ -388,7 +377,7 @@ bool musicDialog=false;
 #ifdef __ANDROID__
 const void* musicRequestWorld=nullptr;
 #endif
-constexpr const char* kWardrobeSlots[]={"Hat","Shirt","Pants","Shoes","Face","Hand","Back","Hair","Chest","Ancestral"};
+constexpr const char* kWardrobeSlots[]={"Hat","Shirt","Pants","Shoes","Face","Hand","Back","Hair","Chest"};
 constexpr size_t kWardrobeColumns=6, kWardrobeRows=4;
 constexpr size_t kWardrobePageSize=kWardrobeColumns*kWardrobeRows;
 constexpr size_t kEffectColumns=3, kEffectRows=5;
@@ -406,20 +395,6 @@ struct WardrobeRequest {
     void* world=nullptr;
 } wardrobeRequest;
 const void* wardrobeDialogWorld=nullptr;
-enum class ImportedCatalog { None, Clothing, Effects, Weather };
-struct ImportedRow {
-    int id;
-    std::string name;
-    int preview; // Item or weather ID, or zero if unavailable.
-    int carrier=0;
-};
-ImportedCatalog importedCatalog=ImportedCatalog::None;
-std::vector<ImportedRow> importedRows;
-size_t importedPage=0;
-constexpr size_t kImportedColumns=3, kImportedRows=5;
-constexpr size_t kImportedPageSize=kImportedColumns*kImportedRows;
-constexpr int kOpenItems2=-6, kOpenEffects2=-7, kOpenWeather2=-8, kShowImportedPage=-9;
-constexpr int kImportedChoice=1<<17;
 void requestWardrobe(int id) {
     wardrobeRequest={id,world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr};
 }
@@ -437,7 +412,7 @@ void broadcastAvatarIcon(void* avatar,int state) {
 int weatherFirstFrame=kNoWeatherRequest;
 
 const char* localWeatherName(int id) {
-    if (const auto* weather=game::local_weather::findPreview(id)) return weather->name;
+    if (const auto* weather=game::local_weather::find(id)) return weather->name;
     return id==kResetWeather ? "Server weather" : "Picker";
 }
 std::string weatherStatusPath() {
@@ -1112,21 +1087,6 @@ void updateWardrobeGrid(Entity* dialog) {
     if (detail) n.setText(detail,label);
 }
 
-void updateImportedClothingGrid(Entity* dialog) {
-    const size_t first=importedPage*kWardrobePageSize;
-    for (size_t i=first;i<importedRows.size() && i-first<kWardrobePageSize;++i) {
-        const auto& entry=importedRows[i];
-        auto* hit=find("_button_"+previewButtonId("import",entry.id),dialog);
-        if (!hit) continue;
-        if (Entity* icon=find("WardrobeIcon",hit->GetParent())) {
-            if (auto* render=n.component(icon,"ItemRender",false)) {
-                const bool selected=entry.carrier ? n.importedClothingSelected(entry.id) : n.wardrobeSelected(entry.preview);
-                n.setItemFrame(render,entry.carrier ? entry.carrier : entry.preview,1,selected ? kGreenItemBox : kBlueItemBox);
-            }
-        }
-    }
-}
-
 void selectDialogButton(VariantList* args);
 
 void pickerHit(Entity* parent,const std::string& name,float w,float h) {
@@ -1210,9 +1170,7 @@ Entity* pickerPanel(Entity* dialog,float x,float y,float w,float h) {
     return panel;
 }
 
-size_t importedPages();
-
-void layoutWardrobeGrid(Entity* dialog,bool imported=false) {
+void layoutWardrobeGrid(Entity* dialog) {
     const float W=width(), H=height(), pad=H*.021f, gap=H*.009f;
     const float panelW=W*.5f-pad, panelH=H*.69f;
     Entity* panel=pickerPanel(dialog,W*.5f,H*.095f,panelW,panelH);
@@ -1224,56 +1182,46 @@ void layoutWardrobeGrid(Entity* dialog,bool imported=false) {
     unsigned font=1;
     float fs=1.f;
     real::GetFontAndScaleToFitThisLinesPerScreenY(font,fs,29.f);
-    const size_t tabCount=imported ? sizeof(kWardrobeSlots)/sizeof(kWardrobeSlots[0]) : wardrobeCatalog.size();
+    const size_t tabCount=wardrobeCatalog.size();
     const float tabW=(innerW-gap*(tabCount-1))/tabCount;
     for (size_t col=0;col<tabCount;++col)
-        pickerButton(panel,"_button_"+previewButtonId(imported ? "import_slot" : "items_slot",col),kWardrobeSlots[col],
+        pickerButton(panel,"_button_"+previewButtonId("items_slot",col),kWardrobeSlots[col],
                      pad+col*(tabW+gap),pad,tabW,row,static_cast<int>(col)==wardrobeSlot,ButtonSize::Cell);
 
     const float cell=std::min((innerW-gap*(kWardrobeColumns-1))/kWardrobeColumns,
                               (gridH-gap*(kWardrobeRows-1))/kWardrobeRows);
     const float gridLeft=pad+(innerW-kWardrobeColumns*cell-(kWardrobeColumns-1)*gap)*.5f;
     size_t index=0;
-    const auto addItem=[&](int id,int nativeId,bool bundled) {
+    const auto addItem=[&](int id) {
         const float x=gridLeft+(index%kWardrobeColumns)*(cell+gap);
         const float y=gridY+(index/kWardrobeColumns)*(cell+gap);
         if (Entity* holder=n.rect(panel,CL_Vec2f(x,y),CL_Vec2f(cell,cell),0,0)) {
-            if (Entity* icon=bundled ? n.importedClothingIcon(holder,id) : nativeId ? n.wardrobeIcon(holder,nativeId) : nullptr) {
+            if (Entity* icon=n.wardrobeIcon(holder,id)) {
                 n.setName(icon,"WardrobeIcon");
                 place(icon,box(holder),read(icon));
             }
-            pickerHit(holder,"_button_"+previewButtonId(imported ? "import" : "items",id),cell,cell);
+            pickerHit(holder,"_button_"+previewButtonId("items",id),cell,cell);
         }
         ++index;
     };
-    if (imported) {
-        const size_t first=importedPage*kWardrobePageSize;
-        for (size_t i=first;i<importedRows.size() && i-first<kWardrobePageSize;++i) {
-            const auto& entry=importedRows[i];
-            addItem(entry.id,entry.preview,entry.carrier!=0);
-        }
-    } else {
-        forEachWardrobeRow([&](const auto& item) { addItem(item.id,item.id,false); });
-    }
-
+    forEachWardrobeRow([&](const auto& item) { addItem(item.id); });
     const float detailY=gridY+gridH+gap;
-    if (Entity* detail=real::CreateTextLabelEntity(panel,imported ? "ImportedDetail" : "QolWardrobeDetail",
+    if (Entity* detail=real::CreateTextLabelEntity(panel,"QolWardrobeDetail",
                                                   pad,detailY,"`oTap an item to preview it"))
         real::SetupTextEntity(detail,1,std::min(n.enforceFont(1,1.f,15.6f),fs*1.15f));
     pickerCheckbox(panel,kKeepItems,pad,detailY+row,font,fs*.93f);
 
     const float footer=panelH-pad-row, w=(innerW-3*gap)/4.f;
-    const std::string prefix=imported ? "_button_qol_import_" : "_button_qol_items_";
-    const auto page=imported ? importedPage : wardrobePage;
-    const auto pages=imported ? importedPages() : wardrobePageCount();
+    const std::string prefix="_button_qol_items_";
+    const auto page=wardrobePage;
+    const auto pages=wardrobePageCount();
     pickerButton(panel,prefix+"reset","Reset",pad,footer,w,row,false,ButtonSize::Cell);
     if (page>0)
         pickerButton(panel,prefix+"previous","Previous",pad+w+gap,footer,w,row,false,ButtonSize::Cell);
     if (page+1<pages)
         pickerButton(panel,prefix+"next","Next",pad+2*(w+gap),footer,w,row,false,ButtonSize::Cell);
     pickerButton(panel,"button_cancel","Close",pad+3*(w+gap),footer,w,row,false,ButtonSize::Cell);
-    if (imported) updateImportedClothingGrid(dialog);
-    else updateWardrobeGrid(dialog);
+    updateWardrobeGrid(dialog);
 }
 
 void layoutEffectsGrid(Entity* dialog) {
@@ -1346,7 +1294,7 @@ int selectedWeather() {
 }
 
 void refreshWeatherSelection() {
-    if (wardrobeDialog || importedCatalog!=ImportedCatalog::None || weatherForm || !localPickerOpen()) return;
+    if (wardrobeDialog || musicDialog || weatherForm || !localPickerOpen()) return;
     const int active=selectedWeather();
     const size_t start=weatherPage*kWeatherPageSize;
     for (size_t i=start;i<kWeatherCount && i-start<kWeatherPageSize;++i) {
@@ -1394,135 +1342,6 @@ void layoutWeatherGrid(Entity* dialog) {
     button("button_cancel","Close",pad+3*(w+gap),footer,row);
 }
 
-void loadImportedRows() {
-    using namespace game::imported_preview;
-    importedRows.clear();
-    switch (importedCatalog) {
-    case ImportedCatalog::Clothing: {
-        std::map<int,std::string> native;
-        for (auto& item:n.wardrobeChoices())
-            if (static_cast<int>(item.slot)==wardrobeSlot) native.emplace(item.id,std::move(item.name));
-        for (const auto& item:kClothing) {
-            if (static_cast<int>(item.slot)!=wardrobeSlot) continue;
-            const auto match=native.find(item.id);
-            const bool nativeItem=match!=native.end() && match->second==item.name;
-            const int carrier=nativeItem ? 0 : n.importedClothingCarrier(item.id);
-            importedRows.push_back({item.id,item.name,nativeItem || carrier ? item.id : 0,carrier});
-        }
-        break;
-    }
-    case ImportedCatalog::Effects: {
-        std::set<std::string> seen;
-        for (const auto& effect : kEffects) {
-            const auto signature=n.standaloneEffectKey(effect.id,effect.script);
-            if (signature.empty()) continue;
-            std::string name;
-            const auto particle=signature.find("op_particle");
-            if (particle!=std::string::npos && particle+13<signature.size()) {
-                const auto first=particle+13;
-                const auto last=signature.find(';',first);
-                const auto number=signature.substr(first,last-first);
-                if (!seen.insert(signature.substr(particle,13)+number).second) continue;
-                name=number=="109" ? "Sword Slash" : number=="131" ? "Burning Slash" : "Particle "+number;
-            } else {
-                const auto audio=signature.find("op_audio:audio/");
-                if (audio==std::string::npos) continue;
-                const auto first=audio+15;
-                const auto last=signature.find('.',first);
-                const auto sound=signature.substr(first,last-first);
-                if (!seen.insert("audio:"+sound).second) continue;
-                name=sound+" (sound)";
-                std::replace(name.begin(),name.end(),'_',' ');
-                if (!name.empty()) name.front()=static_cast<char>(std::toupper(static_cast<unsigned char>(name.front())));
-            }
-            importedRows.push_back({effect.id,std::move(name),effect.id});
-        }
-        for (const auto& renderer : kRenderers) {
-            const auto key=n.standaloneEffectKey(renderer.id,"");
-            if (key.empty() || !seen.insert(key).second) continue;
-            const auto* last=std::end(kClothing);
-            const auto* item=std::lower_bound(std::begin(kClothing),last,renderer.id,
-                [](const auto& entry,int id) { return entry.id>id; });
-            if (item==last || item->id!=renderer.id) continue;
-            const int token=game::local_wardrobe::kXmlEffectToken+renderer.id;
-            const std::string name=renderer.id==16578 ? "Giant Eye Beam" : std::string(item->name)+" punch";
-            importedRows.push_back({token,name,token});
-        }
-        break;
-    }
-    case ImportedCatalog::Weather:
-        for (const auto& item:kWeather) {
-            const int id=game::local_weather::fromMachine(item.id);
-            const bool available=game::local_weather::find(id) || n.importedWeatherAvailable(id);
-            importedRows.push_back({item.id,item.name,available ? id : 0});
-        }
-        break;
-    case ImportedCatalog::None: break;
-    }
-}
-
-size_t importedPageSize() {
-    return importedCatalog==ImportedCatalog::Clothing ? kWardrobePageSize : kImportedPageSize;
-}
-
-size_t importedPages() {
-    const size_t count=importedPageSize();
-    return std::max<size_t>(1,(importedRows.size()+count-1)/count);
-}
-
-void updateStandaloneEffectButtons(Entity* dialog) {
-    if (importedCatalog!=ImportedCatalog::Effects) return;
-    const int selected=n.selectedStandaloneEffect();
-    for (const auto& entry:importedRows)
-        if (auto* button=find("_button_"+previewButtonId("import",entry.id),dialog))
-            n.setText(button,(selected==entry.preview ? "`2" : "`o")+entry.name+"`o");
-}
-
-void layoutImportedGrid(Entity* dialog) {
-    if (importedCatalog==ImportedCatalog::Clothing) return layoutWardrobeGrid(dialog,true);
-    const bool weather=importedCatalog==ImportedCatalog::Weather;
-    const float W=width(), H=height(), pad=H*.021f, gap=H*.004f, row=H*.059f;
-    const float panelW=W*(weather ? .78f : .5f)-pad, panelH=H*.72f;
-    Entity* panel=pickerPanel(dialog,weather ? (W-panelW)*.5f : W*.5f,H*.085f,panelW,panelH);
-    if (!panel) return;
-    const float innerW=panelW-2*pad;
-    const char* title=weather ? "Newer weather machines" : "Newer punch effects";
-    char heading[100];
-    ::snprintf(heading,sizeof(heading),"`o%s  %zu / %zu",title,importedPage+1,importedPages());
-    const float fontScale=n.enforceFont(1,1.f,20.f);
-    if (Entity* label=real::CreateTextLabelEntity(panel,"ImportedTitle",pad,pad,heading))
-        real::SetupTextEntity(label,1,fontScale);
-    const float top=pad+row+gap;
-    const float footer=panelH-pad-row;
-    const float h=(footer-row-top-kImportedRows*gap)/kImportedRows;
-    const float w=(innerW-(kImportedColumns-1)*gap)/kImportedColumns;
-    const size_t begin=importedPage*kImportedPageSize;
-    for (size_t i=0;i<kImportedPageSize && begin+i<importedRows.size();++i) {
-        const auto& entry=importedRows[begin+i];
-        pickerButton(panel,"_button_"+previewButtonId("import",entry.id),entry.name,
-                     pad+(i%kImportedColumns)*(w+gap),top+(i/kImportedColumns)*(h+gap),
-                     w,h,weather ? entry.preview!=0 : entry.preview==n.selectedStandaloneEffect(),ButtonSize::Cell);
-    }
-    if (Entity* detail=real::CreateTextLabelEntity(panel,"ImportedDetail",pad,footer-row,
-                                                    weather ? "`oGreen labels can be previewed" : "`oSelect an effect, then punch"))
-        real::SetupTextEntity(detail,1,fontScale);
-    const float footerW=(innerW-3*gap)/4.f;
-    pickerButton(panel,"_button_qol_import_reset",weather ? "Reset" : "Use outfit",pad,footer,footerW,row);
-    if (importedPage>0)
-        pickerButton(panel,"_button_qol_import_previous","Previous",pad+footerW+gap,footer,footerW,row);
-    if (importedPage+1<importedPages())
-        pickerButton(panel,"_button_qol_import_next","Next",pad+2*(footerW+gap),footer,footerW,row);
-    pickerButton(panel,"button_cancel","Close",pad+3*(footerW+gap),footer,footerW,row);
-}
-
-void changeImportedPage(size_t page) {
-    if (Entity* scroll=find("scroll_child",localPreviewDialog)) {
-        importedPage=page;
-        requestWardrobe(kShowImportedPage);
-        killDialog(scroll,false,false);
-    }
-}
-
 void changeWeatherView(int form,size_t page) {
     if (Entity* scroll=find("scroll_child",localPreviewDialog)) {
         weatherForm=form;
@@ -1542,9 +1361,16 @@ void changeWardrobePage(int slot,size_t page) {
     }
 }
 
+void killChatInput(bool collapseLog);
+bool localCommandReady() {
+    if(find("ConsoleInputBG")||find("ConsoleInputBox")) {
+        killChatInput(false);
+        if(find("ConsoleInputBG")||find("ConsoleInputBox"))return false;
+    }
+    return true;
+}
 #ifdef __ANDROID__
 void layoutMusicPanel(Entity* dialog);
-void killChatInput(bool collapseLog);
 #endif
 void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bool effects=false,bool music=false) {
     musicDialog=music;
@@ -1564,8 +1390,7 @@ void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bo
     if (localPreviewDialog && (!items && weatherForm)) {
         set(localPreviewDialog,"color",Variant(kPickerPanelColor));
     } else if (localPreviewDialog) {
-        if (importedCatalog!=ImportedCatalog::None) layoutImportedGrid(localPreviewDialog);
-        else if (effects) layoutEffectsGrid(localPreviewDialog);
+        if (effects) layoutEffectsGrid(localPreviewDialog);
         else if (items) layoutWardrobeGrid(localPreviewDialog);
         else layoutWeatherGrid(localPreviewDialog);
     }
@@ -1575,7 +1400,7 @@ void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bo
         if (localPreviewDialog==removed) {
             localPreviewDialog=nullptr;
             musicDialog=false;
-            if (wardrobeRequest.id!=kShowWardrobePage && wardrobeRequest.id!=kShowImportedPage) {
+            if (wardrobeRequest.id!=kShowWardrobePage) {
                 wardrobeDialogWorld=nullptr;
                 for (auto& slot:wardrobeCatalog) slot.clear();
             }
@@ -1777,11 +1602,7 @@ void updateMusic() {
     music_android::tick(current);
     if(!musicRequestWorld)return;
     if(current!=musicRequestWorld) {musicRequestWorld=nullptr;return;}
-    if(find("ConsoleInputBG")||find("ConsoleInputBox")) {
-        killChatInput(false);
-        if(find("ConsoleInputBG")||find("ConsoleInputBox"))return;
-    }
-    if(menuOpen()||editor)return;
+    if(!localCommandReady()||menuOpen()||editor)return;
     musicRequestWorld=nullptr;
     Entity* parent=find("GUI");if(!parent)return;
     if(music_android::preview.world!=current) {
@@ -1792,7 +1613,7 @@ void updateMusic() {
             applyMusicLayout();
         }
     }
-    importedCatalog=ImportedCatalog::None;weatherForm=0;
+    weatherForm=0;
     openLocalPreviewDialog(parent,"set_default_color|`o\nadd_spacer|small|\nend_dialog|qol_local_music|||\n",false,false,true);
     refreshMusicButtons();
 }
@@ -1825,40 +1646,6 @@ void selectDialogButton(VariantList* args) {
 #ifdef __ANDROID__
     if (musicDialog) { selectMusicButton(name); return; }
 #endif
-    if (importedCatalog!=ImportedCatalog::None && (wardrobeDialog || !weatherForm)) {
-        if (name=="qol_import_previous" && importedPage>0) return changeImportedPage(importedPage-1);
-        if (name=="qol_import_next" && importedPage+1<importedPages()) return changeImportedPage(importedPage+1);
-        if (name=="qol_import_reset") {
-            if (importedCatalog==ImportedCatalog::Weather) requestWeather(kResetWeather);
-            else requestWardrobe(importedCatalog==ImportedCatalog::Clothing ? kResetWardrobe : kResetPunchEffect);
-            return;
-        }
-        if (importedCatalog==ImportedCatalog::Clothing)
-            for (size_t slot=0;slot<sizeof(kWardrobeSlots)/sizeof(kWardrobeSlots[0]);++slot)
-                if (name==previewButtonId("import_slot",slot)) {
-                    if (static_cast<int>(slot)!=wardrobeSlot) {
-                        wardrobeSlot=slot;
-                        changeImportedPage(0);
-                    }
-                    return;
-                }
-        const size_t count=importedPageSize(), first=importedPage*count;
-        for (size_t i=first;i<importedRows.size() && i-first<count;++i) {
-            const auto& entry=importedRows[i];
-            if (name!=previewButtonId("import",entry.id)) continue;
-            if (!entry.preview) {
-                if (auto* detail=find("ImportedDetail",localPreviewDialog))
-                    n.setText(detail,"`oThis entry needs newer client support");
-            } else if (importedCatalog==ImportedCatalog::Weather) {
-                if (weatherField(entry.preview)) changeWeatherView(entry.preview,weatherPage);
-                else requestWeather(entry.preview);
-            } else {
-                requestWardrobe(kImportedChoice+static_cast<int>(i));
-            }
-            return;
-        }
-        return;
-    }
     if (punchEffectsDialog) {
         if (name=="qol_effects_reset") requestWardrobe(kResetPunchEffect);
         else if (name=="qol_items_previous" && wardrobePage>0) changeWardrobePage(-1,wardrobePage-1);
@@ -1912,9 +1699,9 @@ void selectDialogButton(VariantList* args) {
 }
 
 void updateWeather() {
-    if (weatherRequest.id==kNoWeatherRequest ||
-        (weatherRequest.id==kOpenWeatherDialog && world() &&
-         (n.nativeUI() || (changingWeatherView && localPreviewDialog)))) return;
+    if (weatherRequest.id==kNoWeatherRequest)return;
+    if(weatherRequest.id==kOpenWeatherDialog&&world()&&
+       ((changingWeatherView&&localPreviewDialog)||!localCommandReady()))return;
     const WeatherRequest request=weatherRequest;
     const bool reopening=changingWeatherView;
     weatherRequest={};
@@ -1931,7 +1718,6 @@ void updateWeather() {
         if (!reopening) {
             weatherForm=0;
             weatherPage=0;
-            importedCatalog=ImportedCatalog::None;
         }
         Entity* parent=find("GUI");
         if (!parent) {
@@ -2014,7 +1800,7 @@ void restoreRememberedPreviews() {
     const auto* current=real::GetApp()->GetGameLogic()->m_pWorld;
     if (weather) {
         const int id=static_cast<int>(pref(kWeatherId)->GetUINT32());
-        if (game::local_weather::find(id) || n.importedWeatherAvailable(id)) {
+        if (game::local_weather::find(id)) {
             void* renderer=n.worldRenderer();
             const unsigned revision=n.weatherRevision(renderer,current);
             if (revision && (current!=appliedWeather.world || renderer!=appliedWeather.renderer ||
@@ -2055,49 +1841,17 @@ void restoreRememberedPreviews() {
 }
 
 void updateWardrobe() {
-    if (wardrobeRequest.id==kNoWardrobeRequest ||
-        ((wardrobeRequest.id==kShowWardrobePage || wardrobeRequest.id==kShowImportedPage) && localPreviewDialog && world()) ||
-        ((wardrobeRequest.id==kOpenPunchEffects || wardrobeRequest.id==kOpenWardrobe ||
-          wardrobeRequest.id==kOpenItems2 || wardrobeRequest.id==kOpenEffects2 ||
-          wardrobeRequest.id==kOpenWeather2) && world() && n.nativeUI())) return;
+    if (wardrobeRequest.id==kNoWardrobeRequest) return;
+    if (wardrobeRequest.id==kShowWardrobePage && localPreviewDialog && world())return;
+    if ((wardrobeRequest.id==kOpenPunchEffects||wardrobeRequest.id==kOpenWardrobe) &&
+        world()&&!localCommandReady())return;
     const WardrobeRequest request=wardrobeRequest;
     wardrobeRequest={};
     if (!world() || !request.world || real::GetApp()->GetGameLogic()->m_pWorld!=request.world)
         return;
-    if (request.id>=kImportedChoice) {
-        const size_t index=request.id-kImportedChoice;
-        if (!localPickerOpen() || index>=importedRows.size()) return;
-        const auto& entry=importedRows[index];
-        const int item=entry.preview;
-        bool applied=false;
-        if (item && importedCatalog==ImportedCatalog::Effects) {
-            applied=n.selectConfiguredEffect(item);
-            if (applied) updateStandaloneEffectButtons(localPreviewDialog);
-        } else if (item && importedCatalog==ImportedCatalog::Clothing) {
-            applied=entry.carrier ? n.toggleImportedClothing(item) : n.wardrobeToggle(item);
-            if (applied && keepPreview(kKeepItems)) {
-                saveOutfitChoice();
-                n.save(real::GetApp());
-            }
-        }
-        if (auto* detail=find("ImportedDetail",localPreviewDialog)) {
-            const bool selected=entry.carrier ? n.importedClothingSelected(item) : n.wardrobeSelected(item);
-            n.setText(detail,applied && importedCatalog==ImportedCatalog::Clothing ?
-                std::string(selected ? "`2" : "`o")+entry.name :
-                applied ? "`2"+entry.name : "`oPreview unavailable");
-        }
-        if (importedCatalog==ImportedCatalog::Clothing) updateImportedClothingGrid(localPreviewDialog);
-        return;
-    }
     if (request.id==kResetPunchEffect || request.id>=kPunchEffectButton) {
         const int mode=request.id==kResetPunchEffect ? -1 : request.id-kPunchEffectButton;
         if (!n.selectPunchEffect(mode) || !localPreviewDialog) return;
-        if (importedCatalog==ImportedCatalog::Effects) {
-            if (auto* detail=find("ImportedDetail",localPreviewDialog))
-                n.setText(detail,"`oUsing the outfit's punch");
-            updateStandaloneEffectButtons(localPreviewDialog);
-            return;
-        }
         if (!punchEffectsDialog) return;
         forEachPunchEffect([&](int effect) {
             if (Entity* row=find("_button_"+previewButtonId("effects",effect),localPreviewDialog))
@@ -2113,10 +1867,7 @@ void updateWardrobe() {
             n.save(real::GetApp());
         }
         lastWardrobeItem=request.id==kResetWardrobe ? 0 : request.id;
-        if (localPreviewDialog && importedCatalog==ImportedCatalog::Clothing) {
-            updateImportedClothingGrid(localPreviewDialog);
-            if (auto* detail=find("ImportedDetail",localPreviewDialog)) n.setText(detail,"`oOutfit reset");
-        } else if (localPreviewDialog && wardrobeDialog && !punchEffectsDialog) {
+        if (localPreviewDialog && wardrobeDialog && !punchEffectsDialog) {
             updateWardrobeGrid(localPreviewDialog);
         }
         return;
@@ -2125,24 +1876,6 @@ void updateWardrobe() {
     if (menuOpen() || editor) return;
     Entity* parent=find("GUI");
     if (!parent) return;
-    if (request.id==kOpenItems2 || request.id==kOpenEffects2 ||
-        request.id==kOpenWeather2 || request.id==kShowImportedPage) {
-        if (request.id!=kShowImportedPage) {
-            importedCatalog=request.id==kOpenItems2 ? ImportedCatalog::Clothing :
-                request.id==kOpenEffects2 ? ImportedCatalog::Effects : ImportedCatalog::Weather;
-            wardrobeSlot=0;
-            importedPage=0;
-            weatherForm=0;
-            loadImportedRows();
-        } else if (importedCatalog==ImportedCatalog::Clothing) {
-            loadImportedRows();
-        }
-        const bool weather=importedCatalog==ImportedCatalog::Weather;
-        openLocalPreviewDialog(parent,weather ? "add_spacer|small|\nend_dialog|qol_local_weather|||\n" :
-            "add_spacer|small|\nend_dialog|qol_local_items|||\n",!weather);
-        return;
-    }
-    importedCatalog=ImportedCatalog::None;
     const bool effects=request.id==kOpenPunchEffects ||
         (request.id==kShowWardrobePage && punchEffectsDialog);
     if (request.id!=kShowWardrobePage) wardrobePage=0;
@@ -2647,10 +2380,6 @@ void sendPacket(int type,const std::string& message,void* peer) {
         requestWardrobe(kOpenPunchEffects);
         return;
     }
-    if (matchesChatCommand("/items2")) { requestWardrobe(kOpenItems2); return; }
-    if (matchesChatCommand("/transform2")) { if (n.toggleImportedTransformation) n.toggleImportedTransformation(); return; }
-    if (matchesChatCommand("/effects2")) { requestWardrobe(kOpenEffects2); return; }
-    if (matchesChatCommand("/weather2")) { requestWardrobe(kOpenWeather2); return; }
     const bool command=matchesChatCommand("/respawn");
     const bool useCommand=command && peer && world();
     if (useCommand) chatComposer.preserveOnClose=true;
@@ -3230,25 +2959,16 @@ public:
         n.resetWeather=game::WeatherManager::resetWeather;
         n.weatherRevision=game::WeatherManager::weatherRevision;
         n.wardrobeAvatar=game::local_wardrobe::previewAvatar;
-        n.standaloneEffectKey=game::local_wardrobe::standaloneEffectKey;
-        n.selectedStandaloneEffect=game::local_wardrobe::selectedStandaloneEffect;
-        n.selectConfiguredEffect=game::local_wardrobe::selectConfiguredEffect;
-        n.toggleImportedTransformation=game::local_wardrobe::toggleImportedTransformation;
         n.wardrobeSelection=game::local_wardrobe::selection;
         n.restoreWardrobe=game::local_wardrobe::restoreSelection;
         n.wardrobeChoices=game::local_wardrobe::choices;
         n.wardrobeIcon=game::local_wardrobe::createIcon;
         n.wardrobeToggle=game::local_wardrobe::toggle;
-        n.importedClothingCarrier=game::local_wardrobe::importedClothingCarrier;
-        n.importedClothingSelected=game::local_wardrobe::importedClothingSelected;
-        n.toggleImportedClothing=game::local_wardrobe::toggleImportedClothing;
-        n.importedClothingIcon=game::local_wardrobe::createImportedIcon;
         n.wardrobeSelected=game::local_wardrobe::selected;
         n.selectPunchEffect=game::local_wardrobe::selectEffect;
         n.selectedPunchEffect=game::local_wardrobe::selectedEffect;
         n.wardrobeReset=game::local_wardrobe::reset;
         n.weatherPreview=game::WeatherManager::previewWeather;
-        n.importedWeatherAvailable=game::imported_weather::available;
         LOAD(setText,"_Z13SetTextEntityP6EntityRKSs");
         LOAD(setItemFrame,"_ZN19ItemRenderComponent18SetupIconWithFrameEiNS_19ItemRenderFrameTypeE13eItemBoxColor");
         LOAD(nativeUI,"_Z18GetIsUsingNativeUIv");
@@ -3342,7 +3062,7 @@ public:
 
 float previewCameraShift(float avatarScreenX,float viewWidth) {
     if (!ready || (!localPreviewDialog && previewCamera.weight==0.f)) return 0.f;
-    const bool pendingPage=wardrobeRequest.id==kShowWardrobePage || wardrobeRequest.id==kShowImportedPage;
+    const bool pendingPage=wardrobeRequest.id==kShowWardrobePage;
     const bool wardrobeOpen=wardrobeDialog &&
         (pendingPage || (localPreviewDialog && localPreviewDialog->GetName()=="GenericDialog"));
     const auto* logic=real::GetApp()->GetGameLogic();

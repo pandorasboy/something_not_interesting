@@ -6,8 +6,6 @@ set(SOURCES
     game/options.cpp
     game/signatures.cpp
     game/weathermanager.cpp
-    game/imported_weather.cpp
-    game/preview_texture.cpp
     game/local_wardrobe.cpp
     game/struct/entity.cpp
     game/struct/entityutils.cpp
@@ -46,23 +44,6 @@ add_library(${PROJECT_NAME} SHARED
     ${SOURCES_CORE_PATCHES}
     ${SOURCES_USER_PATCHES}
 )
-
-set(OSGT_QOL_WEATHER_APK "" CACHE FILEPATH "Matching newer base.apk for optional preview textures")
-if(OSGT_QOL_WEATHER_APK)
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
-    set(WEATHER_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/game/imported_weather.cpp")
-    set(CLOTHING_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/game/imported_preview_catalog.hpp")
-    set(PREVIEW_BUNDLER "${CMAKE_CURRENT_SOURCE_DIR}/../tools/bundle_preview_textures.py")
-    set(PREVIEW_BUNDLE "${CMAKE_CURRENT_BINARY_DIR}/bundled_previews.cpp")
-    add_custom_command(
-        OUTPUT "${PREVIEW_BUNDLE}"
-        COMMAND "${Python3_EXECUTABLE}" "${PREVIEW_BUNDLER}" "${OSGT_QOL_WEATHER_APK}" "${WEATHER_SOURCE}" "${CLOTHING_SOURCE}" "${PREVIEW_BUNDLE}"
-        DEPENDS "${PREVIEW_BUNDLER}" "${CMAKE_CURRENT_SOURCE_DIR}/../tools/compile_item_renderers.py" "${WEATHER_SOURCE}" "${CLOTHING_SOURCE}" "${OSGT_QOL_WEATHER_APK}"
-        VERBATIM
-    )
-    target_sources(${PROJECT_NAME} PRIVATE "${PREVIEW_BUNDLE}")
-    target_compile_definitions(${PROJECT_NAME} PRIVATE OSGT_QOL_BUNDLED_WEATHER)
-endif()
 
 # Only strip in Release builds
 if(NOT DEVELOPMENT_BUILD STREQUAL "ON")
