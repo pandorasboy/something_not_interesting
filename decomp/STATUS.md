@@ -21,8 +21,8 @@
 | ELF fingerprint and dynamic symbol counts | Verified using readelf |
 | QoL music optimization rollback | Verified identical source tree; no device build/test performed |
 | Manual instruction-level reconstruction | 15 entry addresses reviewed: 9 in audio-renderer-001.md, 6 in audio-renderer-002.md |
-| Full Ghidra analysis and pseudocode export | Not run; Ghidra unavailable in current execution environment |
-| Ghidra exporter | Starter script added, not tested against Ghidra |
+| Full Ghidra analysis and pseudocode export | First full export: 90,847/90,871 records; 24 failures. See run 48128970485 below. |
+| Ghidra exporter | Smoke test and full first-pass export succeeded on GitHub Actions. |
 | Cross-references, class layouts, full C++ reconstruction | Not completed |
 | Runtime validation | Not performed |
 
@@ -39,10 +39,21 @@ See [manual/audio-renderer-002.md](manual/audio-renderer-002.md). Six additional
 | AudioManagerAndroid::SetVol | 0x9f1030 | 260 | Lifted; JNI target and sentinel handling |
 | AudioManagerAndroid::SetMusicVol | 0x9f1134 | 188 | Lifted; JNI target and gain fields |
 
-## Next resume task
+## Previous manual resume task
 
 Continue with WorldRenderer::AdvanceSong (0xd699e4, 9348 bytes); divide its control flow into staff traversal, tile classification, note dispatch and state mutation, verifying rather than assuming these stages. Then lift AudioManagerAndroid::Preload (0x9ee918, 3764 bytes) and Play (0x9ef7cc, 4332 bytes). Cross-check field names against existing headers. The exact binary is still required; its hash was reverified in batch 002. Ghidra is unavailable and an attempted GitHub download failed DNS resolution. No automated export was performed. Update this checkpoint after each batch.
 
-## Automated full-decompilation milestone (runner setup)
+## Historical runner setup
 
 Added a GitHub Actions workflow for headless Ghidra 12.1.4, a genuine AArch64 fixture smoke test, SHA-256-gated input download, per-function export checkpoints, exact coverage accounting and compressed artifacts. This supersedes manual tiny batches as the primary approach. The workflow requires the repository Actions secret GT403_BINARY_URL to provide a runner-accessible authorized copy of the exact ELF. The public repository does not contain the original library, and the local chat upload is not directly transferable to the hosted runner through the available GitHub connector. Full export is therefore blocked until the secret is configured. No full-binary results or smoke-test success are claimed until the GitHub run is inspected. See README for invocation, output visibility and retention.
+
+## Full first-pass checkpoint — run 48128970485
+
+- [Run](https://github.com/pandorasboy/something_not_interesting/actions/runs/48128970485) / [artifact](https://github.com/pandorasboy/something_not_interesting/actions/runs/48128970485/artifacts/16199244962).
+- Artifact ID 16199244962; zip 20,863,700 bytes, verified SHA-256 62de30313a39c86ed986bdc8d461d470ee139bd4ea916b9e021a898c4b3796b0. Expiration 2027-01-07 18:55:20 UTC; save a durable local copy.
+- Ghidra 12.1.4, image base 0x100000. ELF addresses in manual notes = Ghidra addresses minus 0x100000.
+- Original raw coverage: 90,871 planned, 90,847 returned pseudocode, 24 failed, 0 not attempted, 0 unexpected. Final assertion alone caused job failure; installation, hash check, smoke test, analysis, export and upload succeeded.
+- The archive was downloaded and inspected. .text: 57,548 exported, 24 failed (57,572 planned); .plt: 32,914 exported linkage entries; outside executable sections: 385 synthetic external placeholders returning halt_baddata. Do not count those placeholders as real native implementations. All 48,120 distinct defined dynamic symbol addresses are present; 48,098 returned pseudocode, 22 failed. The other two failures are unnamed. Many pseudocode records carry warnings; export does not establish semantic correctness.
+- AdvanceSong (Ghidra 00e699e4), Preload (00aee918), Play (00aef7cc) all have actual first-pass pseudocode in archive. Next semantic task: inspect audio and renderer outputs against existing manual notes and headers.
+- [First-pass failure inventory](first-pass-failures.md) records all 24 entries.
+- Retry pipeline restores this exact baseline from Actions, checks counts and identity, requires matching analyzed address set, skips all existing successful records, and tries longer fresh decompiler sessions and alternate read-only propagation settings. A retry is not yet verified. Original first-pass errors retained separately. The generated section index reports real executable-section coverage without hiding linkage/synthetic entries. No automatic rewrite of the QoL build or runtime equivalence claim.

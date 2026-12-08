@@ -3,6 +3,7 @@
 import ghidra.app.script.GhidraScript;
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
+import ghidra.app.decompiler.DecompileOptions;
 import ghidra.framework.Application;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;
@@ -30,6 +31,11 @@ public class ExportFunctions extends GhidraScript {
             catch (AtomicMoveNotSupportedException e) { Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING); }
         } finally { Files.deleteIfExists(tmp); }
     }
+    private static boolean usable(DecompileResults r) {
+        return r != null && r.decompileCompleted() && r.getDecompiledFunction() != null &&
+            r.getDecompiledFunction().getC() != null && !r.getDecompiledFunction().getC().isBlank() &&
+            !r.getDecompiledFunction().getC().contains("halt_baddata()");
+    }
     @Override public void run() throws Exception {
         String[] args = getScriptArgs();
         if (args.length < 1 || args.length > 2) throw new IllegalArgumentException("Specify output directory [fixture SHA-256]");
@@ -56,7 +62,12 @@ public class ExportFunctions extends GhidraScript {
                 Function f = planned.next();
                 if (!f.isExternal()) plan.append(f.getEntryPoint()).append('\n');
             }
-            atomic(root.resolve("planned-addresses.txt"), plan.toString());
+            Path planFile = root.resolve("planned-addresses.txt");
+            boolean resuming = Files.exists(planFile);
+            if (resuming && !new java.util.HashSet<>(Files.readAllLines(planFile)).equals(
+                    new java.util.HashSet<>(java.util.Arrays.asList(plan.toString().split("\n")))))
+                throw new IllegalStateException("Analyzed function address set changed; original checkpoint retained");
+            if (!resuming) atomic(planFile, plan.toString());
             FunctionIterator it = currentProgram.getFunctionManager().getFunctions(true);
             while (it.hasNext()) {
                 monitor.checkCancelled();
@@ -67,15 +78,45 @@ public class ExportFunctions extends GhidraScript {
                 Path success = root.resolve("ok").resolve(group).resolve(key+".jsonl");
                 Path failure = root.resolve("failed").resolve(group).resolve(key+".jsonl");
                 if (Files.isRegularFile(success)) { skipped++; continue; }
-                DecompileResults r = iface.decompileFunction(f, 60, monitor);
+                DecompileResults r;
+                String method = "default-60s";
+                if (resuming) {
+                    // Keep the first-pass records immutable; log each retry separately.
+                    DecompInterface retry = new DecompInterface();
+                    try {
+                        DecompileOptions opt = new DecompileOptions();
+                        opt.setMaxPayloadMBytes(100);
+                        opt.setMaxInstructions(200000);
+                        retry.setOptions(opt);
+                        if (!retry.openProgram(currentProgram)) throw new IllegalStateException("Retry initialization failed");
+                        method = "fresh-default-300s";
+                        r = retry.decompileFunction(f, 300, monitor);
+                        monitor.checkCancelled();
+                        if (!usable(r)) {
+                            atomic(root.resolve("retry").resolve(group).resolve(key+"-default.txt"),
+                                String.valueOf(r.getErrorMessage()));
+                            opt.setRespectReadOnly(false);
+                            retry.setOptions(opt);
+                            retry.flushCache();
+                            method = "fresh-no-readonly-propagation-300s";
+                            r = retry.decompileFunction(f, 300, monitor);
+                            monitor.checkCancelled();
+                        }
+                    } finally { retry.dispose(); }
+                } else r = iface.decompileFunction(f, 60, monitor);
                 monitor.checkCancelled();
-                boolean ok = r.decompileCompleted() && r.getDecompiledFunction() != null;
+                boolean ok = resuming ? usable(r) : r.decompileCompleted() && r.getDecompiledFunction() != null;
                 String row = "{\"address\":" + q(f.getEntryPoint().toString()) +
                     ",\"name\":" + q(f.getName(true)) +
                     ",\"body_address_count\":" + f.getBody().getNumAddresses() +
                     ",\"status\":" + q(ok ? "ok" : "failed") +
+                    ",\"method\":" + q(method) +
                     ",\"pseudocode\":" + q(ok ? r.getDecompiledFunction().getC() : null) +
                     ",\"error\":" + q(ok ? null : r.getErrorMessage()) + "}\n";
+                if (resuming) {
+                    atomic(root.resolve("retry").resolve(group).resolve(key+"-final.json"), row);
+                    if (Files.exists(failure)) atomic(root.resolve("first-pass-failed").resolve(group).resolve(key+".json"), Files.readString(failure));
+                }
                 atomic(ok ? success : failure, row);
                 if (ok) { Files.deleteIfExists(failure); done++; } else failed++;
                 if ((done+failed)%100 == 0) println("new_ok="+done+" failed="+failed+" skipped="+skipped);

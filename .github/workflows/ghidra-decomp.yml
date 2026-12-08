@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ghidra-decomp-${{ github.ref }}
@@ -72,7 +73,29 @@ jobs:
           fi
           echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/input/libgrowtopia.so" | sha256sum -c -
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: Analyze full ELF and export all discovered internal functions
+      - name: Restore verified first-pass archive
+        if: steps.input.outputs.ready == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16199244962'
+          run-id: '48128970485'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/gt403-baseline
+      - name: Restore original checkpoint
+        if: steps.input.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gt403-output"
+          tar -xzf "$RUNNER_TEMP/gt403-baseline/gt403-decomp.tar.gz" -C "$RUNNER_TEMP/gt403-output"
+          python3 decomp/tools/coverage.py "$RUNNER_TEMP/gt403-output"
+          python3 - "$RUNNER_TEMP/gt403-output" <<'PY'
+          import pathlib, json, sys
+          root=pathlib.Path(sys.argv[1])
+          c=json.loads((root/"coverage.json").read_text())
+          assert (c["planned"],c["successful"],c["failed"],c["not_attempted"],c["unexpected"]) == (90871,90847,24,0,0)
+          assert (root/"functions/manifest.txt").read_text() == "sha256=594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52\nghidra=12.1.4\nimageBase=00100000\n"
+          PY
+      - name: Reanalyze ELF and retry only unresolved functions
         if: steps.input.outputs.ready == 'true'
         env:
           GHIDRA_HEADLESS_MAXMEM: 5G
@@ -87,6 +110,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/gt403-output" "$RUNNER_TEMP/gt403-artifacts"
           python3 decomp/tools/coverage.py "$RUNNER_TEMP/gt403-output" | tee "$GITHUB_STEP_SUMMARY"
+          python3 decomp/tools/index.py "$RUNNER_TEMP/gt403-output" | tee -a "$GITHUB_STEP_SUMMARY"
           tar -C "$RUNNER_TEMP/gt403-output" -czf "$RUNNER_TEMP/gt403-artifacts/gt403-decomp.tar.gz" .
       - uses: actions/upload-artifact@v4
         if: always() && steps.input.outputs.ready == 'true'
