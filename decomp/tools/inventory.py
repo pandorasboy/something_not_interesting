@@ -18,9 +18,11 @@ def main():
     raw = subprocess.check_output(["readelf", "--dyn-syms", "--wide", str(elf)], text=True)
     rows = []
     for line in raw.splitlines():
-        m = re.match(r"^\s*(\d+):\s+([0-9a-fA-F]+)\s+(\d+)\s+FUNC\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)", line)
+        m = re.match(r"^\s*(\d+):\s+([0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+|\d+)\s+FUNC\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)", line)
         if m:
-            rows.append(m.groups())
+            row = list(m.groups())
+            row[2] = str(int(row[2], 0))
+            rows.append(tuple(row))
     names = [r[-1] for r in rows]
     demangled = subprocess.check_output(["c++filt"], input="\n".join(names)+"\n", text=True).splitlines()
     if len(demangled) != len(rows):
