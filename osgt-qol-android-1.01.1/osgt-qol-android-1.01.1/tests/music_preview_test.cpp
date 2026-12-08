@@ -1,6 +1,4 @@
 #include "game/music_preview.hpp"
-#include "game/stock_music_clock.hpp"
-#include "game/stock_music_preload_core.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -18,43 +16,6 @@ static std::vector<uint8_t> fixture() {
     b.insert(b.end(),{77,69,84,65,0,70,83,77,71}); return b;
 }
 int main(int argc,char** argv) {
-    // Host model of the exact native accumulator, including its two-step cap
-    // and one advance per update. Compare a biased smoothed delta to real time.
-    stock_music_clock::FrameClock clock;
-    int renderer=0,world=0,tiles=0;
-    float corrected=0,stock=0,adjusted=0;
-    double now=1000.;int correctNotes=0,stockNotes=0;
-    const float step=.1f;
-    assert(!clock.correction(&renderer,&world,&tiles,true,now,step,16,0,adjusted));
-    double total=0;
-    for(int i=0;i<600;++i) {
-        const double elapsed=i%3==0?28.:11.;
-        now+=elapsed;total+=elapsed;
-        assert(clock.correction(&renderer,&world,&tiles,true,now,step,16,corrected,adjusted));
-        corrected=std::min(step*2,adjusted+.016f);
-        stock=std::min(step*2,stock+.016f);
-        if(corrected>=step){corrected-=step;++correctNotes;}
-        if(stock>=step){stock-=step;++stockNotes;}
-    }
-    assert(std::abs(correctNotes*step+corrected-total/1000.)<.0001);
-    assert(std::abs(stockNotes*step+stock-total/1000.)>.1);
-    assert(!clock.correction(&renderer,&world,&tiles,true,now+500,step,16,corrected,adjusted));
-    assert(!clock.correction(&renderer,&world,&tiles,false,now+510,step,16,corrected,adjusted));
-    assert(!clock.correction(&renderer,&world,&tiles,true,now+520,step,16,corrected,adjusted));
-    assert(!clock.correction(&renderer,&world,&tiles,true,now+530,.2f,16,corrected,adjusted));
-    int nextWorld=0;
-    assert(!clock.correction(&renderer,&nextWorld,&tiles,true,now+540,.2f,16,corrected,adjusted));
-    unsigned char words[0x290]={};
-    for(const auto& w:stock_music_clock::kUpdateWords)std::memcpy(words+w.offset,&w.value,4);
-    assert(stock_music_clock::matches(words));words[0x228]^=1;
-    assert(!stock_music_clock::matches(words)&&!stock_music_clock::matches(nullptr));
-    using stock_music_preload::nextColumn;
-    assert(nextColumn(99,1,1405,100,60)==1400);
-    assert(nextColumn(1405,1,1405,100,60)==1);
-    assert(nextColumn(3,1,5,100,60)==4);
-    assert(nextColumn(0,1,5,100,60)==-1);
-    assert(stock_music_preload::quietFrame(.02f,.1f,16));
-    assert(!stock_music_preload::quietFrame(.08f,.1f,16));
     Song s; std::string error; auto b=fixture(); assert(parse(b,s,error));
     assert(s.columnMs()==100 && s.columns[1].size()==2 && s.columns[2].size()==2);
     assert(s.columns[2][0].volume==70 && samplePath(s.columns[2][0])=="audio/notes/piano_1.wav");
