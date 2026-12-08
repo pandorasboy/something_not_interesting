@@ -1542,6 +1542,10 @@ void changeWardrobePage(int slot,size_t page) {
     }
 }
 
+#ifdef __ANDROID__
+void layoutMusicPanel(Entity* dialog);
+void killChatInput(bool collapseLog);
+#endif
 void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bool effects=false,bool music=false) {
     musicDialog=music;
     wardrobeDialog=items;
@@ -1553,7 +1557,11 @@ void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bo
     localPreviewTransition=false;
     if (localPreviewDialog && items)
         wardrobeDialogWorld=real::GetApp()->GetGameLogic()->m_pWorld;
-    if (localPreviewDialog && (music || (!items && weatherForm))) {
+#ifdef __ANDROID__
+    if (localPreviewDialog && music) layoutMusicPanel(localPreviewDialog);
+    else
+#endif
+    if (localPreviewDialog && (!items && weatherForm)) {
         set(localPreviewDialog,"color",Variant(kPickerPanelColor));
     } else if (localPreviewDialog) {
         if (importedCatalog!=ImportedCatalog::None) layoutImportedGrid(localPreviewDialog);
@@ -1591,74 +1599,85 @@ void refreshMusicButtons() {
         if(auto* row=find(std::string("_button_qol_music_")+id,localPreviewDialog)) n.setText(row,text+"`o");
     };
     const auto& v=music_android::preview;
-    label("song",musicName());
-    label("play",std::string(v.playing||music_android::preparing?"`2":"`o")+"Playback: "+(v.playing?"ON":music_android::preparing?"Loading":"OFF"));
+    label("song",std::string(music_android::songs.empty()?"`o":"`2")+musicName());
+    label("play",std::string(v.playing?"`2":"`o")+"Playback: "+(v.playing?"ON":"OFF"));
     label("sheets",std::string(v.sheets?"`2":"`o")+"Show sheets: "+(v.sheets?"ON":"OFF"));
-    label("status",music_android::status.empty()?"Local only":music_android::status);
+    if(auto* status=find("QolMusicStatus",localPreviewDialog))
+        n.setText(status,"`o"+(music_android::status.empty()?std::string("Local only"):music_android::status));
 }
-bool musicCoordinate(const char* field,int& value) {
-    Entity* input=find(std::string("input_string|")+field,localPreviewDialog);
-    EntityComponent* component=input?n.component(input,"InputTextRender",false):nullptr;
-    Variant* text=component?component->GetShared()->GetVarIfExists("text"):nullptr;
-    if(!text||text->GetType()!=Variant::TYPE_STRING)return false;
-    std::istringstream in(text->GetString()); int v; char extra;
-    if(!(in>>v)||(in>>extra)||v<0||v>255)return false;
-    value=v;return true;
+void layoutMusicPanel(Entity* dialog) {
+    const float W=width(),H=height(),pad=H*.021f,gap=H*.009f,row=H*.067f;
+    const float panelW=W*.5f-pad,panelH=2*pad+6*row+5*gap,innerW=panelW-2*pad;
+    Entity* panel=pickerPanel(dialog,W*.5f,H*.095f,panelW,panelH);
+    if(!panel)return;
+    const float fs=n.enforceFont(1,1.f,15.6f);
+    if(auto* title=real::CreateTextLabelEntity(panel,"QolMusicTitle",pad,pad,"`oMusic Preview"))
+        real::SetupTextEntity(title,1,fs);
+    float y=pad+row+gap;
+    pickerButton(panel,"_button_qol_music_song",musicName(),pad,y,innerW,row,!music_android::songs.empty(),ButtonSize::Cell);
+    y+=row+gap;
+    const float half=(innerW-gap)*.5f;
+    pickerButton(panel,"_button_qol_music_previous","Previous song",pad,y,half,row,false,ButtonSize::Cell);
+    pickerButton(panel,"_button_qol_music_next","Next song",pad+half+gap,y,half,row,false,ButtonSize::Cell);
+    y+=row+gap;
+    pickerButton(panel,"_button_qol_music_play","Playback: OFF",pad,y,half,row,false,ButtonSize::Cell);
+    pickerButton(panel,"_button_qol_music_sheets","Show sheets: OFF",pad+half+gap,y,half,row,false,ButtonSize::Cell);
+    y+=row+gap;
+    if(auto* status=real::CreateTextLabelEntity(panel,"QolMusicStatus",pad,y,"`oLocal only"))
+        real::SetupTextEntity(status,1,fs*.82f);
+    y+=row+gap;
+    pickerButton(panel,"button_cancel","Close",pad,y,innerW,row,false,ButtonSize::Cell);
 }
-bool applyMusicOrigin() {
-    int x,y;
-    if(!musicCoordinate("music_x",x)||!musicCoordinate("music_y",y)) {
-        music_android::status="Enter valid X and Y coordinates";return false;
-    }
+bool applyMusicLayout() {
     auto* logic=real::GetApp()->GetGameLogic();
     if(!world()||!logic||!logic->m_pWorld)return false;
     const auto& map=logic->m_pWorld->m_tiles;
-    return music_android::place(x,y,map.m_sizeX,map.m_sizeY);
+    return music_android::place(map.m_sizeX,map.m_sizeY);
 }
 void selectMusicButton(const std::string& name) {
     if(!world()||!music_android::preview.world)return;
-    if(name=="qol_music_song" && !music_android::songs.empty()) {
-        music_android::select((music_android::selected+1)%music_android::songs.size(),real::GetApp()->GetGameLogic()->m_pWorld);
-    } else if(name=="qol_music_previous" && !music_android::songs.empty()) {
-        music_android::select((music_android::selected+music_android::songs.size()-1)%music_android::songs.size(),real::GetApp()->GetGameLogic()->m_pWorld);
+    if((name=="qol_music_song"||name=="qol_music_next"||name=="qol_music_previous") && !music_android::songs.empty()) {
+        const bool wasPlaying=music_android::preview.playing,wasSheets=music_android::preview.sheets;
+        const size_t count=music_android::songs.size();
+        const size_t index=(music_android::selected+(name=="qol_music_previous"?count-1:1))%count;
+        music_android::select(index,real::GetApp()->GetGameLogic()->m_pWorld);
+        if(applyMusicLayout()) {
+            music_android::preview.sheets=wasSheets;
+            if(wasPlaying)music_android::togglePlayback();
+        }
     } else if(name=="qol_music_play") music_android::togglePlayback();
     else if(name=="qol_music_sheets") {
         if(music_android::preview.sheets) music_android::preview.sheets=false;
-        else if(applyMusicOrigin()) music_android::preview.sheets=true;
-    } else if(name=="qol_music_origin") applyMusicOrigin();
+        else if(!music_android::preview.placements.empty()||applyMusicLayout()) music_android::preview.sheets=true;
+    }
     refreshMusicButtons();
 }
 void updateMusic() {
     const void* current=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
-    const bool playing=music_android::preview.playing, preparing=music_android::preparing;
     music_android::tick(current);
-    if(playing!=music_android::preview.playing || preparing!=music_android::preparing)
-        refreshMusicButtons();
     if(!musicRequestWorld)return;
     if(current!=musicRequestWorld) {musicRequestWorld=nullptr;return;}
-    if(n.nativeUI())return;
+    // The Android keyboard's native-UI flag can remain set after submit.
+    // Use the actual chat input lifecycle instead, and explicitly close it.
+    if(find("ConsoleInputBG")||find("ConsoleInputBox")) {
+        killChatInput(false);
+        if(find("ConsoleInputBG")||find("ConsoleInputBox"))return;
+    }
+    if(menuOpen()||editor) {musicRequestWorld=nullptr;return;}
     musicRequestWorld=nullptr;
-    if(menuOpen()||editor)return;
     Entity* parent=find("GUI");if(!parent)return;
     if(music_android::preview.world!=current) {
         music_android::refreshSongs();
-        if(!music_android::songs.empty())music_android::select(0,current);
+        if(!music_android::songs.empty()) {
+            music_android::select(0,current);
+            applyMusicLayout();
+        }
     }
     importedCatalog=ImportedCatalog::None;weatherForm=0;
-    std::string text="set_default_color|`o\nadd_label|big|Music Preview|left|\n";
-    text+="add_smalltext|Local only. Tap song name to select next.|\n";
-    text+="add_button|qol_music_song|"+musicName()+"|noflags|0|0|\n";
-    text+="add_button|qol_music_previous|Previous song|noflags|0|0|\n";
-    text+="add_text_input|music_x|First column X|"+music_preview::decimal(music_android::originX)+"|3|\n";
-    text+="add_text_input|music_y|Top row Y|"+music_preview::decimal(music_android::originY)+"|3|\n";
-    text+="add_button|qol_music_origin|Apply position|noflags|0|0|\n";
-    text+="add_button|qol_music_play|Playback: OFF|noflags|0|0|\n";
-    text+="add_button|qol_music_sheets|Show sheets: OFF|noflags|0|0|\n";
-    text+="add_button|qol_music_status|Local only|noflags|0|0|\n";
-    text+="end_dialog|qol_local_music|Close||\n";
-    openLocalPreviewDialog(parent,text,false,false,true);
+    openLocalPreviewDialog(parent,"set_default_color|`o\nadd_spacer|small|\nend_dialog|qol_local_music|||\n",false,false,true);
     refreshMusicButtons();
 }
+
 #endif
 
 void selectDialogButton(VariantList* args) {
@@ -2604,7 +2623,7 @@ bool dialogIsOpen(GameLogicComponent* logic) {
 
 void levelTouch(void* component,const CL_Vec2f& worldPoint,bool firstPress) {
     bool passThrough=false;
-    if (wardrobeDialog && localPickerOpen() && !n.nativeUI()) {
+    if ((wardrobeDialog || musicDialog) && localPickerOpen() && !n.nativeUI()) {
         // OnTouchStart and OnOverMove write the screen point used by the
         // native tap and hold handlers before converting it to world space.
         float screenX;

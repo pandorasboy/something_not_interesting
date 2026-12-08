@@ -1807,7 +1807,7 @@ class Buildomatica : public patch::BasePatch
         for(const auto& p:preview.placements) {
             if(p.x<0 || p.y<0 || p.x>=map.m_sizeX || p.y>=map.m_sizeY || p.x>255 || p.y>255)
                 continue;
-            const int id=music_preview::itemId(p.type);
+            const int id=p.item;
             if(id<=0 || static_cast<size_t>(id)>=items.size() || items[id].m_itemID!=static_cast<unsigned>(id))
                 continue;
             const float x=p.x*32.f,y=p.y*32.f;
@@ -1833,6 +1833,17 @@ class Buildomatica : public patch::BasePatch
                 tile.m_itemBGID=id;
                 real::DrawTile(renderer,id,0,&screen,0xffffff88,&tile,1,0);
             }
+        }
+        // Original RenderMusicBlockOverlay: translucent white column, 14 rows high.
+        if(preview.playing&&preview.activeColumn>=0&&preview.staffWidth>0) {
+            const int col=preview.activeColumn%preview.staffWidth;
+            const int staff=14*(preview.activeColumn/preview.staffWidth);
+            CL_Vec2f top,bottom,zero(0.f,0.f);
+            renderer->m_camera.WorldToScreen(&top,CL_Vec2f(col*32.f,staff*32.f));
+            renderer->m_camera.WorldToScreen(&bottom,CL_Vec2f((col+1)*32.f,(staff+14)*32.f));
+            Rectf rect;
+            rect.left=top.x;rect.top=top.y;rect.right=bottom.x;rect.bottom=bottom.y;
+            real::DrawFilledRect(rect,0xffffff20u,0.f,&zero);
         }
     }
 

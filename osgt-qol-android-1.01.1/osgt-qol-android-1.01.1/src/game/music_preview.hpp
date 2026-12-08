@@ -65,6 +65,10 @@ inline int itemId(int t) {
     static const int ids[]={0,420,422,424,414,416,418,426,412,4634,4636,4638,4640,4642,4192,4632,5726,5728,5730,5370,6030,6032,6034,6808,6810,6812,7218,7220,7222,10528,10530,10532,10828,10830,10832};
     return t>=0 && t<35 ? ids[t] : 0;
 }
+inline int typeForItem(int item) {
+    for(int t=1;t<=34;++t) if(itemId(t)==item)return t;
+    return 0;
+}
 inline std::string samplePath(const Note& n) {
     if(!audible(n.type)||n.row<0||n.row>=14) return {};
     static const int pitch[]={24,22,20,18,17,15,13,12,10,8,6,5,3,1};
@@ -79,18 +83,18 @@ inline std::string samplePath(const Note& n) {
             stem=names[k]; offset=t==starts[k]+1?1:t==starts[k]+2?-1:0; break;
         }
     }
-    return stem?std::string("audio/notes/")+stem+"_"+decimal(pitch[n.row]+offset)+".wav":std::string();
+    return stem?std::string("audio/notes/")+stem+"_"+decimal(std::max(0,std::min(25,pitch[n.row]+offset)))+".wav":std::string();
 }
-struct Placement { int x,y,type; };
-// Start is the top-left of the first populated column; wrap at the right edge in 14-row bands.
+struct Placement { int x,y,type,item,column; std::vector<Note> rack; };
+// Preserve the original grid column; wrap at the right edge in 14-row staffs.
 inline bool layout(const Song& s,int startX,int startY,int worldW,int worldH,std::vector<Placement>& out) {
     if(startX<0 || startY<0 || startX>=worldW || startY>=worldH || s.first<0) return false;
     const int span=worldW-startX;
     std::vector<Placement> p; p.reserve(s.cells.size());
     for(const auto& c:s.cells) {
-        int col=c.x-s.first, x=startX+col%span, y=startY+14*(col/span)+c.row;
+        int col=c.x, x=startX+col%span, y=startY+14*(col/span)+c.row;
         if(y>=worldH) return false;
-        p.push_back({x,y,c.type});
+        p.push_back({x,y,c.type,itemId(c.type),c.x,c.type==15?c.notes:std::vector<Note>{}});
     }
     out.swap(p); return true;
 }
@@ -121,6 +125,17 @@ inline bool timeline(const Song& s,std::vector<int>& out) {
     }
     out.swap(result); return true;
 }
+// Read notes from the local virtual sheet blocks, not the parsed song's audio columns.
+// Ordinary sheet pitch comes from its physical world row, exactly as PickNoteFromY does.
+inline std::vector<Note> notesAt(const std::vector<Placement>& placements,int column) {
+    std::vector<Note> notes;
+    for(const auto& p:placements) if(p.column==column) {
+        const int type=typeForItem(p.item);
+        if(type==15) notes.insert(notes.end(),p.rack.begin(),p.rack.end());
+        else if(audible(type)) notes.push_back({type,p.y%14,100});
+    }
+    return notes;
+}
 struct Preview {
     bool playing=false, sheets=false;
     const void* world=nullptr;
@@ -128,22 +143,24 @@ struct Preview {
     std::vector<Placement> placements;
     std::vector<int> order;
     size_t next=0;
+    int activeColumn=-1;
+    int staffWidth=0;
     double startedMs=0;
     void clear() { *this=Preview(); }
     void checkWorld(const void* w) { if(world!=w) clear(); }
-    bool start(double now) { if(!world || !timeline(song,order)) return false; next=0; startedMs=now; playing=true; return true; }
-    void stop() { playing=false; next=0; }
+    bool start(double now) { if(!world || !timeline(song,order)) return false; next=0; activeColumn=-1; startedMs=now; playing=true; return true; }
+    void stop() { playing=false; next=0; activeColumn=-1; }
     template<class Emit> void tick(double now,Emit emit) {
         if(!playing) return;
         const double step=song.columnMs();
         if(now<startedMs || step<=0) {stop();return;}
         // Don't burst many stale columns after a stalled or backgrounded game thread.
-        const double elapsed=now-startedMs;
-        if(elapsed/step>=order.size()) {stop();return;}
-        const size_t due=static_cast<size_t>(elapsed/step);
-        if(due>next) next=due;
-        if(next<=due && next<order.size()) {
-            emit(song.columns[order[next]]); ++next;
+        if(order.empty()) {stop();return;}
+        const size_t due=static_cast<size_t>((now-startedMs)/step);
+        if(due>=next) {
+            activeColumn=order[due%order.size()];
+            emit(notesAt(placements,activeColumn));
+            next=due+1;
         }
     }
 };
