@@ -32,17 +32,13 @@ public final class MusicImportActivity extends Fragment {
             public void onActivityCreated(Activity a,Bundle b){active=new WeakReference<Activity>(a);}
             public void onActivityStarted(Activity a){active=new WeakReference<Activity>(a);}
             public void onActivityResumed(Activity a){active=new WeakReference<Activity>(a);}
-            public void onActivityPaused(Activity a){StockMusicMixer.stop();}
+            public void onActivityPaused(Activity a){}
             public void onActivityStopped(Activity a){}
             public void onActivitySaveInstanceState(Activity a,Bundle b){}
             public void onActivityDestroyed(Activity a){if(active.get()==a)active=new WeakReference<Activity>(null);}
         });
         installed=true;
     }
-    public static boolean prepareStock(Context context,String[] keys,String[] paths){return StockMusicMixer.prepare(context,keys,paths);}
-    public static int stockState(){return StockMusicMixer.state();}
-    public static boolean queueStock(String key,float gain,int delay){return StockMusicMixer.queue(key,gain,delay);}
-    public static void stopStock(){StockMusicMixer.stop();}
     public static boolean openPicker(Context context) {
         final Activity a=active.get();
         if(a==null||a.isFinishing())return false;

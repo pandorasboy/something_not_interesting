@@ -1,7 +1,7 @@
 #include "browser_ui.hpp"
 #ifdef __ANDROID__
 #include "game/music_preview_android.hpp"
-#include "game/stock_music_buffered.hpp"
+#include "game/stock_music_preload.hpp"
 #endif
 #include "browser_touch_layout.hpp"
 #include "browser_device_ppi.hpp"
@@ -1982,7 +1982,7 @@ void setConnecting(bool active) {
 #ifdef __ANDROID__
     musicRequestWorld=nullptr;
     musicBpmForm=false;
-    stock_music_buffered::reset();
+    stock_music_preload::reset();
     music_android::clear();
 #endif
     connecting=active;

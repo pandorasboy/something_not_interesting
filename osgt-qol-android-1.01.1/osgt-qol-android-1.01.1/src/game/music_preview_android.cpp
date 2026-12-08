@@ -187,42 +187,6 @@ bool extension(const std::string& name) {
 }
 }
 void initialize() {Jni j; j.helper(j.app());}
-bool prepareStockMixer(const std::vector<std::pair<std::string,std::string>>& files) {
-    Jni j;auto a=j.app();auto c=j.helper(a);if(!c||!j.ok())return false;
-    auto strings=j.e->FindClass("java/lang/String");if(!j.ok()||!strings)return false;
-    auto keys=j.e->NewObjectArray(files.size(),strings,nullptr);
-    auto paths=j.e->NewObjectArray(files.size(),strings,nullptr);
-    if(!j.ok()||!keys||!paths)return false;
-    for(size_t i=0;i<files.size();++i) {
-        auto k=j.e->NewStringUTF(files[i].first.c_str()),p=j.e->NewStringUTF(files[i].second.c_str());
-        if(!j.ok()||!k||!p)return false;
-        j.e->SetObjectArrayElement(keys,i,k);j.e->SetObjectArrayElement(paths,i,p);
-        j.e->DeleteLocalRef(k);j.e->DeleteLocalRef(p);
-        if(!j.ok())return false;
-    }
-    auto m=j.e->GetStaticMethodID(c,"prepareStock","(Landroid/content/Context;[Ljava/lang/String;[Ljava/lang/String;)Z");
-    if(!j.ok()||!m)return false;
-    bool ready=j.e->CallStaticBooleanMethod(c,m,a,keys,paths);return j.ok()&&ready;
-}
-int stockMixerState() {
-    Jni j;if(!helperClass||!j.ok())return -1;
-    static jmethodID m=j.e->GetStaticMethodID(helperClass,"stockState","()I");
-    if(!j.ok()||!m)return -1;
-    int result=j.e->CallStaticIntMethod(helperClass,m);return j.ok()?result:-1;
-}
-bool queueStockNote(const std::string& key,float gain,int delayMs) {
-    Jni j;if(!helperClass||!j.ok())return false;
-    static jmethodID m=j.e->GetStaticMethodID(helperClass,"queueStock","(Ljava/lang/String;FI)Z");
-    if(!j.ok()||!m)return false;
-    auto name=j.e->NewStringUTF(key.c_str());if(!j.ok()||!name)return false;
-    bool result=j.e->CallStaticBooleanMethod(helperClass,m,name,gain,delayMs);return j.ok()&&result;
-}
-void stopStockMixer() {
-    Jni j;if(!helperClass||!j.ok())return;
-    static jmethodID m=j.e->GetStaticMethodID(helperClass,"stopStock","()V");
-    if(!j.ok()||!m)return;
-    j.e->CallStaticVoidMethod(helperClass,m);j.ok();
-}
 bool openPicker() {
     Jni j; jobject a=j.app(); jclass c=j.helper(a);
     if(!c) {status="Embedded music helper unavailable";return false;}

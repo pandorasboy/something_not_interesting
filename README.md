@@ -29,6 +29,3 @@ cmake --build --preset build-release --parallel 2
 ```
 
 Output: build/arm64-rel/src/libosgtqol.so. See the upstream MIT license in the nested project.
-
-### Buffered stock sheet audio (experimental)
-Under OSGT-QOL Settings / Performance, enable Buffered music playback and leave original music timing disabled. The engine's exact ARM64 AdvanceSong call is routed into a predecoded stereo PCM mixer only after all discovered samples load. Original note selection, repeat behavior, lock permissions, gain and game audio stay native. A fixed 180 ms scheduling lead absorbs normal frame jitter; AudioTrack renders each queued note at its sample-frame deadline. A verified RELRO data slot is redirected only after entering a world and preparing all samples, not at startup. Unsupported assets or engine revisions fall back to native playback. No song recordings, audio assets or additional shared libraries are distributed. Device testing is required; logcat tag OSGTMusic reports readiness, fallback and late/underrun counts.

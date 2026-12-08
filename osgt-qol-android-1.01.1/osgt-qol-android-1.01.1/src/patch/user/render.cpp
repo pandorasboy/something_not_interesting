@@ -1,6 +1,6 @@
 #include "game/music_preview_android.hpp"
 #include "game/stock_music_clock.hpp"
-#include "game/stock_music_buffered.hpp"
+#include "game/stock_music_preload.hpp"
 #include <chrono>
 #include <cstring>
 #include <android/log.h>
@@ -691,24 +691,19 @@ class AnchorCameraToPlayerPatch : public patch::BasePatch
         events.m_sig_loadFromMem.connect(&loadFromMemCallback);
         // The existing camera hook is the only native entry point used by
         // this timing fix. No new detours or startup-time engine writes.
-        optionsMgr.addCheckboxOption("qol","Performance","qol_stock_music_original_clock",
-                                     "Use original music timing (disable correction)",&OnMusicClockOption);
-        optionsMgr.addCheckboxOption("qol","Performance","qol_stock_music_buffered",
-                                     "Buffered music playback (experimental)",&OnBufferedMusicOption);
-        events.m_sig_onMapLoaded.connect([](void*,int64_t,int64_t,int64_t) {musicClock().reset();stock_music_buffered::reset();});
+        optionsMgr.addCheckboxOption("qol","Performance","qol_stock_music_native_preload",
+                                     "Optimized music playback",&OnMusicClockOption);
+        events.m_sig_onMapLoaded.connect([](void*,int64_t,int64_t,int64_t) {musicClock().reset();stock_music_preload::reset();});
     }
 
     static void loadFromMemCallback()
     {
         // These will default to 0 on new vars.
         m_centerCameraOnPlayer = real::GetApp()->GetVar("osgt_qol_camera_clamp")->GetUINT32();
-        auto* v=real::GetApp()->GetVar("qol_stock_music_original_clock");
-        originalMusicClock()=v->GetType()==Variant::TYPE_UINT32&&v->GetUINT32()==1;
+        auto* v=real::GetApp()->GetVar("qol_stock_music_native_preload");
+        optimizedMusic()=v->GetType()==Variant::TYPE_UINT32&&v->GetUINT32()==1;
         if(v->GetType()==Variant::TYPE_UNUSED)v->Set(uint32_t(0));
-        auto* buffered=real::GetApp()->GetVar("qol_stock_music_buffered");
-        bufferedMusic()=buffered->GetType()==Variant::TYPE_UINT32&&buffered->GetUINT32()==1;
-        if(buffered->GetType()==Variant::TYPE_UNUSED)buffered->Set(uint32_t(0));
-        musicClock().reset();stock_music_buffered::reset();
+        musicClock().reset();stock_music_preload::reset();
     }
 
     // Option callbacks
@@ -853,24 +848,16 @@ class AnchorCameraToPlayerPatch : public patch::BasePatch
         static stock_music_clock::FrameClock clock;
         return clock;
     }
-    static bool& originalMusicClock() {static bool original=false;return original;}
-    static bool& bufferedMusic() {static bool enabled=false;return enabled;}
+    static bool& optimizedMusic() {static bool enabled=false;return enabled;}
     static void OnMusicClockOption(VariantList* args) {
         if(!args||args->Get(1).GetType()!=Variant::TYPE_ENTITY)return;
         auto* e=args->Get(1).GetEntity();if(!e)return;
-        originalMusicClock()=e->GetVar("checked")->GetUINT32()==1;
-        real::GetApp()->GetVar("qol_stock_music_original_clock")->Set(uint32_t(originalMusicClock()));
-        musicClock().reset();stock_music_buffered::reset();
-    }
-    static void OnBufferedMusicOption(VariantList* args) {
-        if(!args||args->Get(1).GetType()!=Variant::TYPE_ENTITY)return;
-        auto* e=args->Get(1).GetEntity();if(!e)return;
-        bufferedMusic()=e->GetVar("checked")->GetUINT32()==1;
-        real::GetApp()->GetVar("qol_stock_music_buffered")->Set(uint32_t(bufferedMusic()));
-        stock_music_buffered::reset();
+        optimizedMusic()=e->GetVar("checked")->GetUINT32()==1;
+        real::GetApp()->GetVar("qol_stock_music_native_preload")->Set(uint32_t(optimizedMusic()));
+        musicClock().reset();stock_music_preload::reset();
     }
     static void CorrectStockMusicClock(WorldCamera* camera,void* returnAddress) {
-        if(originalMusicClock()) {stock_music_buffered::reset();return;}
+        if(!optimizedMusic())return;
         using namespace stock_music_clock;
         // Resolve lazily, on the already-running game thread. GetBaseApp
         // can construct the app during startup, so never call it here.
@@ -898,7 +885,7 @@ class AnchorCameraToPlayerPatch : public patch::BasePatch
         auto& clock=musicClock();
         if(!renderer||!world||renderer->m_pWorld!=world||&renderer->m_camera!=camera||
            reinterpret_cast<const unsigned char*>(camera)!=reinterpret_cast<const unsigned char*>(renderer)+0x98) {
-            clock.reset();stock_music_buffered::reset();return;
+            clock.reset();stock_music_preload::reset();return;
         }
         // Confirm the recovered lock/extra layout matches the live object.
         // The stock sequencer uses this exact world-lock flag to mute sheets.
@@ -907,14 +894,14 @@ class AnchorCameraToPlayerPatch : public patch::BasePatch
            read<void*>(lock,0x28)!=lock->m_pTileExtra||
            (read<uint8_t>(lock->m_pTileExtra,9)&0x10)||
            read<int>(renderer,0x15c)<0||read<int>(renderer,0x164)<0||read<int>(renderer,0x168)<0) {
-            clock.reset();stock_music_buffered::reset();return;
+            clock.reset();stock_music_preload::reset();return;
         }
         const auto& map=world->m_tiles;
         const auto count=map.m_tiles.size();
         if(static_cast<size_t>(read<int>(renderer,0x15c))>=count||
            static_cast<size_t>(read<int>(renderer,0x164))>=count||
            static_cast<size_t>(read<int>(renderer,0x168))>=count) {
-            clock.reset();stock_music_buffered::reset();return;
+            clock.reset();stock_music_preload::reset();return;
         }
         const double now=std::chrono::duration<double,std::milli>(
             std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -931,7 +918,7 @@ class AnchorCameraToPlayerPatch : public patch::BasePatch
                 __android_log_print(ANDROID_LOG_INFO,"OSGTMusic","4.03 stock music clock correction active (existing camera hook)");
             }
         }
-        if(bufferedMusic())stock_music_buffered::frame(renderer,now,delta);
+        stock_music_preload::frame(renderer,now,delta);
     }
     static void WorldCameraOnUpdate(WorldCamera* this_, CL_Vec2f* screenSize, CL_Vec2f* zoom)
     {
