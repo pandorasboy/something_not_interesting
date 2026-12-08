@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - name: Install pinned official Ghidra
         run: |
           set -euo pipefail
@@ -61,8 +61,8 @@ jobs:
           set -euo pipefail
           if [[ -z "$BINARY_URL" ]]; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Full run requires GT403_BINARY_URL Actions secret; smoke test only."
-            exit 0
+            echo "::error::Full run requires GT403_BINARY_URL Actions secret."
+            exit 1
           fi
           [[ "$BINARY_URL" == https://* ]] || { echo "::error::Input URL must use HTTPS"; exit 1; }
           mkdir -p "$RUNNER_TEMP/input"
