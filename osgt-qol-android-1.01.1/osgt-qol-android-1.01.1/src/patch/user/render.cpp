@@ -1,4 +1,8 @@
 #include "game/music_preview_android.hpp"
+#include "game/stock_music_clock.hpp"
+#include <chrono>
+#include <cstring>
+#include <android/log.h>
 #include "game/game.hpp"
 #include "game/signatures.hpp"
 #include "game/struct/component.hpp"
@@ -684,12 +688,21 @@ class AnchorCameraToPlayerPatch : public patch::BasePatch
         // really obvious where the world ends.
         events.m_sig_worldRendererOnRender.connect(&WorldRendererOnRender);
         events.m_sig_loadFromMem.connect(&loadFromMemCallback);
+        // The existing camera hook is the only native entry point used by
+        // this timing fix. No new detours or startup-time engine writes.
+        optionsMgr.addCheckboxOption("qol","Performance","qol_stock_music_original_clock",
+                                     "Use original music timing (disable correction)",&OnMusicClockOption);
+        events.m_sig_onMapLoaded.connect([](void*,int64_t,int64_t,int64_t) {musicClock().reset();});
     }
 
     static void loadFromMemCallback()
     {
         // These will default to 0 on new vars.
         m_centerCameraOnPlayer = real::GetApp()->GetVar("osgt_qol_camera_clamp")->GetUINT32();
+        auto* v=real::GetApp()->GetVar("qol_stock_music_original_clock");
+        originalMusicClock()=v->GetType()==Variant::TYPE_UINT32&&v->GetUINT32()==1;
+        if(v->GetType()==Variant::TYPE_UNUSED)v->Set(uint32_t(0));
+        musicClock().reset();
     }
 
     // Option callbacks
@@ -830,9 +843,86 @@ class AnchorCameraToPlayerPatch : public patch::BasePatch
         return res;
     }
 
+    static stock_music_clock::FrameClock& musicClock() {
+        static stock_music_clock::FrameClock clock;
+        return clock;
+    }
+    static bool& originalMusicClock() {static bool original=false;return original;}
+    static void OnMusicClockOption(VariantList* args) {
+        if(!args||args->Get(1).GetType()!=Variant::TYPE_ENTITY)return;
+        auto* e=args->Get(1).GetEntity();if(!e)return;
+        originalMusicClock()=e->GetVar("checked")->GetUINT32()==1;
+        real::GetApp()->GetVar("qol_stock_music_original_clock")->Set(uint32_t(originalMusicClock()));
+        musicClock().reset();
+    }
+    static void CorrectStockMusicClock(WorldCamera* camera,void* returnAddress) {
+        if(originalMusicClock())return;
+        using namespace stock_music_clock;
+        // Resolve lazily, on the already-running game thread. GetBaseApp
+        // can construct the app during startup, so never call it here.
+        static const unsigned char* nativeUpdate=[]() -> const unsigned char* {
+            auto* handle=game::GameHarness::get().getGameHandle();
+            auto* p=handle?dlsym(handle,"_ZN13WorldRenderer8OnUpdateE7CL_Vec2IfES1_"):nullptr;
+            if(!matches(p)) {
+                __android_log_print(ANDROID_LOG_WARN,"OSGTMusic","Stock timing correction skipped: engine fingerprint mismatch");
+                return nullptr;
+            }
+            auto* dt=dlsym(handle,"_ZN7BaseApp12GetDeltaTickEv");
+            auto* wr=dlsym(handle,"_Z16GetWorldRendererv");
+            if(!dt||read<uint32_t>(dt,0)!=0xb941e800u||
+               !wr||read<uint32_t>(wr,12)!=0xf9407c00u) {
+                __android_log_print(ANDROID_LOG_WARN,"OSGTMusic","Stock timing correction skipped: ABI fingerprint mismatch");
+                return nullptr;
+            }
+            return static_cast<const unsigned char*>(p);
+        }();
+        if(!nativeUpdate||returnAddress!=nativeUpdate+kCameraReturn)return;
+        auto* app=real::GetApp();
+        auto* logic=app?app->GetGameLogic():nullptr;
+        auto* renderer=logic?logic->m_pWorldRenderer:nullptr;
+        auto* world=logic?logic->m_pWorld:nullptr;
+        auto& clock=musicClock();
+        if(!renderer||!world||renderer->m_pWorld!=world||&renderer->m_camera!=camera||
+           reinterpret_cast<const unsigned char*>(camera)!=reinterpret_cast<const unsigned char*>(renderer)+0x98) {
+            clock.reset();return;
+        }
+        // Confirm the recovered lock/extra layout matches the live object.
+        // The stock sequencer uses this exact world-lock flag to mute sheets.
+        auto* lock=world->m_pWorldLockTile;
+        if(!lock||read<Tile*>(world,0x180)!=lock||!lock->m_pTileExtra||
+           read<void*>(lock,0x28)!=lock->m_pTileExtra||
+           (read<uint8_t>(lock->m_pTileExtra,9)&0x10)||
+           read<int>(renderer,0x15c)<0||read<int>(renderer,0x164)<0||read<int>(renderer,0x168)<0) {
+            clock.reset();return;
+        }
+        const auto& map=world->m_tiles;
+        const auto count=map.m_tiles.size();
+        if(static_cast<size_t>(read<int>(renderer,0x15c))>=count||
+           static_cast<size_t>(read<int>(renderer,0x164))>=count||
+           static_cast<size_t>(read<int>(renderer,0x168))>=count) {
+            clock.reset();return;
+        }
+        const double now=std::chrono::duration<double,std::milli>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        const int delta=read<int>(app,0x1e8);
+        const float step=read<float>(renderer,0x174),accumulator=read<float>(renderer,0x16c);
+        float adjusted=0;
+        if(clock.correction(renderer,world,map.m_tiles.data(),true,now,step,delta,accumulator,adjusted)) {
+            // Only this float in the live renderer is written. Native
+            // AdvanceSong, sheet discovery and sound playback are intact.
+            std::memcpy(reinterpret_cast<unsigned char*>(renderer)+0x16c,&adjusted,sizeof(adjusted));
+            static bool reported=false;
+            if(!reported) {
+                reported=true;
+                __android_log_print(ANDROID_LOG_INFO,"OSGTMusic","4.03 stock music clock correction active (existing camera hook)");
+            }
+        }
+    }
     static void WorldCameraOnUpdate(WorldCamera* this_, CL_Vec2f* screenSize, CL_Vec2f* zoom)
     {
+        void* caller=__builtin_return_address(0);
         real::WorldCameraOnUpdate(this_, screenSize, zoom);
+        CorrectStockMusicClock(this_,caller);
         if (!m_centerCameraOnPlayer)
         {
             // Restores the vanilla client clamping logic if we're not using the modification.
