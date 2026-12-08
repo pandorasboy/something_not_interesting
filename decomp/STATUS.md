@@ -20,22 +20,25 @@
 |---|---|
 | ELF fingerprint and dynamic symbol counts | Verified using readelf |
 | QoL music optimization rollback | Verified identical source tree; no device build/test performed |
-| Manual instruction-level reconstruction | 9 entry addresses reviewed in audio-renderer-001.md |
+| Manual instruction-level reconstruction | 15 entry addresses reviewed: 9 in audio-renderer-001.md, 6 in audio-renderer-002.md |
 | Full Ghidra analysis and pseudocode export | Not run; Ghidra unavailable in current execution environment |
 | Ghidra exporter | Starter script added, not tested against Ghidra |
 | Cross-references, class layouts, full C++ reconstruction | Not completed |
 | Runtime validation | Not performed |
 
+## Batch 002 checkpoint
+
+See [manual/audio-renderer-002.md](manual/audio-renderer-002.md). Six additional normal-path bodies have been lifted directly from ARM64 assembly, including all main branches, observed constants and known calls. Runtime/ABI integration and unusual floating-point inputs have not been validated. This is manual semantic decompilation, not automated Ghidra output or compilable original source.
+
+| Function | ELF VA | Bytes | State |
+|---|---:|---:|---|
+| WorldRenderer::OnUpdate | 0xd6c210 | 1424 | Lifted; unresolved field names and types |
+| GameLogicComponent::PlaySoundAsMusic | 0xbdeab8 | 948 | Lifted; Android vtable targets verified |
+| WorldRenderer::FindMusic | 0xd6be68 | 508 | Lifted; item ID predicate and scan order recovered |
+| WorldRenderer::CalculateSongEnds | 0xd6c064 | 220 | Lifted; tempo formula and layout evidence |
+| AudioManagerAndroid::SetVol | 0x9f1030 | 260 | Lifted; JNI target and sentinel handling |
+| AudioManagerAndroid::SetMusicVol | 0x9f1134 | 188 | Lifted; JNI target and gain fields |
+
 ## Next resume task
 
-Obtain the exact ELF and Ghidra, run the inventory/export commands in README.md, retain the Ghidra project, and record actual discovered/completed/failed counts. Then review the following native functions against existing headers, not against the discarded optimization code:
-
-| Function | ELF VA | Bytes |
-|---|---:|---:|
-| WorldRenderer::OnUpdate | 0xd6c210 | 1424 |
-| WorldRenderer::AdvanceSong | 0xd699e4 | 9348 |
-| GameLogicComponent::PlaySoundAsMusic | 0xbdeab8 | 948 |
-| AudioManagerAndroid::Preload | 0x9ee918 | 3764 |
-| AudioManagerAndroid::Play | 0x9ef7cc | 4332 |
-
-These five entries are located by dynamic symbols only; bodies have not been fully reconstructed. Record new work as address-keyed batches and update this checkpoint. No full decompilation or binary upload has been claimed.
+Continue with WorldRenderer::AdvanceSong (0xd699e4, 9348 bytes); divide its control flow into staff traversal, tile classification, note dispatch and state mutation, verifying rather than assuming these stages. Then lift AudioManagerAndroid::Preload (0x9ee918, 3764 bytes) and Play (0x9ef7cc, 4332 bytes). Cross-check field names against existing headers. The exact binary is still required; its hash was reverified in batch 002. Ghidra is unavailable and an attempted GitHub download failed DNS resolution. No automated export was performed. Update this checkpoint after each batch.
