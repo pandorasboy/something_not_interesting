@@ -1157,11 +1157,11 @@ def self_test():
     assert row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
     assert decode_root(0x1000,[0x90000008,0xf9400508,0xd2800008,0xd61f0100],slots,{0x2000:target})[1]=="unproven_indirect_register"
     # ADRP/ADD-derived indirect targets are accepted only at exact known entries.
-    computed,reason=decode_root(0x1000,[0x90000008,0x91400508,0xd63f0100,ret],
+    computed,reason=decode_root(0x1000,[0x90000008,0x91400508,0xd63f0100,lift.RET],
         {},{0x2000:target},symbol_starts={0x2000})
     assert reason is None and computed["targets"]==[0x2000]
     assert computed["computed_indirect_targets"][0]["source"]=="pc_relative_exact_function_entry"
-    assert decode_root(0x1000,[0x90000008,0x91400508,0xd63f0100,ret],
+    assert decode_root(0x1000,[0x90000008,0x91400508,0xd63f0100,lift.RET],
         {},{0x2000:target},symbol_starts={0x3000})[1]=="unproven_indirect_register"
     # Affine register arithmetic and flag-setting immediate arithmetic retain
     # image provenance only when the offset is statically known.
