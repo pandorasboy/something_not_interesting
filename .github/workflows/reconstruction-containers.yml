@@ -1,0 +1,62 @@
+name: Bulk standard-library semantic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/container_bulk.py'
+      - 'decomp/reconstruction/include/gt403/container_models.hpp'
+      - 'decomp/reconstruction/tests/containers.cpp'
+      - '.github/workflows/reconstruction-containers.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16277258044'
+          run-id: '48293074310'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/containers-input/leaf
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16278781384'
+          run-id: '48292675393'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/containers-input/catalog
+          merge-multiple: true
+      - name: Recover exact standard-library operation patterns and execute original ARM64
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/containers-venv"
+          "$RUNNER_TEMP/containers-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/containers-venv/bin/python" decomp/reconstruction/semantic/container_bulk.py \
+            --leaf "$RUNNER_TEMP/containers-input/leaf" \
+            --catalog "$RUNNER_TEMP/containers-input/catalog" \
+            --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --out "$RUNNER_TEMP/containers-output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile named semantic models and compare with native fixtures
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include decomp/reconstruction/tests/containers.cpp \
+            -o "$RUNNER_TEMP/containers-tests"
+          "$RUNNER_TEMP/containers-tests"
+          "$RUNNER_TEMP/containers-tests" "$RUNNER_TEMP/containers-output/container-fixtures.txt" \
+            | tee "$RUNNER_TEMP/containers-output/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Preserve candidate addresses and exact native evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-container-semantic-candidates
+          path: ${{ runner.temp }}/containers-output/
+          if-no-files-found: error
+          retention-days: 30
