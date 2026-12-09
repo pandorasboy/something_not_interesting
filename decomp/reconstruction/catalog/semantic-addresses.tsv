@@ -4531,3 +4531,9 @@ elf_va	model
 0169ea30	LibraryQueryModel::allocator_max_size
 0169eaa4	LibraryQueryModel::allocator_max_size
 0169eb28	LibraryQueryModel::allocator_max_size
+00a1fc80	FontLineHeightModel::GetLineHeight
+00b2b468	ParticleModel::sizing1
+00b2b4a0	ParticleModel::sizing2
+00b2b4d0	ParticleModel::sizing3
+00b2b500	ParticleModel::rotating1
+00b2b530	ParticleModel::rotating2

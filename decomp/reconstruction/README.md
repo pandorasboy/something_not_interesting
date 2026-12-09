@@ -188,3 +188,7 @@ The independent `semantic/core_fields.py` read/write passes generate named `core
 ## Library query and RTTI evidence
 
 `gt403/library_queries.hpp` models non-owning exact return contracts from allocator max_size, pair-first reference, Boost null-deleter query, nonnull stored-pointer and allocator comparison bodies. Independently replayed four native cases per entry, including null and high-bit pointer words. No inferred allocator element size or actual pointer validity. `elf_data/type_layout.py` and `elf_data/rtti_paths.py` preserve exact RTTI relocations, nonvirtual base paths and secondary address-point observations; these are static evidence, not complete class layouts or exhaustive dynamic dispatch sets. See STATUS.md for pinned artifacts, test results and counts.
+
+## Guarded font/particle field methods
+
+`gt403/font_particle.hpp` reconstructs the six reviewed `RTFont::GetLineHeight` and `L_Particle` sizing/rotation methods against explicit byte-access contracts. The independent native replay varies signed field values, distinct float argument words and incoming IXC; compiled C++ checks all fixture bytes, read/write sets, return channel and exact FP status. Finite normal/zero successful domain only; native object layout and ABI are not asserted.

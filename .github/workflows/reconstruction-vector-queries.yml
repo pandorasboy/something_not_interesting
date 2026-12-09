@@ -1,0 +1,69 @@
+name: CL_Vec component and comparison reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/vector_queries.py'
+      - 'decomp/reconstruction/include/gt403/vector_queries.hpp'
+      - 'decomp/reconstruction/tests/vector_queries.cpp'
+      - 'decomp/reconstruction/catalog/semantic-addresses.tsv'
+      - '.github/workflows/reconstruction-vector-queries.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  predicates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16292932603'
+          run-id: '48319560545'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/vector-queries-input/calls
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16296100393'
+          run-id: '48323609797'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/vector-queries-input/catalog
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16292745173'
+          run-id: '48316263345'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/vector-queries-input/leaf
+          merge-multiple: true
+      - name: Capture original vector queries and exact component reads
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/vector-queries-venv"
+          "$RUNNER_TEMP/vector-queries-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/vector-queries-venv/bin/python" decomp/reconstruction/semantic/vector_queries.py \
+            --leaf "$RUNNER_TEMP/vector-queries-input/leaf" \
+            --artifact "$RUNNER_TEMP/vector-queries-input/calls" \
+            --catalog "$RUNNER_TEMP/vector-queries-input/catalog" \
+            --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --out "$RUNNER_TEMP/vector-queries-output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Replay captured native results against compiled C++
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include -I "$RUNNER_TEMP/vector-queries-output" \
+            decomp/reconstruction/tests/vector_queries.cpp -o "$RUNNER_TEMP/vector-queries-test"
+          "$RUNNER_TEMP/vector-queries-test" "$RUNNER_TEMP/vector-queries-output/vector-queries-fixtures.txt" \
+            | tee "$RUNNER_TEMP/vector-queries-output/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-vector-queries-candidates
+          path: ${{ runner.temp }}/vector-queries-output/
+          if-no-files-found: error
+          retention-days: 30
