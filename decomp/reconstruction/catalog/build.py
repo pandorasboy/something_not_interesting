@@ -219,8 +219,10 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     sem_records=disk_tsv(semantic)
     semantic_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in sem_records}
     assert len(sem_records)==len(semantic_rows) and set(semantic_rows)<=set(native)
-    library_prefixes=("PointerIteratorModel::","NodeLinksModel::","TreeHeaderModel::","VectorSpanModel::")
+    library_prefixes=("PointerIteratorModel::","NodeLinksModel::","TreeHeaderModel::","VectorSpanModel::","NonOwningHelperModel::")
     library_models={a for a,r in semantic_rows.items() if r["model"].startswith(library_prefixes)}
+    nonowning_models={a for a,r in semantic_rows.items() if r["model"].startswith("NonOwningHelperModel::")}
+    assert nonowning_models<=set(leaf_rows) and all(oracle[a]==2 for a in nonowning_models)
     avatar_models={a for a,r in semantic_rows.items() if r["model"].startswith("AvatarPropertyModel::")}
     assert avatar_models<=set(leaf_rows) and all(oracle[a]==2 for a in avatar_models)
     matrix_models={a for a,r in semantic_rows.items() if r["model"].startswith("MatrixModel<")}
@@ -396,6 +398,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "compiled_native_oracle_both_cases":sum(x==2 for x in oracle.values()) if native_cpp_verified else None,
         "semantic_models":len(semantic_rows),"standard_library_helper_models":len(library_models),
         "other_named_semantic_models":len(semantic_rows)-len(library_models),
+        "nonowning_library_helper_models":len(nonowning_models),
         "avatar_render_property_models":len(avatar_models),
         "typed_matrix_models":len(matrix_models),
         "immutable_property_models":len(immutable_property_models),

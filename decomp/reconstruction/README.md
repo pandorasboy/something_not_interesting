@@ -176,3 +176,7 @@ Promotion verification: immutable property exact-manifest replay 48313730179, av
 ## Core game field reads and mutations
 
 The independent `semantic/core_fields.py` read/write passes generate named `core-fields.inc` descriptors from exact complete symbol bodies. The reusable `gt403/core_fields.hpp` C++17 model takes an explicit memory interface and uses raw observed field widths, offsets and result words, not inferred object layouts. The separate compiled tests use captured original native results, including exact writes; the existing leaf oracle covers scratch-register state. This is not a native replacement ABI. See STATUS.md for pinned artifacts, verified address counts and replay gates.
+
+## Non-owning library reference and pointer helpers
+
+`semantic/nonowning_helpers.py` generates named descriptors for exact spill/reload identities and raw stored-address access. `gt403/nonowning_helpers.hpp` models only the observed returned address word: allocator reference, address-of, iterator base, selection reference, smart-pointer access or iterator dereference address. Does not implement allocation, ownership, copy or move lifetimes, reference counting, or actual library ABI. Both complete original captured native cases are replayed in compiled C++; exact native stack writes and unchanged status/vector state are checked before generation.
