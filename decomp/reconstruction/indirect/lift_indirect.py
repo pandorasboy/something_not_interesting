@@ -412,27 +412,44 @@ def decode_root(va,words,slots,available,diagnostic=None):
                     return fail("nonlinear_root",target_index=target_index)
                 for j in range(i+1,target_index):
                     skipped=words[j]
-                    if skipped&0xfc000000==0x94000000:
-                        return fail("branch_skips_direct_call",skip_index=j,skip_word=f"{skipped:08x}")
-                    if skipped&0xfffffc1f in (0xd61f0000,0xd63f0000):
-                        return fail("branch_skips_indirect_call",skip_index=j,skip_word=f"{skipped:08x}")
                     if skipped&0xfc000000==0x14000000:
                         skip_target=va+j*4+4*lift.sign_value(skipped&0x3ffffff,26)
                         if not va<=skip_target<va+len(words)*4:
                             return fail("branch_skips_external_tail",skip_index=j,skip_target_va=skip_target)
-                    skipped_op=lift.decode(skipped)
-                    if skipped_op is None:skipped_op=fp.decode(skipped)
-                    if skipped_op is None:
-                        return fail("branch_skips_unsupported_instruction",skip_index=j,skip_word=f"{skipped:08x}")
-                    # Simulate the fall-through block on a private copy. New
-                    # register or spill facts mean the two paths would differ,
-                    # so such producers remain rejected. Invalidations and
-                    # unknown stores are safe to apply to both paths later.
+                    # Merge the fall-through path on private state. Closed
+                    # calls are permitted, but their register/spill effects
+                    # are conservatively invalidated before later skipped ops.
                     saved_known,saved_spills,saved_slots_valid=known,spills,slots_valid
                     known=known.copy();spills=spills.copy()
                     before_known,before_spills=known.copy(),spills.copy()
                     produced_registers={};produced_spills={}
                     try:
+                        if skipped&0xfc000000==0x94000000:
+                            call_target=va+j*4+4*lift.sign_value(skipped&0x3ffffff,26)
+                            if va<=call_target<va+len(words)*4:
+                                return fail("branch_skips_internal_call",skip_index=j,skip_target_va=call_target)
+                            if call_target not in available:
+                                return fail("branch_skips_unclosed_call",skip_index=j,skip_target_va=call_target)
+                            after_call()
+                            continue
+                        indirect_key=skipped&0xfffffc1f
+                        if indirect_key==0xd63f0000:
+                            call_register=(skipped>>5)&31
+                            call_value=known.get(call_register)
+                            if call_register>=30 or call_value is None or call_value[0]!="slot":
+                                return fail("branch_skips_unproven_indirect_call",skip_index=j,register=call_register)
+                            call_binding=slots.get(call_value[1])
+                            if call_binding is None or call_binding["target_va"] not in available:
+                                return fail("branch_skips_unclosed_indirect_call",skip_index=j,register=call_register,
+                                    binding=call_binding)
+                            after_call()
+                            continue
+                        if indirect_key==0xd61f0000:
+                            return fail("branch_skips_indirect_tail",skip_index=j,skip_word=f"{skipped:08x}")
+                        skipped_op=lift.decode(skipped)
+                        if skipped_op is None:skipped_op=fp.decode(skipped)
+                        if skipped_op is None:
+                            return fail("branch_skips_unsupported_instruction",skip_index=j,skip_word=f"{skipped:08x}")
                         transfer(skipped_op,va+j*4)
                         produced_registers={str(reg):value for reg,value in known.items()
                             if value is not None and before_known.get(reg)!=value}
@@ -855,6 +872,24 @@ def self_test():
     # Storing the proven relocation pointer to a stack spill creates path-specific provenance.
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xf90003e8,0xd61f0100],slots,{0x2000:target})
     assert reason=="branch_skips_provenance_producer"
+    # A skipped direct call is safe when its target is closed; after-call invalidation is merged.
+    direct_bl=0x94000000|((0x2000-0x100c)//4)
+    row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,direct_bl,
+        0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
+    assert reason is None and any(op[0]=="call" for op in row["ops"])
+    row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,direct_bl,
+        0x90000008,0xf9400508,0xd61f0100],slots,{})
+    assert reason=="branch_skips_unclosed_call"
+    # A skipped indirect call needs exact relocation provenance and a closed target.
+    row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd63f0100,
+        0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
+    assert reason is None and any(op[0]=="indirect_call" for op in row["ops"])
+    row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd63f0120,
+        0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
+    assert reason=="branch_skips_unproven_indirect_call"
+    row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd61f0100,
+        0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
+    assert reason=="branch_skips_indirect_tail"
 
     # Exact original encoding fixtures: flag-only compare must not
     # invalidate x8, flag-setting writes to x8 must. Stack spill/reload
