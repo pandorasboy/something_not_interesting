@@ -1,0 +1,38 @@
+name: RTTI nonvirtual path and secondary slot associations
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/elf_data/rtti_paths.py'
+      - '.github/workflows/reconstruction-rtti-paths.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  paths:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16294143575'
+          run-id: '48321541183'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/rtti-input
+          merge-multiple: true
+      - name: Associate explicit base offset paths with secondary slot evidence
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/elf_data/rtti_paths.py \
+            --layout "$RUNNER_TEMP/rtti-input" --out "$RUNNER_TEMP/rtti-output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-rtti-path-evidence
+          path: ${{ runner.temp }}/rtti-output/
+          if-no-files-found: error
+          retention-days: 30
