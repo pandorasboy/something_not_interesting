@@ -42,8 +42,8 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16277258044'
-          run-id: '48293074310'
+          artifact-ids: '16280287500'
+          run-id: '48297932625'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/leaf
           merge-multiple: true
