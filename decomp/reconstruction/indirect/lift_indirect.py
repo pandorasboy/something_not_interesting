@@ -729,6 +729,9 @@ def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,ba
         ops,dependencies=decoded
         row=dict(va=va,size=size,words=record["words"],aliases=[],ops=ops,targets=sorted(dependencies),
             kind="eh_frame",contains_fp=any(op[0].startswith("fp_") for op in ops))
+        _,immutable_loads,data_bindings=static_image_accesses(va,row,image)
+        if data_bindings:row["data_bindings"]=data_bindings
+        if immutable_loads:row["immutable_loads"]=immutable_loads
         pending[va]=row
         record.update(status="decoded",reason=None,targets=sorted(dependencies))
         records.append(record)
@@ -888,6 +891,9 @@ def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejectio
         row=dict(va=va,size=size,words=[f"{word:08x}" for word in words],aliases=record["names"],
             ops=ops,targets=sorted(targets),kind="text",
             contains_fp=any(op[0].startswith("fp_") for op in ops))
+        _,immutable_loads,data_bindings=static_image_accesses(va,row,image)
+        if data_bindings:row["data_bindings"]=data_bindings
+        if immutable_loads:row["immutable_loads"]=immutable_loads
         if indirect_row is not None:
             row.update(indirect_bindings=indirect_row["indirect_bindings"],
                 indirect_sites=indirect_row["indirect_sites"])
