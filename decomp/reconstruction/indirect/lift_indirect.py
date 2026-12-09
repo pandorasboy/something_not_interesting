@@ -507,6 +507,7 @@ def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False,sy
 def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_sections,image,fde_ranges):
     rejected=collections.Counter();pending={};diagnostics=[];indirect_roots=0
     direct_refs=collections.defaultdict(lambda:dict(references=0,control_flow={},sites=[]))
+    indirect_refs=collections.defaultdict(lambda:dict(references=0,control_flow={},sites=[]))
     symbol_starts=set(symbols)|{fde["start_va"] for fde in fde_ranges}
     ordered=sorted(symbols)
     for i,va in enumerate(ordered):
@@ -539,10 +540,19 @@ def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_secti
             if target_va is None and isinstance(binding,dict):
                 target_va=binding.get("target_va")
             if target_va is not None:
+                diagnostic["target_va"]=target_va
                 diagnostic.update(target_context(data,text,symbols,target_va,executable_sections,image,fde_ranges))
                 diagnostic["target_is_exact_symbol_start"]=target_va in symbols
                 diagnostic["target_symbols"]=[dict(size=symbol_size,name=name)
                     for symbol_size,name in sorted(symbols.get(target_va,[]))]
+                if target_va in symbol_starts and target_va not in available:
+                    item=indirect_refs[target_va]
+                    item["references"]+=1
+                    item["control_flow"]["indirect"] = item["control_flow"].get("indirect",0)+1
+                    if len(item["sites"])<8:
+                        item["sites"].append(dict(root_va=va,instruction_va=diagnostic.get("instruction_va"),
+                            control_flow="indirect",register=diagnostic.get("register"),
+                            word=diagnostic.get("word")))
             rejected[reason]+=1
             diagnostics.append(dict(va=va,size=size,aliases=sorted({n for _,n in symbols[va]}),
                 original_words_sha256=hashlib.sha256(data[off:off+size]).hexdigest(),**diagnostic))
@@ -560,8 +570,15 @@ def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_secti
         direct_target_inventory.append(dict(target_va=va,target_available=va in available,
             target_in_text_section=text[3]<=va<text[3]+text[5],
             plt_binding=context,**item))
+    indirect_target_inventory=[]
+    for va,item in sorted(indirect_refs.items()):
+        context=plt_context(image,executable_sections,va)
+        indirect_target_inventory.append(dict(target_va=va,target_available=va in available,
+            target_in_text_section=text[3]<=va<text[3]+text[5],
+            target_source="indirect_computed_or_relocation",plt_binding=context,**item))
     return dict(indirect_roots=indirect_roots,pending=pending,
-        rejected=dict(rejected),diagnostics=diagnostics,direct_target_inventory=direct_target_inventory)
+        rejected=dict(rejected),diagnostics=diagnostics,direct_target_inventory=direct_target_inventory,
+        indirect_target_inventory=indirect_target_inventory)
 
 def static_image_accesses(va,row,image):
     registers={};accesses=[];immutable_loads=[];data_bindings={}
@@ -828,11 +845,15 @@ def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,ba
     return verified,fixtures,report,records
 
 def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejections,base_available,prior,image,slots):
-    focus_values=sorted({relocation["symbol_value"] for record in first_rejections
+    focus_set={relocation["symbol_value"] for record in first_rejections
         if record.get("reason")=="direct_target_not_closed"
         for relocation in (record.get("target_plt_binding") or {}).get("relocations",[])
         if relocation.get("symbol_defined") and relocation.get("symbol_type")==2
-        and relocation.get("symbol_value")})
+        and relocation.get("symbol_value")}
+    focus_set.update(record["target_va"] for record in first_rejections
+        if record.get("reason")=="indirect_target_not_closed"
+        and record.get("target_va") in symbols)
+    focus_values=sorted(focus_set)
     stubs,plt_stats=calls.resolved_plt(data)
     by_start=collections.defaultdict(list)
     for fde in fde_ranges:by_start[fde["start_va"]].append(fde)
@@ -1047,8 +1068,9 @@ def generate(elf,leaf,previous,virtual,out):
         assert report["elf_sha256"]==lift.SHA and len(rows)==report["lifted"]
         prior.update(r["va"] for r in rows)
     pre=scan_indirect_roots(data,text,symbols,slots,base_available,prior,executable_sections,image,fde_ranges)
+    referenced_targets=pre["direct_target_inventory"]+pre["indirect_target_inventory"]
     fde_available,fde_fixtures,fde_report,fde_records=discover_fde_targets(
-        data,text,symbols,fde_ranges,pre["direct_target_inventory"],base_available,prior,image)
+        data,text,symbols,fde_ranges,referenced_targets,base_available,prior,image)
     available.update(fde_available)
     assert all(available[va]==row for va,row in base_available.items())
     plt_available,plt_fixtures,plt_symbol_report,plt_symbol_records=discover_plt_symbol_dependencies(
@@ -1060,12 +1082,14 @@ def generate(elf,leaf,previous,virtual,out):
     pending=post["pending"];diagnostics=post["diagnostics"];indirect_roots=post["indirect_roots"]
     print(json.dumps(dict(exact_relocation_slots=len(slots),indirect_roots=indirect_roots,
         structurally_closed_roots=len(pending),unique_external_direct_targets=len(pre["direct_target_inventory"]),
+        unique_external_indirect_targets=len(pre["indirect_target_inventory"]),
         fde_targets=fde_report,rejected=dict(rejected)),indent=2),flush=True)
     out.mkdir(parents=True,exist_ok=False)
     assert len(diagnostics)==sum(rejected.values())
     (out/"pre-fde-rejection-sites.json").write_text(json.dumps(pre["diagnostics"],indent=2)+"\n")
     (out/"rejection-sites.json").write_text(json.dumps(diagnostics,indent=2)+"\n")
     (out/"direct-target-inventory.json").write_text(json.dumps(pre["direct_target_inventory"],indent=2)+"\n")
+    (out/"indirect-target-inventory.json").write_text(json.dumps(pre["indirect_target_inventory"],indent=2)+"\n")
     (out/"plt-symbol-fde-report.json").write_text(json.dumps(
         dict(report=plt_symbol_report,records=plt_symbol_records),indent=2)+"\n")
     (out/"fde-direct-target-report.json").write_text(json.dumps(
