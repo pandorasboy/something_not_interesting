@@ -232,7 +232,7 @@ void check(bool ok,std::uint64_t va,unsigned seed) {
 int main() {
 """
 
-def generate(leaf,catalog,semantic,out,minimum):
+def generate(leaf,catalog,semantic,out,minimum,verify_promoted):
     coverage=json.loads((leaf/"coverage.json").read_text())
     summary=json.loads((catalog/"catalog-summary.json").read_text())
     if coverage["elf_sha256"]!=SHA or summary["elf_sha256"]!=SHA:
@@ -243,7 +243,7 @@ def generate(leaf,catalog,semantic,out,minimum):
     with (catalog/"native-functions.tsv").open() as f:
         names={int(r["elf_va"],16):r["name"] for r in csv.DictReader(f,delimiter="\t")}
     with semantic.open() as f:
-        existing={int(r["elf_va"],16) for r in csv.DictReader(f,delimiter="\t")}
+        existing={int(r["elf_va"],16):r["model"] for r in csv.DictReader(f,delimiter="\t")}
     out.mkdir(parents=True,exist_ok=False)
     accepted=[];rejected=collections.Counter();fixtures=0
     vmode={"zero":0,"from_vector":1,"from_point":1,"from_components":2,"copy_from":3,"data":4,"native_const_data":5}
@@ -253,7 +253,7 @@ def generate(leaf,catalog,semantic,out,minimum):
         for row in sorted(rows,key=lambda x:x["va"]):
             va=row["va"]
             spec=identify(names[va])
-            if spec is None or va in existing:continue
+            if spec is None:continue
             if oracle[va]!=2:
                 rejected["machine_oracle_not_both"]+=1;continue
             if not prove(row,spec):
@@ -265,6 +265,7 @@ def generate(leaf,catalog,semantic,out,minimum):
             method="from_vector" if mode=="from_point" else mode
             model=(f"VectorModel<{typ},{n}>::{method}" if family=="vector" else f"RectModel<{typ}>::{mode}")
             if method=="from_vector":model+=f"<{m}>"
+            if va in existing and existing[va]!=model:continue
             for seed in CASES:
                 native=native_case(row,spec,seed)
                 want="Bytes{"+",".join(str(b) for b in native)+"}"
@@ -277,6 +278,12 @@ def generate(leaf,catalog,semantic,out,minimum):
                                  native_cases=len(CASES),classification="typed_semantic_model_disjoint_storage"))
         cpp.write(f'    std::cout<<"{fixtures} geometry differential cases passed\\n";\n}}\n')
     assert len(accepted)>=minimum and len({r["elf_va"] for r in accepted})==len(accepted)
+    if verify_promoted:
+        committed={va:model for va,model in existing.items()
+                   if model.startswith(("VectorModel<","RectModel<"))}
+        actual={int(r["elf_va"],16):r["model"] for r in accepted}
+        if actual!=committed:
+            raise ValueError(f"committed geometry manifest mismatch: missing={set(committed)-set(actual)}, extra={set(actual)-set(committed)}, different={[va for va in actual.keys()&committed.keys() if actual[va]!=committed[va]]}")
     for name,fields in (("semantic-addresses-candidate.tsv",["elf_va","model"]),("geometry-evidence.tsv",list(accepted[0]))):
         with (out/name).open("w",newline="") as f:
             w=csv.DictWriter(f,fieldnames=fields,delimiter="\t",extrasaction="ignore");w.writeheader();w.writerows(accepted)
@@ -292,5 +299,6 @@ if __name__=="__main__":
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--out",required=True,type=pathlib.Path)
     p.add_argument("--minimum",type=int,default=100)
+    p.add_argument("--verify-promoted",action="store_true")
     a=p.parse_args()
-    generate(a.leaf,a.catalog,a.semantic,a.out,a.minimum)
+    generate(a.leaf,a.catalog,a.semantic,a.out,a.minimum,a.verify_promoted)

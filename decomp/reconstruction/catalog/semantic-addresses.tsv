@@ -316,3 +316,214 @@ elf_va	model
 00a6dc58	SetFPSLimit
 00a6d6d8	SetAccelerometerUpdateHz
 00a6d990	SetAllowScreenDimming
+009ff6c4	RectModel<int>::zero
+009ff6cc	RectModel<int>::from_size
+009ff6dc	RectModel<int>::from_edges
+009ffbd0	RectModel<int>::set_top_left
+009ffbe4	RectModel<int>::set_top_right
+009ffbf8	RectModel<int>::set_bottom_right
+009ffc0c	RectModel<int>::set_bottom_left
+009fffac	RectModel<float>::zero
+009fffb4	RectModel<float>::from_size
+00a004b0	RectModel<float>::set_top_left
+00a004c4	RectModel<float>::set_top_right
+00a004d8	RectModel<float>::set_bottom_right
+00a004ec	RectModel<float>::set_bottom_left
+00a00df4	RectModel<double>::set_top_left
+00a00e08	RectModel<double>::set_top_right
+00a00e1c	RectModel<double>::set_bottom_right
+00a00e30	RectModel<double>::set_bottom_left
+00a01214	VectorModel<int,2>::from_vector<2>
+00a0157c	VectorModel<unsigned char,2>::zero
+00a01584	VectorModel<unsigned char,2>::from_vector<1>
+00a01594	VectorModel<unsigned char,2>::from_vector<3>
+00a015a8	VectorModel<unsigned char,2>::from_vector<4>
+00a015bc	VectorModel<unsigned char,2>::from_components
+00a01b1c	VectorModel<unsigned char,2>::data
+00a01b20	VectorModel<unsigned char,2>::native_const_data
+00a01d6c	VectorModel<unsigned char,2>::copy_from
+00a01dd8	VectorModel<char,2>::zero
+00a01de0	VectorModel<char,2>::from_vector<1>
+00a01df0	VectorModel<char,2>::from_vector<3>
+00a01e04	VectorModel<char,2>::from_vector<4>
+00a01e18	VectorModel<char,2>::from_components
+00a02378	VectorModel<char,2>::data
+00a0237c	VectorModel<char,2>::native_const_data
+00a025c8	VectorModel<char,2>::copy_from
+00a02634	VectorModel<unsigned short,2>::zero
+00a0263c	VectorModel<unsigned short,2>::from_vector<1>
+00a0264c	VectorModel<unsigned short,2>::from_vector<3>
+00a02660	VectorModel<unsigned short,2>::from_vector<4>
+00a02674	VectorModel<unsigned short,2>::from_components
+00a02c10	VectorModel<unsigned short,2>::data
+00a02c14	VectorModel<unsigned short,2>::native_const_data
+00a02e44	VectorModel<unsigned short,2>::copy_from
+00a02eb0	VectorModel<short,2>::zero
+00a02eb8	VectorModel<short,2>::from_vector<1>
+00a02ec8	VectorModel<short,2>::from_vector<3>
+00a02edc	VectorModel<short,2>::from_vector<4>
+00a02ef0	VectorModel<short,2>::from_components
+00a034c8	VectorModel<short,2>::data
+00a034cc	VectorModel<short,2>::native_const_data
+00a036fc	VectorModel<short,2>::copy_from
+00a03768	VectorModel<unsigned int,2>::zero
+00a03770	VectorModel<unsigned int,2>::from_vector<1>
+00a0377c	VectorModel<unsigned int,2>::from_vector<3>
+00a03790	VectorModel<unsigned int,2>::from_vector<4>
+00a037a4	VectorModel<unsigned int,2>::from_components
+00a03c8c	VectorModel<unsigned int,2>::data
+00a03c90	VectorModel<unsigned int,2>::native_const_data
+00a03e14	VectorModel<unsigned int,2>::copy_from
+00a03e80	VectorModel<int,2>::zero
+00a03e88	VectorModel<int,2>::from_vector<1>
+00a03e94	VectorModel<int,2>::from_vector<3>
+00a03ea8	VectorModel<int,2>::from_vector<4>
+00a03ebc	VectorModel<int,2>::from_components
+00a043bc	VectorModel<int,2>::data
+00a043c0	VectorModel<int,2>::native_const_data
+00a04548	VectorModel<int,2>::copy_from
+00a045b4	VectorModel<float,2>::zero
+00a045bc	VectorModel<float,2>::from_vector<1>
+00a045c8	VectorModel<float,2>::from_vector<3>
+00a045dc	VectorModel<float,2>::from_vector<4>
+00a045f0	VectorModel<float,2>::from_components
+00a04620	VectorModel<float,2>::from_vector<2>
+00a04a40	VectorModel<float,2>::data
+00a04a44	VectorModel<float,2>::native_const_data
+00a04bc0	VectorModel<float,2>::copy_from
+00a04c2c	VectorModel<double,2>::zero
+00a04c34	VectorModel<double,2>::from_vector<1>
+00a04c40	VectorModel<double,2>::from_vector<3>
+00a04c54	VectorModel<double,2>::from_vector<4>
+00a04c68	VectorModel<double,2>::from_components
+00a04cbc	VectorModel<double,2>::from_vector<2>
+00a05110	VectorModel<double,2>::data
+00a05114	VectorModel<double,2>::native_const_data
+00a052a8	VectorModel<double,2>::copy_from
+00a05408	VectorModel<unsigned char,3>::zero
+00a05414	VectorModel<unsigned char,3>::from_vector<2>
+00a0542c	VectorModel<unsigned char,3>::from_vector<1>
+00a0543c	VectorModel<unsigned char,3>::from_vector<4>
+00a05458	VectorModel<unsigned char,3>::from_components
+00a05a90	VectorModel<unsigned char,3>::copy_from
+00a05abc	VectorModel<unsigned char,3>::data
+00a05ac0	VectorModel<unsigned char,3>::native_const_data
+00a05e78	VectorModel<char,3>::zero
+00a05e84	VectorModel<char,3>::from_vector<2>
+00a05e9c	VectorModel<char,3>::from_vector<1>
+00a05eac	VectorModel<char,3>::from_vector<4>
+00a05ec8	VectorModel<char,3>::from_components
+00a06500	VectorModel<char,3>::copy_from
+00a0652c	VectorModel<char,3>::data
+00a06530	VectorModel<char,3>::native_const_data
+00a068e8	VectorModel<unsigned short,3>::zero
+00a068f4	VectorModel<unsigned short,3>::from_vector<2>
+00a0690c	VectorModel<unsigned short,3>::from_vector<1>
+00a0691c	VectorModel<unsigned short,3>::from_vector<4>
+00a06938	VectorModel<unsigned short,3>::from_components
+00a06f9c	VectorModel<unsigned short,3>::copy_from
+00a06fc8	VectorModel<unsigned short,3>::data
+00a06fcc	VectorModel<unsigned short,3>::native_const_data
+00a07344	VectorModel<short,3>::zero
+00a07350	VectorModel<short,3>::from_vector<2>
+00a07368	VectorModel<short,3>::from_vector<1>
+00a07378	VectorModel<short,3>::from_vector<4>
+00a07394	VectorModel<short,3>::from_components
+00a07a44	VectorModel<short,3>::copy_from
+00a07a70	VectorModel<short,3>::data
+00a07a74	VectorModel<short,3>::native_const_data
+00a07dec	VectorModel<unsigned int,3>::zero
+00a07df8	VectorModel<unsigned int,3>::from_vector<2>
+00a07e0c	VectorModel<unsigned int,3>::from_vector<1>
+00a07e1c	VectorModel<unsigned int,3>::from_vector<4>
+00a07e38	VectorModel<unsigned int,3>::from_components
+00a083e4	VectorModel<unsigned int,3>::copy_from
+00a08410	VectorModel<unsigned int,3>::data
+00a08414	VectorModel<unsigned int,3>::native_const_data
+00a086e0	VectorModel<int,3>::zero
+00a086ec	VectorModel<int,3>::from_vector<2>
+00a08700	VectorModel<int,3>::from_vector<1>
+00a08710	VectorModel<int,3>::from_vector<4>
+00a0872c	VectorModel<int,3>::from_components
+00a08c9c	VectorModel<int,3>::copy_from
+00a08cc8	VectorModel<int,3>::data
+00a08ccc	VectorModel<int,3>::native_const_data
+00a08fac	VectorModel<float,3>::zero
+00a08fb8	VectorModel<float,3>::from_vector<2>
+00a08fcc	VectorModel<float,3>::from_vector<1>
+00a08fdc	VectorModel<float,3>::from_vector<4>
+00a08ff8	VectorModel<float,3>::from_components
+00a09590	VectorModel<float,3>::copy_from
+00a095bc	VectorModel<float,3>::data
+00a095c0	VectorModel<float,3>::native_const_data
+00a09894	VectorModel<double,3>::zero
+00a098a0	VectorModel<double,3>::from_vector<2>
+00a098b4	VectorModel<double,3>::from_vector<1>
+00a098c4	VectorModel<double,3>::from_vector<4>
+00a098e0	VectorModel<double,3>::from_components
+00a09eb4	VectorModel<double,3>::copy_from
+00a09ee0	VectorModel<double,3>::data
+00a09ee4	VectorModel<double,3>::native_const_data
+00a0a3dc	VectorModel<unsigned char,4>::zero
+00a0a3e4	VectorModel<unsigned char,4>::from_vector<1>
+00a0a3f8	VectorModel<unsigned char,4>::from_vector<2>
+00a0a410	VectorModel<unsigned char,4>::from_vector<3>
+00a0a430	VectorModel<unsigned char,4>::from_components
+00a0ad40	VectorModel<unsigned char,4>::copy_from
+00a0ad74	VectorModel<unsigned char,4>::data
+00a0ad78	VectorModel<unsigned char,4>::native_const_data
+00a0b230	VectorModel<char,4>::zero
+00a0b238	VectorModel<char,4>::from_vector<1>
+00a0b24c	VectorModel<char,4>::from_vector<2>
+00a0b264	VectorModel<char,4>::from_vector<3>
+00a0b284	VectorModel<char,4>::from_components
+00a0bb94	VectorModel<char,4>::copy_from
+00a0bbc8	VectorModel<char,4>::data
+00a0bbcc	VectorModel<char,4>::native_const_data
+00a0c084	VectorModel<unsigned short,4>::zero
+00a0c08c	VectorModel<unsigned short,4>::from_vector<1>
+00a0c0a0	VectorModel<unsigned short,4>::from_vector<2>
+00a0c0b8	VectorModel<unsigned short,4>::from_vector<3>
+00a0c0d8	VectorModel<unsigned short,4>::from_components
+00a0ca38	VectorModel<unsigned short,4>::copy_from
+00a0ca6c	VectorModel<unsigned short,4>::data
+00a0ca70	VectorModel<unsigned short,4>::native_const_data
+00a0ceb8	VectorModel<short,4>::zero
+00a0cec0	VectorModel<short,4>::from_vector<1>
+00a0ced4	VectorModel<short,4>::from_vector<2>
+00a0ceec	VectorModel<short,4>::from_vector<3>
+00a0cf0c	VectorModel<short,4>::from_components
+00a0d878	VectorModel<short,4>::copy_from
+00a0d8ac	VectorModel<short,4>::data
+00a0d8b0	VectorModel<short,4>::native_const_data
+00a0dd00	VectorModel<unsigned int,4>::zero
+00a0dd08	VectorModel<unsigned int,4>::from_vector<1>
+00a0dd18	VectorModel<unsigned int,4>::from_vector<2>
+00a0dd30	VectorModel<unsigned int,4>::from_vector<3>
+00a0dd4c	VectorModel<unsigned int,4>::from_components
+00a0e518	VectorModel<unsigned int,4>::copy_from
+00a0e54c	VectorModel<unsigned int,4>::data
+00a0e550	VectorModel<unsigned int,4>::native_const_data
+00a0e8ac	VectorModel<int,4>::zero
+00a0e8b4	VectorModel<int,4>::from_vector<1>
+00a0e8c4	VectorModel<int,4>::from_vector<2>
+00a0e8dc	VectorModel<int,4>::from_vector<3>
+00a0e8f8	VectorModel<int,4>::from_components
+00a0f0c4	VectorModel<int,4>::copy_from
+00a0f0f8	VectorModel<int,4>::data
+00a0f0fc	VectorModel<int,4>::native_const_data
+00a0f458	VectorModel<float,4>::zero
+00a0f460	VectorModel<float,4>::from_vector<1>
+00a0f470	VectorModel<float,4>::from_vector<2>
+00a0f488	VectorModel<float,4>::from_vector<3>
+00a0f4a4	VectorModel<float,4>::from_components
+00a0fb64	VectorModel<float,4>::copy_from
+00a0fb98	VectorModel<float,4>::data
+00a0fb9c	VectorModel<float,4>::native_const_data
+00a0feb0	VectorModel<double,4>::from_vector<1>
+00a0fec0	VectorModel<double,4>::from_vector<2>
+00a0fed8	VectorModel<double,4>::from_vector<3>
+00a0fef4	VectorModel<double,4>::from_components
+00a1060c	VectorModel<double,4>::copy_from
+00a10640	VectorModel<double,4>::data
+00a10644	VectorModel<double,4>::native_const_data

@@ -41,7 +41,7 @@ jobs:
             --leaf "$RUNNER_TEMP/geometry-input/leaf" \
             --catalog "$RUNNER_TEMP/geometry-input/catalog" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
-            --out "$RUNNER_TEMP/geometry-source" | tee -a "$GITHUB_STEP_SUMMARY"
+            --out "$RUNNER_TEMP/geometry-source" --verify-promoted | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compile typed C++ models and compare against native fixture results
         run: |
           set -euo pipefail
