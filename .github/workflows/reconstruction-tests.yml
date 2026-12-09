@@ -1,0 +1,21 @@
+name: Reconstruction semantic tests
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/**'
+      - '.github/workflows/reconstruction-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cmake -S decomp/reconstruction -B "${{ runner.temp }}/reconstruction" -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build "${{ runner.temp }}/reconstruction" --parallel 2
+      - run: ctest --test-dir "${{ runner.temp }}/reconstruction" --output-on-failure
