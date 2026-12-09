@@ -279,14 +279,33 @@ def native_case(va,available,seed):
         value=bias+row["targets"][0]
         if address in got and got[address]!=value:raise AssertionError("conflicting GOT binding")
         got[address]=value
-    for address,value in got.items():
-        for page in range(address&-PAGE,((address+7)&-PAGE)+PAGE,PAGE):map_page(page)
-        u.mem_write(address,value.to_bytes(8,"little"))
     ids=[ac.UC_ARM64_REG_X0+i for i in range(29)]+[ac.UC_ARM64_REG_X29,ac.UC_ARM64_REG_X30,None,ac.UC_ARM64_REG_SP]
     initial=[0x200000+i*0x10000+(0x100000000 if seed else 0)+((i*37+seed*127)&255) for i in range(33)]
     initial[30]=STOP
     initial[31]=0
     initial[32]=0x70000000
+    # Conditional primary-vtable replay uses exact original relocation slots,
+    # but a synthetic object with its vptr explicitly initialized. Existing
+    # direct-only roots have no such binding and retain the prior fixtures.
+    virtual_bytes=set()
+    binding_reads=set()
+    virtual=available[va].get("virtual_binding")
+    if virtual:
+        bindings={initial[0]:bias+virtual["address_point"]}
+        for slot in virtual["slots"]:
+            address=bias+slot["slot_va"]
+            value=bias+slot["target_va"]
+            if address in bindings and bindings[address]!=value:raise AssertionError("conflicting virtual binding")
+            bindings[address]=value
+        for address,value in bindings.items():
+            span=set(range(address,address+8))
+            if virtual_bytes&span or any(address<a+8 and address+8>a for a in got):
+                raise AssertionError("overlapping virtual and PLT bindings")
+            virtual_bytes.update(span)
+            got[address]=value
+    for address,value in got.items():
+        for page in range(address&-PAGE,((address+7)&-PAGE)+PAGE,PAGE):map_page(page)
+        u.mem_write(address,value.to_bytes(8,"little"))
     vectors=fp.vectors(seed) if available[va]["contains_fp"] else seed_vectors(seed)
     vids=[getattr(ac,f"UC_ARM64_REG_Q{i}") for i in range(32)]
     flags=15 if seed else 0
@@ -315,7 +334,12 @@ def native_case(va,available,seed):
             blocked.append("non_modelable_address_or_code_data")
             uc.emu_stop()
         elif kind==UC_MEM_WRITE:
+            if virtual_bytes.intersection(range(addr,addr+size)):
+                blocked.append("virtual_binding_write")
+                uc.emu_stop();return
             written.update(range(addr,addr+size))
+        elif virtual_bytes:
+            binding_reads.update(virtual_bytes.intersection(range(addr,addr+size)))
     def step(uc,addr,size,_):
         nonlocal expected,last_fp
         if last_fp is not None and not fp.check_output(last_fp,vread,fpsr()):
@@ -333,10 +357,14 @@ def native_case(va,available,seed):
                 blocked.append("outside_guarded_fp_input_domain")
                 uc.emu_stop();return
             last_fp=op
-        if kind=="call":
+        if kind in ("virtual_call","virtual_tail"):
+            if uc.reg_read(ids[op[1]])!=bias+op[3]:
+                blocked.append("unexpected_virtual_binding")
+                uc.emu_stop();return
+        if kind in ("call","virtual_call"):
             links.append(addr+4)
             expected={bias+op[3]}
-        elif kind in ("tail","plt_jump"):
+        elif kind in ("tail","plt_jump","virtual_tail"):
             if kind=="plt_jump" and uc.reg_read(ac.UC_ARM64_REG_X17)!=bias+op[3]:
                 blocked.append("unexpected_plt_binding")
                 uc.emu_stop();return
@@ -361,6 +389,8 @@ def native_case(va,available,seed):
     if last_fp is not None and not fp.check_output(last_fp,vread,fpsr()):return None,"outside_guarded_fp_output_domain"
     if u.reg_read(ac.UC_ARM64_REG_PC)!=STOP or links or expected!={STOP}:
         return None,"no_complete_return"
+    if virtual_bytes and binding_reads!=virtual_bytes:
+        return None,"unobserved_virtual_binding_bytes"
     if len(trace)>available[va]["expanded_instruction_bound"]:
         raise AssertionError("exceeded static expanded instruction bound")
     if u.reg_read(ac.UC_ARM64_REG_FPCR) or fpsr()&~16 or (fpsr() and not available[va]["contains_fp"]):
@@ -386,8 +416,10 @@ def emit(row):
         if kind=="return":
             yield '    if(r.x[30]!=entry_return)throw std::runtime_error("unexpected native return");'
             yield "    return;"
-        elif kind in ("call","tail","plt_jump"):
-            if kind=="call":
+        elif kind in ("call","tail","plt_jump","virtual_call","virtual_tail"):
+            if kind in ("virtual_call","virtual_tail"):
+                yield f'    if(r.x[{rd}]!=base+{(imm-va)&MASK}ULL)throw std::runtime_error("unexpected virtual target");'
+            if kind in ("call","virtual_call"):
                 yield f"    r.x[30]=base+{(i+1)*4}ULL;"
             else:
                 yield '    if(r.x[30]!=entry_return)throw std::runtime_error("unexpected native tail link");'
@@ -395,7 +427,7 @@ def emit(row):
             yield f"    r.code_base=base+{(imm-va)&MASK}ULL;"
             yield f"    fn_{imm:08x}(r,m);"
             yield "    r.code_base=base;"
-            if kind!="call":yield "    return;"
+            if kind not in ("call","virtual_call"):yield "    return;"
         elif kind=="branch":yield f"    goto L{i+imm};"
         elif kind=="flagbranch":yield f"    if(condition(r.nzcv,{extra[0]}))goto L{i+imm};"
         elif kind in ("comparebranch","testbranch"):
