@@ -249,6 +249,14 @@ def generate(elf,leaf,previous,virtual,out):
         diagnostic={}
         row,reason=decode_root(va,words,slots,available,diagnostic)
         if reason:
+            target_va=diagnostic.get("target_va")
+            binding=diagnostic.get("binding")
+            if target_va is None and isinstance(binding,dict):
+                target_va=binding.get("target_va")
+            if target_va is not None:
+                diagnostic["target_is_exact_symbol_start"]=target_va in symbols
+                diagnostic["target_symbols"]=[dict(size=symbol_size,name=name)
+                    for symbol_size,name in sorted(symbols.get(target_va,[]))]
             rejected[reason]+=1
             diagnostics.append(dict(va=va,size=size,aliases=sorted({n for _,n in symbols[va]}),
                 original_words_sha256=hashlib.sha256(data[off:off+size]).hexdigest(),**diagnostic))
