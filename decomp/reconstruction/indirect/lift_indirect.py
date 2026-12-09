@@ -636,7 +636,11 @@ def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,ba
         native_cases_passed=2*len(fixtures),rejected=dict(rejected),native_rejected=dict(native_rejected))
     return verified,fixtures,report,records
 
-def plt_symbol_fde_report(data,text,symbols,fde_ranges,direct_target_inventory,available,prior):
+def plt_symbol_fde_report(data,text,symbols,fde_ranges,direct_target_inventory,first_rejections,available,prior):
+    focus_values={relocation["symbol_value"] for record in first_rejections
+        if record.get("reason")=="direct_target_not_closed"
+        for relocation in (record.get("target_plt_binding") or {}).get("relocations",[])
+        if relocation.get("symbol_defined") and relocation.get("symbol_type")==2}
     targets={}
     for entry in direct_target_inventory:
         binding=entry.get("plt_binding")
@@ -657,6 +661,7 @@ def plt_symbol_fde_report(data,text,symbols,fde_ranges,direct_target_inventory,a
     for fde in fde_ranges:by_start[fde["start_va"]].append(fde)
     records=[]
     for va,item in sorted(targets.items()):
+        if va not in focus_values:continue
         sizes={size for size in item["sizes"] if size is not None}
         record=dict(va=va,names=sorted(item["names"]),plt_entries=sorted(item["plt_entries"]),
             plt_entry_count=len(item["plt_entries"]),references=item["references"],
@@ -672,30 +677,44 @@ def plt_symbol_fde_report(data,text,symbols,fde_ranges,direct_target_inventory,a
             exact=[fde for fde in matches if fde[0]==size]
             if va in available or va in prior:
                 record["reason"]="already_modeled"
-            elif size<=calls.MAX_EXTENT:
-                record["reason"]="within_existing_symbol_extent_cap"
             elif size>FDE_MAX_EXTENT:
                 record["reason"]="over_fde_execution_budget"
-            elif len(exact)!=1:
+            elif size>calls.MAX_EXTENT and len(exact)!=1:
                 record["reason"]="no_unique_fde_matching_symbol_extent"
             else:
                 off=text[4]+va-text[3]
                 words=struct.unpack_from("<"+"I"*(size//4),data,off)
                 decoded,reason=calls.decode_extent(va,words)
                 record["words_sha256"]=hashlib.sha256(data[off:off+size]).hexdigest()
+                record["word_count"]=len(words)
                 if reason:
                     record["reason"]="decode_"+reason
+                    if reason=="unsupported_word":
+                        for index,word in enumerate(words):
+                            if word&0xfc000000 in (0x94000000,0x14000000):
+                                target=va+index*4+4*lift.sign_value(word&0x3ffffff,26)
+                                if word&0xfc000000==0x94000000 or not va<=target<va+size:continue
+                            op=lift.decode(word)
+                            if op is None:op=fp.decode(word)
+                            if op is None:
+                                record["first_unsupported"]=dict(instruction_va=va+index*4,word=f"{word:08x}")
+                                break
                 else:
                     record["reason"]=None
                     record["status"]="structurally_decoded"
                     record["targets"]=sorted(decoded[1])
-                    record["word_count"]=len(words)
+                    record["available_targets"]=[target for target in decoded[1] if target in available]
+                    record["unresolved_targets"]=[target for target in decoded[1] if target not in available]
         records.append(record)
-    report=dict(unique_defined_plt_functions=len(records),
+    report=dict(focused_unresolved_plt_functions=len(records),
         unavailable_functions=sum(not r["available"] and not r["prior"] for r in records),
         over_symbol_extent_cap=sum(r.get("symbol_size",0)>calls.MAX_EXTENT for r in records),
         exact_fde_symbol_extent_matches=sum(any(x["size"]==r.get("symbol_size") for x in r.get("fde_extents",[])) for r in records),
-        structurally_decoded_large_functions=sum(r["status"]=="structurally_decoded" for r in records),
+        structurally_decoded_functions=sum(r["status"]=="structurally_decoded" for r in records),
+        structurally_decoded_with_all_dependencies_available=sum(
+            r["status"]=="structurally_decoded" and not r.get("unresolved_targets") for r in records),
+        first_unsupported_words=dict(collections.Counter(r.get("first_unsupported",{}).get("word")
+            for r in records if r.get("first_unsupported"))),
         rejection_reasons=dict(collections.Counter(r.get("reason") for r in records)))
     return report,records
 
@@ -726,7 +745,7 @@ def generate(elf,leaf,previous,virtual,out):
     assert all(available[va]==row for va,row in base_available.items())
     post=scan_indirect_roots(data,text,symbols,slots,available,prior,executable_sections,image,fde_ranges)
     plt_symbol_report,plt_symbol_records=plt_symbol_fde_report(
-        data,text,symbols,fde_ranges,pre["direct_target_inventory"],available,prior)
+        data,text,symbols,fde_ranges,pre["direct_target_inventory"],pre["diagnostics"],available,prior)
     rejected=collections.Counter(post["rejected"])
     pending=post["pending"];diagnostics=post["diagnostics"];indirect_roots=post["indirect_roots"]
     print(json.dumps(dict(exact_relocation_slots=len(slots),indirect_roots=indirect_roots,
