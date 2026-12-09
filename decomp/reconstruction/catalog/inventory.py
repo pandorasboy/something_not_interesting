@@ -49,6 +49,10 @@ def name_hints(name):
 
 
 def instruction_family(word):
+    if word & 0x9f000000 in (0x10000000,0x90000000):
+        return "pc_relative_address"
+    if word & 0xff000000 in (0x18000000,0x58000000,0x98000000,0x1c000000,0x5c000000,0x9c000000):
+        return "pc_relative_load"
     if word & 0xfc000000 == 0x94000000:
         return 'direct_call'
     if word & 0xfc000000 == 0x14000000:
@@ -164,15 +168,17 @@ def run(catalog, out, elf=None):
         kind, template, signature = name_hints(r['name'])
         status = 'not_inspected'
         families, unsupported, backward, eligible, pattern = {}, {}, '', 'not_inspected', ''
+        pc_relative_words=''
         if data is not None:
             status, extent_size = extent(va, aliases, starts, text)
             if extent_size:
                 off = text[4] + va - text[3]
                 body = data[off:off+extent_size]
                 families, unsupported, backward, eligible = profile(body, decode, decode_body)
-                # Whitelist-accepted bodies only: no PC-relative addresses
-                # or unresolved external control transfers.
-                if eligible == 'eligible':
+                pc_relative_words=families.get('pc_relative_address',0)+families.get('pc_relative_load',0)
+                # Identical PC-relative words at different VAs need not resolve
+                # the same data. Exclude them from location-independent patterns.
+                if eligible == 'eligible' and pc_relative_words==0:
                     pattern = hashlib.sha256(body).hexdigest()
         if r['semantic_model']:
             route = 'semantic_abi_review'
@@ -195,10 +201,10 @@ def run(catalog, out, elf=None):
                     direct_native_callees=r['direct_native_callees'],
                     dependency_depth=r['dependency_depth'], scc_size=r['scc_size'],
                     baseline_status=r['baseline_status'], machine_lift=r['machine_lift'],
-                    native_oracle_cases=r['native_oracle_cases'], semantic_model=r['semantic_model'],
+                    native_oracle_cases=r['native_oracle_cases'], native_budget_prefix_cases=r.get('native_budget_prefix_cases',''), semantic_model=r['semantic_model'],
                     instruction_families=json.dumps(families, sort_keys=True, separators=(',', ':')),
                     unsupported_families=json.dumps(unsupported, sort_keys=True, separators=(',', ':')),
-                    backward_or_self_branches=backward, lifter_eligibility=eligible,
+                    backward_or_self_branches=backward, pc_relative_words=pc_relative_words, lifter_eligibility=eligible,
                     exact_supported_pattern=pattern, route=route)
         results.append(item)
         routes[route] += 1
@@ -253,6 +259,8 @@ def run(catalog, out, elf=None):
 
 
 def self_test():
+    assert instruction_family(0x10000040) == 'pc_relative_address'
+    assert instruction_family(0x9c000088) == 'pc_relative_load'
     assert instruction_family(0x94000002) == 'direct_call'
     assert instruction_family(0x34000040) == 'register_branch'
     assert instruction_family(0xd63f0100) == 'indirect_call'

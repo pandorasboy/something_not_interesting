@@ -145,7 +145,14 @@ def make_catalog(elf,base,control,leaf,semantic,out):
     leaf_report=json.loads((leaf/"coverage.json").read_text())
     assert leaf_report["elf_sha256"]==SHA
     leaf_rows={r["va"]+IMAGE_BASE:r for r in json.loads((leaf/"manifest.json").read_text())}
-    oracle={r["va"]+IMAGE_BASE:r["native_cases_passed"] for r in json.loads((leaf/"native-oracle-functions.json").read_text())}
+    oracle_records=json.loads((leaf/"native-oracle-functions.json").read_text())
+    oracle={r["va"]+IMAGE_BASE:r["native_cases_passed"] for r in oracle_records}
+    prefixes={r["va"]+IMAGE_BASE:r.get("native_budget_prefix_cases",0) for r in oracle_records}
+    assert len(oracle)==len(oracle_records)
+    assert all(0<=oracle[a]<=2 and 0<=prefixes[a]<=2-oracle[a] for a in oracle)
+    oracle_report=json.loads((leaf/"native-oracle.json").read_text())
+    assert sum(oracle.values())==oracle_report["native_cases_passed"]
+    assert sum(prefixes.values())==oracle_report.get("budget_prefix_cases",0)
     assert set(leaf_rows)==set(oracle) and len(leaf_rows)==leaf_report["lifted"]
     assert set(leaf_rows)<=set(native)
     sem_records=disk_tsv(semantic)
@@ -203,7 +210,7 @@ def make_catalog(elf,base,control,leaf,semantic,out):
     fields=["ghidra_address","elf_va","name","scope","defined_symbol","symbol_extent_bytes",
             "baseline_body_bytes","baseline_status","baseline_warning","baseline_path",
             "range_status","range_candidate_path","control_status","control_candidate_path",
-            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","semantic_model","semantic_kind","direct_native_callees",
+            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","semantic_model","semantic_kind","direct_native_callees",
             "direct_native_callers","direct_reference_sites","unknown_direct_sites",
             "scc_size","dependency_depth","next_review"]
     rows=[]
@@ -227,6 +234,7 @@ def make_catalog(elf,base,control,leaf,semantic,out):
             "control_candidate_path":f"functions/{k[:-3]}/{k}/candidate.c" if control_status in ("candidate_c_exported","verified_target_set_c_candidate") else "",
             "machine_lift":"generated" if a in leaf_rows else "",
             "native_oracle_cases":oracle.get(a,""),"compiled_native_oracle_cases":oracle.get(a,"") if native_cpp_verified else "",
+            "native_budget_prefix_cases":prefixes.get(a,""),
             "semantic_model":sem.get("model",""),
             "semantic_kind":"standard_library_helper" if a in library_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
@@ -280,6 +288,10 @@ def make_catalog(elf,base,control,leaf,semantic,out):
         "baseline_text_failures":sum(r["status"]!="exported" for r in native.values()),
         "machine_lifts":len(leaf_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"],
         "machine_oracle_both_cases":sum(x==2 for x in oracle.values()),
+        "machine_native_budget_prefix_cases":sum(prefixes.values()),
+        "cyclic_machine_models":leaf_report.get("cyclic_models",0),
+        "simd_machine_models":leaf_report.get("simd_models",0),
+        "pc_relative_machine_models":leaf_report.get("pc_relative_models",0),
         "compiled_native_oracle_cases":sum(oracle.values()) if native_cpp_verified else None,
         "compiled_native_oracle_both_cases":sum(x==2 for x in oracle.values()) if native_cpp_verified else None,
         "semantic_models":len(semantic_rows),"standard_library_helper_models":len(library_models),
