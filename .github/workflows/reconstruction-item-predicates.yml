@@ -1,0 +1,61 @@
+name: Item ID predicate reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/item_id_predicates.py'
+      - 'decomp/reconstruction/include/gt403/item_id_predicates.hpp'
+      - 'decomp/reconstruction/tests/item_id_predicates.cpp'
+      - 'decomp/reconstruction/catalog/semantic-addresses.tsv'
+      - '.github/workflows/reconstruction-item-predicates.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  predicates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16292745173'
+          run-id: '48316263345'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/items-input/leaf
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16293540814'
+          run-id: '48317773519'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/items-input/catalog
+          merge-multiple: true
+      - name: Capture exhaustive original item-ID predicate results
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/items-venv"
+          "$RUNNER_TEMP/items-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/items-venv/bin/python" decomp/reconstruction/semantic/item_id_predicates.py \
+            --leaf "$RUNNER_TEMP/items-input/leaf" \
+            --catalog "$RUNNER_TEMP/items-input/catalog" \
+            --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --out "$RUNNER_TEMP/items-output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Replay captured native results against compiled C++
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include -I "$RUNNER_TEMP/items-output" \
+            decomp/reconstruction/tests/item_id_predicates.cpp -o "$RUNNER_TEMP/items-test"
+          "$RUNNER_TEMP/items-test" "$RUNNER_TEMP/items-output/item-predicates-fixtures.txt" \
+            | tee "$RUNNER_TEMP/items-output/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-item-predicate-candidates
+          path: ${{ runner.temp }}/items-output/
+          if-no-files-found: error
+          retention-days: 30
