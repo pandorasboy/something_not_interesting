@@ -245,7 +245,7 @@ def closure(va,available):
 def background(low):
     return bytes((a^(a>>8)^0x5a)&255 for a in range(low,low+PAGE))
 
-def native_case(va,available,seed,immutable_image=None,immutable_loads=()):
+def native_case(va,available,seed,immutable_image=None,immutable_loads=(),diagnostic=None):
     from unicorn import Uc,UcError,UC_ARCH_ARM64,UC_MODE_ARM,UC_HOOK_MEM_INVALID,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_MEM_WRITE,UC_HOOK_CODE
     from unicorn import arm64_const as ac
     bias=lift.CODE_BIAS+(0x100000000 if seed else 0)
@@ -256,6 +256,10 @@ def native_case(va,available,seed,immutable_image=None,immutable_loads=()):
     blocked=[]
     written=set()
     trace=[]
+    def block(reason,**details):
+        blocked.append(reason)
+        if diagnostic is not None and "reason" not in diagnostic:
+            diagnostic.update(reason=reason,**details)
     words={}
     intervals=[]
     def map_page(page):
@@ -363,7 +367,7 @@ def native_case(va,available,seed,immutable_image=None,immutable_loads=()):
         return i>=0 and intervals[i][1]>addr
     def invalid(uc,access,addr,size,value,_):
         if addr<PAGE or addr+size>=(1<<48) or overlap(addr,size):
-            blocked.append("non_modelable_address_or_code_data")
+            block("non_modelable_address_or_code_data",pc=u.reg_read(ac.UC_ARM64_REG_PC),address=addr,size=size,access=access,value=value)
             return False
         for page in range(addr&-PAGE,((addr+size-1)&-PAGE)+PAGE,PAGE):map_page(page)
         return True
@@ -373,16 +377,16 @@ def native_case(va,available,seed,immutable_image=None,immutable_loads=()):
             intersects=any(addr-bias<seg[2] and addr+size-bias>seg[0] for seg in immutable_image.loads)
             if intersects:
                 if kind==UC_MEM_WRITE or not span<=image_bytes.keys():
-                    blocked.append("unproved_image_data_access")
+                    block("unproved_image_data_access",pc=u.reg_read(ac.UC_ARM64_REG_PC),address=addr,size=size,access=kind)
                     uc.emu_stop();return
                 image_reads.update(span)
             if kind!=UC_MEM_WRITE:all_reads.update(span)
         if addr<PAGE or addr+size>=(1<<48) or overlap(addr,size):
-            blocked.append("non_modelable_address_or_code_data")
+            block("non_modelable_address_or_code_data",pc=u.reg_read(ac.UC_ARM64_REG_PC),address=addr,size=size,access=kind)
             uc.emu_stop()
         elif kind==UC_MEM_WRITE:
             if virtual_bytes.intersection(range(addr,addr+size)):
-                blocked.append("virtual_binding_write")
+                block("virtual_binding_write",pc=u.reg_read(ac.UC_ARM64_REG_PC),address=addr,size=size,access=kind)
                 uc.emu_stop();return
             written.update(range(addr,addr+size))
         elif virtual_bytes:
@@ -390,35 +394,35 @@ def native_case(va,available,seed,immutable_image=None,immutable_loads=()):
     def step(uc,addr,size,_):
         nonlocal expected,last_fp
         if last_fp is not None and not fp.check_output(last_fp,vread,fpsr()):
-            blocked.append("outside_guarded_fp_output_domain")
+            block("outside_guarded_fp_output_domain",pc=addr)
             uc.emu_stop();return
         last_fp=None
         if size!=4 or addr not in expected or addr not in words or len(trace)>=BUDGET:
-            blocked.append("outside_closed_control_flow")
+            block("outside_closed_control_flow",pc=addr,size=size,expected=sorted(expected))
             uc.emu_stop();return
         trace.append(addr)
         op=words[addr]
         kind=op[0]
         if kind.startswith("fp_"):
             if not fp.check_input(op,vread,(u.reg_read(ac.UC_ARM64_REG_NZCV)>>28)&15,lift.condition):
-                blocked.append("outside_guarded_fp_input_domain")
+                block("outside_guarded_fp_input_domain",pc=addr,op=op)
                 uc.emu_stop();return
             last_fp=op
         if kind in ("virtual_call","virtual_tail","indirect_call","indirect_tail"):
             if uc.reg_read(ids[op[1]])!=bias+op[3]:
-                blocked.append("unexpected_virtual_binding")
+                block("unexpected_virtual_binding",pc=addr,register=op[1],actual=uc.reg_read(ids[op[1]]),expected=bias+op[3])
                 uc.emu_stop();return
         if kind in ("call","virtual_call","indirect_call"):
             links.append(addr+4)
             expected={bias+op[3]}
         elif kind in ("tail","plt_jump","virtual_tail","indirect_tail"):
             if kind=="plt_jump" and uc.reg_read(ac.UC_ARM64_REG_X17)!=bias+op[3]:
-                blocked.append("unexpected_plt_binding")
+                block("unexpected_plt_binding",pc=addr,actual=uc.reg_read(ac.UC_ARM64_REG_X17),expected=bias+op[3])
                 uc.emu_stop();return
             expected={bias+op[3]}
         elif kind=="return":
             if not links or uc.reg_read(ac.UC_ARM64_REG_X30)!=links[-1]:
-                blocked.append("unexpected_return_address")
+                block("unexpected_return_address",pc=addr,actual=uc.reg_read(ac.UC_ARM64_REG_X30),expected=links[-1] if links else None,links=list(links))
                 uc.emu_stop();return
             expected={links.pop()}
         elif kind=="branch":
@@ -432,9 +436,14 @@ def native_case(va,available,seed,immutable_image=None,immutable_loads=()):
     try:u.emu_start(root,STOP,count=BUDGET)
     except UcError:
         if not blocked:raise
-    if blocked:return None,blocked[0]
+    if blocked:
+        if diagnostic is not None:diagnostic.setdefault("blocked",list(blocked))
+        return None,blocked[0]
     if last_fp is not None and not fp.check_output(last_fp,vread,fpsr()):return None,"outside_guarded_fp_output_domain"
     if u.reg_read(ac.UC_ARM64_REG_PC)!=STOP or links or expected!={STOP}:
+        if diagnostic is not None:
+            diagnostic.update(reason="no_complete_return",final_pc=u.reg_read(ac.UC_ARM64_REG_PC),
+                expected=sorted(expected),links=list(links))
         return None,"no_complete_return"
     if virtual_bytes and binding_reads!=virtual_bytes:
         return None,"unobserved_virtual_binding_bytes"
