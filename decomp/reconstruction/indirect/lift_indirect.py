@@ -501,7 +501,16 @@ def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_secti
         row.update(va=va,size=size,words=[f"{w:08x}" for w in words],
             aliases=sorted({n for _,n in symbols[va]}),kind="text")
         pending[va]=row
-    direct_target_inventory=[dict(target_va=va,**item) for va,item in sorted(direct_refs.items())]
+    direct_target_inventory=[]
+    for va,item in sorted(direct_refs.items()):
+        context=plt_context(image,executable_sections,va)
+        if context is not None:
+            for relocation in context["relocations"]:
+                relocation["target_function_available"]=relocation["symbol_value"] in available
+                relocation["target_function_prior"]=relocation["symbol_value"] in prior
+        direct_target_inventory.append(dict(target_va=va,target_available=va in available,
+            target_in_text_section=text[3]<=va<text[3]+text[5],
+            plt_binding=context,**item))
     return dict(indirect_roots=indirect_roots,pending=pending,
         rejected=dict(rejected),diagnostics=diagnostics,direct_target_inventory=direct_target_inventory)
 
@@ -627,6 +636,69 @@ def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,ba
         native_cases_passed=2*len(fixtures),rejected=dict(rejected),native_rejected=dict(native_rejected))
     return verified,fixtures,report,records
 
+def plt_symbol_fde_report(data,text,symbols,fde_ranges,direct_target_inventory,available,prior):
+    targets={}
+    for entry in direct_target_inventory:
+        binding=entry.get("plt_binding")
+        if not binding or not binding.get("recognized_stub"):continue
+        for relocation in binding["relocations"]:
+            if not relocation["symbol_defined"] or relocation["symbol_type"]!=2:continue
+            value=relocation["symbol_value"]
+            if not(text[3]<=value<text[3]+text[5]):continue
+            item=targets.setdefault(value,dict(va=value,names=set(),sizes=set(),plt_entries=set(),
+                references=0,relocations=[]))
+            item["names"].add(relocation["symbol_name"])
+            item["sizes"].add(relocation["symbol_size"])
+            item["plt_entries"].add(entry["target_va"])
+            item["references"]+=entry["references"]
+            item["relocations"].append(dict(plt_va=entry["target_va"],symbol_name=relocation["symbol_name"],
+                symbol_size=relocation["symbol_size"],symbol_binding=relocation["symbol_binding"]))
+    by_start=collections.defaultdict(list)
+    for fde in fde_ranges:by_start[fde["start_va"]].append(fde)
+    records=[]
+    for va,item in sorted(targets.items()):
+        sizes={size for size in item["sizes"] if size is not None}
+        record=dict(va=va,names=sorted(item["names"]),plt_entries=sorted(item["plt_entries"]),
+            plt_entry_count=len(item["plt_entries"]),references=item["references"],
+            relocation_sizes=sorted(sizes),available=va in available,prior=va in prior,status="diagnostic_only")
+        symbol_sizes={size for size,name in symbols.get(va,[])}
+        if len(symbol_sizes)!=1:
+            record["reason"]="ambiguous_or_missing_dynamic_symbol_extent"
+        else:
+            size=next(iter(symbol_sizes))
+            record["symbol_size"]=size
+            matches={(fde["size"],fde["pointer_encoding"],fde["augmentation"]) for fde in by_start.get(va,[])}
+            record["fde_extents"]=[dict(size=x[0],pointer_encoding=x[1],augmentation=x[2]) for x in sorted(matches)]
+            exact=[fde for fde in matches if fde[0]==size]
+            if va in available or va in prior:
+                record["reason"]="already_modeled"
+            elif size<=calls.MAX_EXTENT:
+                record["reason"]="within_existing_symbol_extent_cap"
+            elif size>FDE_MAX_EXTENT:
+                record["reason"]="over_fde_execution_budget"
+            elif len(exact)!=1:
+                record["reason"]="no_unique_fde_matching_symbol_extent"
+            else:
+                off=text[4]+va-text[3]
+                words=struct.unpack_from("<"+"I"*(size//4),data,off)
+                decoded,reason=calls.decode_extent(va,words)
+                record["words_sha256"]=hashlib.sha256(data[off:off+size]).hexdigest()
+                if reason:
+                    record["reason"]="decode_"+reason
+                else:
+                    record["reason"]=None
+                    record["status"]="structurally_decoded"
+                    record["targets"]=sorted(decoded[1])
+                    record["word_count"]=len(words)
+        records.append(record)
+    report=dict(unique_defined_plt_functions=len(records),
+        unavailable_functions=sum(not r["available"] and not r["prior"] for r in records),
+        over_symbol_extent_cap=sum(r.get("symbol_size",0)>calls.MAX_EXTENT for r in records),
+        exact_fde_symbol_extent_matches=sum(any(x["size"]==r.get("symbol_size") for x in r.get("fde_extents",[])) for r in records),
+        structurally_decoded_large_functions=sum(r["status"]=="structurally_decoded" for r in records),
+        rejection_reasons=dict(collections.Counter(r.get("reason") for r in records)))
+    return report,records
+
 def generate(elf,leaf,previous,virtual,out):
     data=elf.read_bytes()
     if hashlib.sha256(data).hexdigest()!=lift.SHA:raise ValueError("ELF SHA-256 mismatch")
@@ -653,6 +725,8 @@ def generate(elf,leaf,previous,virtual,out):
     available.update(fde_available)
     assert all(available[va]==row for va,row in base_available.items())
     post=scan_indirect_roots(data,text,symbols,slots,available,prior,executable_sections,image,fde_ranges)
+    plt_symbol_report,plt_symbol_records=plt_symbol_fde_report(
+        data,text,symbols,fde_ranges,pre["direct_target_inventory"],available,prior)
     rejected=collections.Counter(post["rejected"])
     pending=post["pending"];diagnostics=post["diagnostics"];indirect_roots=post["indirect_roots"]
     print(json.dumps(dict(exact_relocation_slots=len(slots),indirect_roots=indirect_roots,
@@ -663,6 +737,8 @@ def generate(elf,leaf,previous,virtual,out):
     (out/"pre-fde-rejection-sites.json").write_text(json.dumps(pre["diagnostics"],indent=2)+"\n")
     (out/"rejection-sites.json").write_text(json.dumps(diagnostics,indent=2)+"\n")
     (out/"direct-target-inventory.json").write_text(json.dumps(pre["direct_target_inventory"],indent=2)+"\n")
+    (out/"plt-symbol-fde-report.json").write_text(json.dumps(
+        dict(report=plt_symbol_report,records=plt_symbol_records),indent=2)+"\n")
     (out/"fde-direct-target-report.json").write_text(json.dumps(
         dict(report=fde_report,records=fde_records),indent=2)+"\n")
     accepted_fde=sorted(fde_fixtures)
@@ -688,7 +764,8 @@ def generate(elf,leaf,previous,virtual,out):
             structurally_closed_roots=len(pending),lifted_fde_dependencies=0,
             rejected=dict(rejected),skipped=dict(skips),fde_targets=fde_report,
             pre_fde_rejected=pre["rejected"],section_inventory=section_inventory,
-            eh_frame_stats=fde_stats,plt_resolution=call_report.get("plt_resolution",{})),indent=2))
+            eh_frame_stats=fde_stats,plt_resolution=call_report.get("plt_resolution",{}),
+            call_closure=call_report,plt_symbol_fde_report=plt_symbol_report),indent=2))
         print("No native-verified FDE dependencies or complete indirect roots; diagnostic artifact only.")
         return
     needed=calls.write_cpp(out,available,accepted)
@@ -701,7 +778,8 @@ def generate(elf,leaf,previous,virtual,out):
         closure_functions=needed,native_cases_passed=2*len(rows),guarded_fp_roots=sum(r.get("contains_fp",False) for r in rows),
         indirect_sites=sum(r.get("indirect_sites",0) for r in rows),rejected=dict(rejected),skipped_candidates=dict(skips),
         fde_targets=fde_report,pre_fde_rejected=pre["rejected"],plt_resolution=call_report.get("plt_resolution",{}),
-        eh_frame_stats=fde_stats,section_inventory=section_inventory,
+        eh_frame_stats=fde_stats,section_inventory=section_inventory,call_closure=call_report,
+        plt_symbol_fde_report=plt_symbol_report,
         classification="conditional_exact_eh_frame_extent_and_original_relocation_binding_until_compiled_native_replay")
     (out/"coverage.json").write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps(report,indent=2))
