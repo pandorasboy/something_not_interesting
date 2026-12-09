@@ -182,3 +182,17 @@ elf_va	model
 00bcdfcc	OnAchievementCompleted
 00d6c80c	CountObelisks
 00a0156c	Vec2RoundSigned32
+009ee918	NativeAudioPlayback::Preload
+009ef7cc	NativeAudioPlayback::Play
+009f0ab0	NativeAudioPlayback::SetMusicEnabled
+009f0d40	NativeAudioPlayback::SetFrequency
+009f0e14	NativeAudioPlayback::SetPan
+00be82e0	GetMaxZoom
+00bd63a8	GetPunchRange
+00bd63c4	GetBuildRange
+00bed48c	GetArchitectRange
+00b89e14	GetTileAtWorldPos
+00d67f40	PickNoteFromY
+010e169c	FetchCrabOnMountOffset
+00d806bc	RenderMusicBlockOverlay(index)
+00a6d4f0	OnMemoryWarning
