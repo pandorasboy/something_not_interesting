@@ -461,3 +461,8 @@ Virtual workflow 48352980862 passed with the retained baseline leaf artifact 163
 ### Indirect provenance after TPIDR_EL0 decoding
 
 Workflow 48353240069 passed diagnostic-only with artifact 16310175585 SHA-256 `afb2afc49217eba9c85e7ec200196b641579a2328e1991dc68f74b8c79996d0b`: 89,507 exact relocation slots, 4,508 roots, zero closed roots. Unsupported first words fell from 2,035 to 18; none of the remaining 18 is MRS TPIDR_EL0 (13 are LDAXR c85ffd00, five other encodings). Remaining first blockers: 2,495 nonlinear roots, 1,296 direct targets not closed, 677 unproven indirect registers, 22 internal branch/calls. Added a conservative forward-branch provenance rule: only acyclic in-extent branches whose skipped block cannot create GP, relocation, or spill provenance are admitted; skipped invalidations are applied on both paths. Native trace replay still validates actual branch outcomes. Added positive TBZ/NOP and negative skipped-MOVZ fixtures. Next scan pending.
+
+
+### Acquire-load candidate support
+
+Added exact LDAR/LDAXR forms (8/16/32/64-bit) as single-threaded memory reads. `LDAXR` exclusive-monitor state and inter-thread acquire ordering are intentionally not modeled; STXR/STLXR remain unsupported and an explicit STXR negative fixture protects that boundary. Added an exact relocation-slot LDAXR provenance fixture. This may admit simple atomic reference-count reads but cannot establish concurrent or read-modify-write behavior. Leaf, calls, virtual and indirect workflows pending.

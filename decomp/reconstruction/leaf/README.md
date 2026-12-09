@@ -17,3 +17,6 @@ GitHub Actions uses the existing authorized URL secret and publishes only the ge
 
 
 The current decoder also supports the read-only `MRS Xt, TPIDR_EL0` encoding. Its value is an explicit extra fixture state, separate from the architectural GP register file. Native oracle cases initialize the Unicorn system register to two deterministic thread-pointer contexts; this is not a claim about the process's real Android TLS layout, any reserved offset, stack guards, or concurrency. `MSR TPIDR_EL0` and other system-register accesses remain unsupported.
+
+
+`LDAR` and `LDAXR` byte/halfword/word/doubleword loads are represented as ordinary reads for deterministic single-threaded fixtures. The exclusive monitor and acquire ordering across concurrent threads are not modeled; `STXR`/`STLXR` remain unsupported. Therefore this support does not establish atomic read-modify-write or concurrent runtime semantics.

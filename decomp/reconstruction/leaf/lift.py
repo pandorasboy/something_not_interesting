@@ -132,6 +132,18 @@ def decode(word):
             return ("divide", rd, rn, rm, width, key == 0x1ac00c00)
         if key in (0x1ac02000, 0x1ac02400, 0x1ac02800, 0x1ac02c00):
             return ("varshift", rd, rn, rm, width, (key - 0x1ac02000) >> 10)
+    # Acquire loads are modeled as ordinary loads only in single-threaded
+    # fixtures. LDAXR's exclusive monitor is not represented; store-exclusive
+    # instructions remain unsupported, so no monitor-dependent chain is admitted.
+    acquire_loads={
+        0x08dffc00:(8,32,False),0x48dffc00:(16,32,False),
+        0x88dffc00:(32,32,False),0xc8dffc00:(64,64,False),
+        0x085ffc00:(8,32,True),0x485ffc00:(16,32,True),
+        0x885ffc00:(32,32,True),0xc85ffc00:(64,64,True),
+    }.get(word & 0xfffffc00)
+    if acquire_loads and rd<=30:
+        bits,dest,exclusive=acquire_loads
+        return ("acquireload",rd,32 if rn==31 else rn,0,dest,bits,exclusive)
     # Sign-extending unsigned-offset loads, to W or X as encoded.
     signed_mem = {0x39800000: (8,64), 0x39c00000: (8,32),
                   0x79800000: (16,64), 0x79c00000: (16,32),
@@ -445,6 +457,8 @@ def emit_op(op,index=0):
         return ";"
     if kind == "store":
         return f"m.store({src} + {imm}ULL, {width // 8}, {expr_reg(rd)});"
+    if kind == "acquireload":
+        return f"{dst} = m.load({src} + {imm}ULL, {extra[0] // 8}) & bitmask({width});"
     if kind == "load":
         return f"{dst} = m.load({src} + {imm}ULL, {width // 8}) & bitmask({width});"
     if kind == "loads":
@@ -719,7 +733,9 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None, code_bas
             a, b = load_value(address,width), load_value(address+width//8,width)
             r[rd], r[extra[0]] = a, b
             continue
-        if kind == "load":
+        if kind == "acquireload":
+            v = load_value(address,extra[0])
+        elif kind == "load":
             v = load_value(address,width)
         elif kind == "loads":
             v = sign_value(load_value(address,extra[0]),extra[0])
@@ -1066,6 +1082,9 @@ def self_test():
     assert decode(RET)[0] == "return"
     assert decode(0xd53bd048) == ("sysread",8,33,0,64)  # MRS x8,TPIDR_EL0
     assert decode(0xd51bd048) is None  # MSR TPIDR_EL0 remains unsupported
+    assert decode(0xc85ffd00) == ("acquireload",0,8,0,64,64,True)
+    assert decode(0x08dffc00) == ("acquireload",0,0,0,32,8,False)
+    assert decode(0xc8007c00) is None  # STXR: exclusive monitor semantics unsupported
     assert decode(0xd53bd05f) == ("sysread",31,33,0,64)
     tls=[0]*34;tls[33]=0x60000000
     assert simulate([decode(0xd53bd048)],0,tls)[0][8]==0x60000000

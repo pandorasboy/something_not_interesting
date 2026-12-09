@@ -157,6 +157,8 @@ def decode_root(va,words,slots,available,diagnostic=None):
             elif kind=="regop" and extra[0] in ("add","sub") and extra[1:]==[0,0]:
                 other=known.get(imm)
                 setreg(rd,shift(known.get(rn),other[1] if extra[0]=="add" else -other[1],width) if other and other[0]=="number" else None)
+            elif kind=="acquireload":
+                memory("load",rd,rn,imm,extra[0])
             elif kind in ("load","store","loadpair","storepair"):
                 memory(kind,rd,rn,imm,width,extra[0] if extra else None)
             elif kind in ("writeback","pairwriteback"):
@@ -278,6 +280,10 @@ def self_test():
     # adrp x8, 0x1000; ldr x8,[x8,#8]; br x8
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
     assert reason is None and row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
+    # LDAXR x8,[x8] after ADD x8,x8,#8 reads the exact relocation slot.
+    row,reason=decode_root(0x1000,[0x90000008,0x91002108,0xc85ffd08,0xd61f0100],slots,{0x2000:target})
+    assert reason is None and row["ops"][2][0]=="acquireload"
+    assert row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
     # An unrelated MRS destination must not destroy the relocation proof in x8.
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0xd53bd049,0xd61f0100],slots,{0x2000:target})
     assert reason is None and row["ops"][2]==("sysread",9,33,0,64)
