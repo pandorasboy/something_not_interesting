@@ -327,3 +327,7 @@ Next independent evidence-led targets: `GetFract(float)` (0xa56458) and `ModNear
 ## Guarded math rounding candidates
 
 Locally downloaded and SHA-256 verified catalog 16300105768, calls 16298391294 and leaf 16292745173 against prior checkpoint. Reviewed exact GetFract and ModNearestInt bodies, preserving the original binary32 division, binary64 rounding and product/subtraction, binary32 final conversion and signed-zero behavior. Independent targeted native replay uses 16 signed/fractional values, eight nonzero divisors for ModNearestInt, both incoming IXC states, and full native trace with no data access. Original word hashes pinned. Pending compiled semantic gate; no promotion yet.
+
+## Library state field-effect candidates
+
+Exact original leaf words and symbol patterns identify JobAsyncWait::saveNextStep (40 bytes copied to owner+96 with two paired reads/writes and a final word), deque iterator copy (four sequential words) and deque zero initialization (four zero words). Local inventory finds 60, 28 and 16 previously unnamed two-case leaf entries respectively. Independent native cases exercise disjoint and overlapping raw memory spans, with exact source and destination read/write sets, stack spill values, full sequential trace and complete output fixture bytes; compiled C++ preserves pair-read-before-write ordering. Raw overlap fixtures establish machine effects only, not C++ lifetime legality or ownership. Pending semantic gate; no promotion until evidence passes.
