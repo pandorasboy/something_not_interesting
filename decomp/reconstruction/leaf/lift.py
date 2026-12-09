@@ -247,6 +247,17 @@ def decode(word):
         return ("flagbranch", 0, 0, sign_value((word >> 5) & 0x7ffff,19), 64, word & 15)
     if word & 0xfc000000 == 0x14000000:
         return ("branch", 0, 0, sign_value(word & 0x3ffffff,26), 64)
+    if word & 0x9f000000 in (0x10000000,0x90000000):
+        page=bool(word & (1<<31))
+        imm=sign_value((((word>>5)&0x7ffff)<<2)|((word>>29)&3),21)
+        return ("pcaddr",rd,0,imm*(4096 if page else 1),64,page)
+    literal={0x18000000:(32,False,False),0x58000000:(64,False,False),
+             0x98000000:(32,True,False),0x1c000000:(32,False,True),
+             0x5c000000:(64,False,True),0x9c000000:(128,False,True)}
+    literal_key=word&0xff000000
+    if literal_key in literal:
+        bits,signed,vector=literal[literal_key]
+        return ("pcload",rd,0,4*sign_value((word>>5)&0x7ffff,19),bits,signed,vector)
     if word == RET:
         return ("return", 0, 0, 0, 64)
     return simd.decode(word)
@@ -254,6 +265,11 @@ def decode(word):
 BRANCHES = {"branch", "comparebranch", "testbranch", "flagbranch"}
 
 EXECUTION_BUDGET = 512
+CODE_BIAS = 0x40000000
+PC_OPERATIONS = {"pcaddr","pcload"}
+
+def has_pc_relative(ops):
+    return any(op[0] in PC_OPERATIONS for op in ops)
 
 def has_back_edge(ops):
     return any(op[0] in BRANCHES and op[3]<=0 for op in ops)
@@ -355,9 +371,20 @@ def select(data):
 def expr_reg(r):
     return "0ULL" if r == 31 else f"r.x[{r}]"
 
-def emit_op(op):
+def emit_op(op,index=0):
     kind, rd, rn, imm, width, *extra = op
     if kind.startswith("v_"):return simd.emit(op)
+    if kind=="pcaddr":
+        if rd==31:return ";"
+        origin=f"(r.code_base+{4*index}ULL)"
+        if extra[0]:origin=f"({origin}&~4095ULL)"
+        return f"r.x[{rd}]={origin}+{imm}ULL;"
+    if kind=="pcload":
+        address=f"(r.code_base+{4*index}ULL+{imm}ULL)"
+        if extra[1]:return f"r.v[{rd}]=vload(m,{address},{width});"
+        value=f"m.load({address},{width//8})"
+        if extra[0]:value=f"sext({value},{width})"
+        return f"(void){value};" if rd==31 else f"r.x[{rd}]={value};"
     src = expr_reg(rn)
     dst = f"r.x[{rd}]"
     mask = " & 0xffffffffULL" if width == 32 else ""
@@ -493,7 +520,7 @@ def emit_body(ops):
             relation = "!=" if extra[0] else "=="
             yield f"    if ({value} {relation} 0) goto L{i + delta};"
         else:
-            yield "    " + emit_op(op)
+            yield "    " + emit_op(op,i)
 
 def shift_value(x, width, kind, amount):
     x &= (1 << width) - 1
@@ -564,7 +591,7 @@ class ExecutionBudgetExceeded(Exception):
         super().__init__("bounded instruction budget exhausted")
         self.state=state
 
-def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None):
+def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None, code_base=0):
     r = list(initial) if initial is not None else [
         (seed * 0x9e3779b97f4a7c15 + i * 0x100000007) & MASK for i in range(33)]
     if len(r)==18: # historical decoder unit fixtures
@@ -623,6 +650,16 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None):
                 addr = (a + j) & MASK
                 v |= mem.get(addr, (addr ^ (addr >> 8) ^ 0x5a) & 255) << (8 * j)
             return v
+        if kind=="pcaddr":
+            origin=(code_base+4*i)&MASK
+            if extra[0]:origin&=~4095
+            if rd!=31:r[rd]=(origin+imm)&MASK
+            continue
+        if kind=="pcload":
+            value=load_value((code_base+4*i+imm)&MASK,width)
+            if extra[1]:vector_regs[rd]=value
+            elif rd!=31:r[rd]=(sign_value(value,width)&MASK) if extra[0] else value
+            continue
         if kind.startswith("v_"):
             simd.execute(op,r,vector_regs,load_value,store_value,extended)
             continue
@@ -747,7 +784,7 @@ HEADER = """#pragma once
 #include <map>
 namespace gt403::leaf {
 using V128=std::array<std::uint64_t,2>;
-struct Registers { std::array<std::uint64_t,33> x{}; std::uint32_t nzcv{}; std::array<V128,32> v{}; };
+struct Registers { std::array<std::uint64_t,33> x{}; std::uint32_t nzcv{}; std::array<V128,32> v{}; std::uint64_t code_base{}; };
 struct Memory {
     virtual ~Memory() = default;
     virtual std::uint64_t load(std::uint64_t address, unsigned bytes) = 0;
@@ -907,6 +944,7 @@ int main() {
         r.x[31]=0; r.x[32]=0x70000000ULL;
         r.nzcv=static_cast<std::uint32_t>(f.seed&15);
         seed_vectors(r,f.seed);
+        r.code_base=0x40000000ULL+f.va;
         TestMemory m;
         bool exhausted=false;
         try { f.function(r,m); }
@@ -934,6 +972,7 @@ def generate(data, out):
     report["fixtures"] = 2 * len(rows)
     report["cyclic_models"]=sum(has_back_edge(row["ops"]) for row in rows)
     report["simd_models"]=sum(any(op[0].startswith("v_") for op in row["ops"]) for row in rows)
+    report["pc_relative_models"]=sum(has_pc_relative(row["ops"]) for row in rows)
     report["execution_budget"]=EXECUTION_BUDGET
     report["generated_budget_exhaustions"]=0
     report["classification"] = "machine_effect_model_not_native_cpp_ABI_or_differential_validation"
@@ -962,7 +1001,7 @@ def generate(data, out):
             for seed in (1, 0xffffffffffffffff):
                 exhausted=False
                 try:
-                    expected, digest, count, nzcv, vectors = simulate(row["ops"], seed, nzcv=seed&15)
+                    expected, digest, count, nzcv, vectors = simulate(row["ops"], seed, nzcv=seed&15,code_base=CODE_BIAS+va)
                 except ExecutionBudgetExceeded as e:
                     expected,digest,count,nzcv,vectors=e.state
                     exhausted=True
@@ -984,6 +1023,15 @@ def generate(data, out):
 
 def self_test():
     simd.self_test()
+    assert decode(0x10000040)==("pcaddr",0,0,8,64,False)
+    assert decode(0x10ffffe1)==("pcaddr",1,0,-4,64,False)
+    assert decode(0xb0000002)==("pcaddr",2,0,4096,64,True)
+    assert decode(0x98000065)==("pcload",5,0,12,32,True,False)
+    assert decode(0x9c000088)==("pcload",8,0,16,128,False,True)
+    ops,reason=decode_body([0x10000040,0xb0000002,RET])
+    assert reason is None
+    result=simulate(ops,0,code_base=0x1234ffc)
+    assert result[0][0]==0x1235004 and result[0][2]==0x1236000
     # Mixed integer/SIMD execution must retain independent vector state.
     mixed,reason=decode_body([0x91000400,0x9e670000,0x9e660001,RET])
     assert reason is None

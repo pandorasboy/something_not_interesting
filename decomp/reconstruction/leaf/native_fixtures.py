@@ -10,13 +10,13 @@ import pathlib
 class FixtureWriter:
     def __init__(self,path):
         self.f=path.open("w",encoding="ascii")
-        self.f.write("gt403-native-fixtures-v3\n")
+        self.f.write("gt403-native-fixtures-v4\n")
         self.count=0
         self.prefix_count=0
 
-    def add(self,va,seed,initial,initial_flags,vectors,native):
+    def add(self,va,seed,initial,initial_flags,vectors,native,code_base):
         def halves(values):return [part for x in values for part in (x&((1<<64)-1),x>>64)]
-        values=[va,seed,int(native["exhausted"]),initial_flags,*initial,*halves(vectors),native["nzcv"],*native["registers"],*halves(native["vectors"]),len(native["writes"])]
+        values=[va,seed,int(native["exhausted"]),code_base,initial_flags,*initial,*halves(vectors),native["nzcv"],*native["registers"],*halves(native["vectors"]),len(native["writes"])]
         for addr,byte in native["writes"]:
             values.extend((addr,byte))
         self.f.write("case "+" ".join(f"{v:x}" for v in values)+"\n")
@@ -71,7 +71,7 @@ int main(int argc,char** argv) {
         std::ifstream f(argv[1]);
         std::string tag;
         read(f,tag);
-        if(tag!="gt403-native-fixtures-v3")throw std::runtime_error("unknown native fixture schema");
+        if(tag!="gt403-native-fixtures-v4")throw std::runtime_error("unknown native fixture schema");
         f>>std::hex;
         Word passed=0,prefixes=0;
         std::set<std::pair<Word,Word>> seen;
@@ -89,6 +89,7 @@ int main(int argc,char** argv) {
             read(f,va);read(f,seed);read(f,budget_status);
             if(budget_status>1)throw std::runtime_error("invalid budget status");
             if(seed>1||!seen.emplace(va,seed).second)throw std::runtime_error("duplicate or unknown fixture seed");
+            read(f,state.code_base);expected.code_base=state.code_base;
             read(f,state.nzcv);
             for(auto& x:state.x)read(f,x);
             for(auto& v:state.v)for(auto& x:v)read(f,x);
@@ -115,7 +116,7 @@ int main(int argc,char** argv) {
             bool exhausted=false;
             try { it->run(state,memory); }
             catch(const ExecutionBudgetExceeded&) { exhausted=true; }
-            if(exhausted!=static_cast<bool>(budget_status)||state.x!=expected.x||state.v!=expected.v||state.nzcv!=expected.nzcv||memory.data!=expected_memory) {
+            if(exhausted!=static_cast<bool>(budget_status)||state.code_base!=expected.code_base||state.x!=expected.x||state.v!=expected.v||state.nzcv!=expected.nzcv||memory.data!=expected_memory) {
                 std::cerr<<"compiled C++/native mismatch at "<<std::hex<<va<<" case "<<seed<<"\n";
                 return 1;
             }

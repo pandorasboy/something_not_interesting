@@ -6,7 +6,7 @@ import json
 import pathlib
 from unicorn import Uc, UcError, UC_ARCH_ARM64, UC_MODE_ARM, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE, UC_HOOK_CODE
 from unicorn.arm64_const import UC_ARM64_REG_X0, UC_ARM64_REG_X29, UC_ARM64_REG_X30, UC_ARM64_REG_SP, UC_ARM64_REG_PC, UC_ARM64_REG_NZCV
-from lift import simulate, MASK, BRANCHES, has_back_edge, EXECUTION_BUDGET, ExecutionBudgetExceeded
+from lift import simulate, MASK, BRANCHES, has_back_edge, EXECUTION_BUDGET, ExecutionBudgetExceeded, has_pc_relative, CODE_BIAS
 from native_fixtures import write_runner, FixtureWriter
 from unicorn import arm64_const
 from simd_lift import seed_vectors
@@ -17,14 +17,19 @@ REGISTER_IDS = [UC_ARM64_REG_X0+i for i in range(29)] + [UC_ARM64_REG_X29,UC_ARM
 
 VECTOR_IDS=[getattr(arm64_const,f"UC_ARM64_REG_Q{i}") for i in range(32)]
 
-def run_case(row, initial, nzcv, vectors):
+def run_case(row, initial, nzcv, vectors, code_base):
     code = bytes.fromhex("".join(bytes.fromhex(w)[::-1].hex() for w in row["words"]))
     u = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
-    u.mem_map(CODE,PAGE)
-    u.mem_write(CODE,code)
+    code_end=code_base+len(code)
+    code_pages=set(range(code_base&-PAGE,((code_end-1)&-PAGE)+PAGE,PAGE))
+    relative=has_pc_relative(row["ops"])
+    for page in sorted(code_pages):
+        u.mem_map(page,PAGE)
+        if relative:u.mem_write(page,bytes((a^(a>>8)^0x5a)&255 for a in range(page,page+PAGE)))
+    u.mem_write(code_base,code)
     for reg,value in zip(REGISTER_IDS,initial):
         if reg is not None:u.reg_write(reg,value)
-    u.reg_write(UC_ARM64_REG_X30,CODE+len(code))
+    u.reg_write(UC_ARM64_REG_X30,code_end)
     u.reg_write(UC_ARM64_REG_NZCV,(nzcv&15)<<28)
     u.reg_write(arm64_const.UC_ARM64_REG_FPCR,0)
     u.reg_write(arm64_const.UC_ARM64_REG_FPSR,0)
@@ -35,8 +40,8 @@ def run_case(row, initial, nzcv, vectors):
     cyclic=has_back_edge(row["ops"])
     budget=EXECUTION_BUDGET if cyclic else len(row["words"])
     if has_branches:
-        u.hook_add(UC_HOOK_CODE,lambda uc, addr, size, _: trace.append((addr-CODE)//4))
-    mapped = {CODE}
+        u.hook_add(UC_HOOK_CODE,lambda uc, addr, size, _: trace.append((addr-code_base)//4))
+    mapped = set(code_pages)
     blocked = []
     def invalid(uc, access, addr, size, value, _):
         # Only successful ordinary memory accesses are modeled. Do not mask
@@ -45,17 +50,16 @@ def run_case(row, initial, nzcv, vectors):
             blocked.append(f"non_modelable_address:{addr:x}")
             return False
         for page in range(addr & -PAGE, ((addr+size-1)&-PAGE)+PAGE,PAGE):
-            if page == CODE:
-                blocked.append("code_page_access")
-                return False
             if page not in mapped:
                 uc.mem_map(page,PAGE)
                 uc.mem_write(page,bytes((a^(a>>8)^0x5a)&255 for a in range(page,page+PAGE)))
                 mapped.add(page)
         return True
     def access(uc, kind, addr, size, value, _):
-        if addr < CODE+PAGE and addr+size>CODE:
-            blocked.append("code_page_access")
+        lo=code_base if relative else min(code_pages)
+        hi=code_end if relative else max(code_pages)+PAGE
+        if addr < hi and addr+size>lo:
+            blocked.append("code_bytes_access" if relative else "code_page_access")
             uc.emu_stop()
             return
         if kind == UC_MEM_WRITE:
@@ -64,7 +68,7 @@ def run_case(row, initial, nzcv, vectors):
     u.hook_add(UC_HOOK_MEM_INVALID,invalid)
     u.hook_add(UC_HOOK_MEM_READ|UC_HOOK_MEM_WRITE,access)
     try:
-        u.emu_start(CODE,CODE+len(code),count=budget)
+        u.emu_start(code_base,code_end,count=budget)
     except UcError:
         if blocked:
             return None,blocked[0].split(":")[0]
@@ -72,8 +76,8 @@ def run_case(row, initial, nzcv, vectors):
     if blocked:
         return None,blocked[0].split(":")[0]
     pc=u.reg_read(UC_ARM64_REG_PC)
-    exhausted=pc!=CODE+len(code)
-    if exhausted and not (cyclic and len(trace)==budget and CODE<=pc<CODE+len(code)
+    exhausted=pc!=code_end
+    if exhausted and not (cyclic and len(trace)==budget and code_base<=pc<code_end
                           and row["ops"][trace[-1]][0]!="return"):
         raise AssertionError(f"incorrect terminal PC at {row['va']:x}: {pc:x}")
     actual=[0 if reg is None else u.reg_read(reg) for reg in REGISTER_IDS]
@@ -85,7 +89,7 @@ def run_case(row, initial, nzcv, vectors):
     model_trace=[]
     model_exhausted=False
     try:
-        expected=simulate(row["ops"],0,initial,nzcv,model_trace if has_branches else None,vectors)
+        expected=simulate(row["ops"],0,initial,nzcv,model_trace if has_branches else None,vectors,code_base)
     except ExecutionBudgetExceeded as e:
         expected=e.state
         model_exhausted=True
@@ -123,11 +127,15 @@ def main():
         for seed in (0,1):
             initial=[(0x200000+i*0x10000+(0x100000000 if seed else 0)+
                       ((i*37+seed*127)&255)) for i in range(33)]
-            initial[30]=CODE+len(row["words"])*4
+            # Page-aligned bias preserves the original page offset for ADRP.
+            # A second bias independently checks relocation of PC-relative arithmetic.
+            code_base=(CODE_BIAS+(0x100000000 if seed else 0)+row["va"]
+                       if has_pc_relative(row["ops"]) else CODE)
+            initial[30]=code_base+len(row["words"])*4
             initial[31]=0
             initial[32]=0x70000000
             vectors=seed_vectors(seed)
-            result,reason=run_case(row,initial,15 if seed else 0,vectors)
+            result,reason=run_case(row,initial,15 if seed else 0,vectors,code_base)
             if result:
                 if reason["exhausted"]:
                     prefixes+=1
@@ -137,7 +145,7 @@ def main():
                     passed+=1
                 native_trace=reason["trace"]
                 seen_edges.update(zip(native_trace,native_trace[1:]))
-                fixture_writer.add(row["va"],seed,initial,15 if seed else 0,vectors,reason)
+                fixture_writer.add(row["va"],seed,initial,15 if seed else 0,vectors,reason,code_base)
             else:
                 skipped[reason]+=1
         verified+=successes==2
