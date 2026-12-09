@@ -50,7 +50,7 @@ def elf_sections(data):
     names=data[names_section[4]:names_section[4]+names_section[5]]
     result=[]
     for section in raw:
-        end=names.index(b"\\0",section[0])
+        end=names.index(b"\0",section[0])
         name=names[section[0]:end].decode("utf-8",errors="replace")
         result.append(dict(name=name,type=section[1],flags=section[2],addr=section[3],
             offset=section[4],size=section[5],entsize=section[9]))
