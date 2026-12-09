@@ -49,6 +49,7 @@ jobs:
             --data "$RUNNER_TEMP/immutable-input/data" \
             --catalog "$RUNNER_TEMP/immutable-input/catalog" \
             --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --verify-promoted \
             --out "$RUNNER_TEMP/immutable-output" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compile C++ properties and replay captured original native results
         run: |
