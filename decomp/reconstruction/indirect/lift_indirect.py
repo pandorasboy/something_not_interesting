@@ -1154,7 +1154,7 @@ def self_test():
         assert native["writes"]==[] and len(native["got"])==1
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd61f0100,
         0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
-    assert reason=="branch_skips_indirect_tail"
+    assert reason=="early_terminal"
 
     # Exact original encoding fixtures: flag-only compare must not
     # invalidate x8, flag-setting writes to x8 must. Stack spill/reload
