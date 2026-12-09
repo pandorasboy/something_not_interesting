@@ -210,6 +210,7 @@ def decode_root(va,words,table,available):
                         store_safe(known.get(rn),off,width)
                         if rt2>=0:store_safe(known.get(rn),off+width//8,width)
                 if mode in (1,3):setreg(rn,offset_value(known.get(rn),imm,64))
+            elif kind=="sysread":setreg(rd,None)
             elif kind in ("flagimm","flagreg"):setreg(rd,None)
             elif kind in ("nop","return","ccmp"):pass
             elif kind.startswith("v_") or kind.startswith("fp_"):
@@ -277,7 +278,7 @@ def generate(elf,leaf,previous,catalog,out):
     out.mkdir(parents=True,exist_ok=False)
     accepted=[];skips=collections.Counter()
     with (out/"virtual-fixtures.txt").open("w") as f:
-        f.write("gt403-call-fixtures-v3\n")
+        f.write("gt403-call-fixtures-v4\n")
         for va in sorted(pending):
             cases=[]
             for seed in (0,1):
@@ -312,6 +313,11 @@ def self_test():
     row,reason=decode_root(0x1000,[0xf9400008,0xf9400508,0xd61f0100],table,{0x2000:target})
     assert reason is None and row["ops"][-1]==("virtual_tail",8,0,0x2000,64)
     assert decode_root(0x1000,[0xf9400008,0xd61f0100],table,{0x2000:target})[1]=="unproven_indirect_register"
+    # An unrelated TPIDR_EL0 read invalidates only its destination, not x8's
+    # already-proven primary-vtable slot.
+    row,reason=decode_root(0x1000,[0xf9400008,0xd53bd049,0xf9400508,0xd61f0100],table,{0x2000:target})
+    assert reason is None and row["ops"][1]==("sysread",9,33,0,64)
+    assert row["ops"][-1]==("virtual_tail",8,0,0x2000,64)
 
 if __name__=="__main__":
     self_test()

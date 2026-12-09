@@ -4,6 +4,8 @@ on:
     branches: [decomp-4.03]
     paths:
       - 'decomp/reconstruction/virtual/**'
+      - 'decomp/reconstruction/leaf/**'
+      - 'decomp/reconstruction/calls/**'
       - '.github/workflows/reconstruction-virtual.yml'
   workflow_dispatch:
 permissions:
@@ -28,22 +30,22 @@ jobs:
           echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/virtual-input/libgrowtopia.so" | sha256sum -c -
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16282161587'
-          run-id: '48298697199'
+          artifact-ids: '16300851094'
+          run-id: '48334721725'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/virtual-input/leaf
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16285207399'
-          run-id: '48303503885'
+          artifact-ids: '16309185315'
+          run-id: '48352434168'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/virtual-input/previous
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16287432197'
-          run-id: '48308983681'
+          artifact-ids: '16305693216'
+          run-id: '48346489699'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/virtual-input/catalog
           merge-multiple: true
