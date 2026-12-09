@@ -62,7 +62,8 @@ struct VectorScale {
 struct ParticleIndexed {
     static void set_size(Memory& m,Word self,float factor,std::uint32_t& s){
         auto a=read<float>(m,self+72),b=read<float>(m,self+76);
-        write(m,self+24,factor);
+        // STP S0,S0 writes both original size words.
+        write(m,self+24,factor);write(m,self+28,factor);
         a=mul(a,factor,s);b=mul(b,factor,s);
         write(m,self+72,a);write(m,self+76,b);
     }
