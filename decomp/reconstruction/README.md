@@ -59,3 +59,9 @@ All 15 manually reviewed entries now have buildable normal-path models, not prov
 The original failed targeted C export was confirmed from summary attempts.tsv: Ghidra 01831e18, varnode hash error; ParticleEmitter remains unattempted. Both deferred.
 
 The [bulk native leaf pipeline](leaf/README.md) is a separate machine-effect stage. First verified pass: 1,846 distinct dynamic .text addresses, 13,164 instruction bytes, 3,692 passing generated fixtures, run 48264100553 artifact 16264537635. This is not a named native C++ reconstruction percentage; deduplicate overlap with manually reviewed functions before counting.
+
+## Semantic batch 003 — core, world and tile logic
+
+61 additional native entry addresses modeled using exact original symbol-range disassembly from catalog artifact 16265124145 (run 48266088486). See catalog/semantic-addresses.tsv for the complete address mapping. Multiple CL_Vec2 template instantiations share width-specific index logic; no duplicate source-level methods are invented. The normal-path models preserve signed vs unsigned indexing, 32-bit modular index arithmetic, original one-past-end behavior in GetTileByMapIndexSafe, tile ID predicates, flag tests, callback ordering, and reloading state after callbacks. Unchecked native accessors assume valid input indices. UserMusicIsEnabled assumes valid extra data when a lock exists; the rendering predicate separately checks extra presence. No native vtable, class size or ABI is asserted. External routines are explicit callbacks, not fabricated implementations. Tests exercise representative branches and boundary cases, not differential native execution.
+
+The 100-entry assembly evidence batch is durable in artifact 16265124145. Remaining large audio/song bodies and unresolved types require further review. All previous artifacts and source are preserved.
