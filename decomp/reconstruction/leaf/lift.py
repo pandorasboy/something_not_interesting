@@ -915,7 +915,7 @@ struct Fixture {
     std::uint64_t va;
     Function function;
     std::uint64_t seed;
-    std::array<std::uint64_t,33> expected;
+    std::array<std::uint64_t,34> expected;
     std::uint64_t write_digest;
     unsigned written_bytes;
     std::uint32_t expected_nzcv;
