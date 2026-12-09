@@ -851,10 +851,11 @@ def generate(elf,leaf,previous,virtual,out):
         data,text,symbols,fde_ranges,pre["direct_target_inventory"],base_available,prior)
     available.update(fde_available)
     assert all(available[va]==row for va,row in base_available.items())
-    post=scan_indirect_roots(data,text,symbols,slots,available,prior,executable_sections,image,fde_ranges)
     plt_available,plt_fixtures,plt_symbol_report,plt_symbol_records=discover_plt_symbol_dependencies(
         data,text,symbols,fde_ranges,pre["diagnostics"],available,prior)
     available.update(plt_available)
+    assert all(available[va]==row for va,row in base_available.items())
+    post=scan_indirect_roots(data,text,symbols,slots,available,prior,executable_sections,image,fde_ranges)
     rejected=collections.Counter(post["rejected"])
     pending=post["pending"];diagnostics=post["diagnostics"];indirect_roots=post["indirect_roots"]
     print(json.dumps(dict(exact_relocation_slots=len(slots),indirect_roots=indirect_roots,
