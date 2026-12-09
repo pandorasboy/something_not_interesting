@@ -887,6 +887,10 @@ def self_test():
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd63f0120,
         0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
     assert reason=="branch_skips_unproven_indirect_call"
+    unclosed_slots={0x1008:dict(slot_va=0x1008,target_va=0x3000)}
+    row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd63f0100,
+        0x90000008,0xf9400508,0xd61f0100],unclosed_slots,{})
+    assert reason=="branch_skips_unclosed_indirect_call"
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd61f0100,
         0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
     assert reason=="branch_skips_indirect_tail"
