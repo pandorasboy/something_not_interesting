@@ -31,63 +31,144 @@ def slots_for(image,starts):
                             relocation_symbol_index=rel.symbol,relocation_addend=rel.addend,binding=binding)
     return slots
 
-def decode_root(va,words,slots,available):
-    known={}
+# Explicit destination classes from the current reviewed decoders.
+GP_WRITES={"loads","logicimm","flagimm","flagreg","select","bitfield","madd","divide",
+    "varshift","extended","unary","maddlong","mulhigh","insert","extract","v_extract",
+    "fp_to_int","fp_to_int_round"}
+SIMD_ONLY={"v_const","v_dup_gp","v_dup_lane","v_gp","v_insert","v_lane","v_logic","v_not",
+    "v_scalar","v_multiply","v_narrow","v_wide_arithmetic","v_widen",
+    "fp_bin","fp_ccmp","fp_cmp","fp_convert","fp_fma","fp_indexed","fp_lane_to_int",
+    "fp_lane_to_int_round","fp_lane_from_int","fp_resize","fp_round","fp_select","fp_sqrt"}
+
+def decode_root(va,words,slots,available,diagnostic=None):
+    known={31:("number",0),32:("stack",0)}
+    spills={}
     ops=[];used={};targets=set();sites=0
-    def load(rd,address):
-        if rd==31:return
-        if address in slots:known[rd]=("slot",address)
-        else:known.pop(rd,None)
+    slots_valid=True
+    def fail(reason,**details):
+        if diagnostic is not None:
+            diagnostic.update(reason=reason,instruction_va=pc,word=f"{w:08x}",
+                known_registers={str(k):v for k,v in sorted(known.items())},**details)
+        return None,reason
+    def setreg(reg,value):
+        if reg==31:return
+        if value is None:known.pop(reg,None)
+        else:known[reg]=value
+    def shift(value,delta,width):
+        if value is None:return None
+        kind,n=value
+        if kind=="number":return kind,(n+delta)&((1<<width)-1)
+        if width==64 and kind in ("image","stack"):return kind,n+delta
+        return None
+    def load(base,offset,width):
+        if base is None or width!=64:return None
+        kind,n=base
+        address=n+offset
+        if kind=="stack":return spills.get(address)
+        if kind=="image" and slots_valid and address in slots:return "slot",address
+        return None
+    def store(base,offset,width,value=None):
+        nonlocal slots_valid
+        if base is None or base[0]!="stack":
+            # Unknown memory may alias a spill or an image relocation.
+            # Already-loaded register values are unaffected, but subsequent
+            # loads cannot establish fresh relocation provenance.
+            spills.clear();slots_valid=False
+            return
+        start=base[1]+offset;end=start+width//8
+        for address in list(spills):
+            if address<end and address+8>start:del spills[address]
+        if width==64 and value is not None:spills[start]=value
+    def memory(kind,rd,rn,offset,width,rt2=None,writeback=None):
+        base=known.get(rn)
+        if kind in ("store","storepair"):
+            store(base,offset,width,known.get(rd))
+            if rt2 is not None:store(base,offset+width//8,width,known.get(rt2))
+        else:
+            first=load(base,offset,width)
+            second=load(base,offset+width//8,width) if rt2 is not None else None
+            setreg(rd,first)
+            if rt2 is not None:setreg(rt2,second)
+        if writeback is not None:setreg(rn,shift(base,writeback,64))
+    def after_call():
+        nonlocal slots_valid
+        # The callee has not been proved to preserve registers or memory.
+        known.clear();known[31]=("number",0);spills.clear();slots_valid=False
     for i,w in enumerate(words):
         pc=va+i*4
         key=w&0xfffffc1f
         if key in (0xd61f0000,0xd63f0000):
             reg=(w>>5)&31
             value=known.get(reg)
-            if reg>=30 or value is None or value[0]!="slot":return None,"unproven_indirect_register"
+            if reg>=30 or value is None or value[0]!="slot":return fail("unproven_indirect_register",register=reg)
             slot=slots[value[1]];target=slot["target_va"]
-            if target not in available:return None,"indirect_target_not_closed"
+            if target not in available:return fail("indirect_target_not_closed",register=reg,binding=slot)
             op=("indirect_call" if key==0xd63f0000 else "indirect_tail",reg,0,target,64)
-            used[value[1]]=slot;targets.add(target);sites+=1;known.clear()
+            used[value[1]]=slot;targets.add(target);sites+=1;after_call()
         elif w&0xfc000000 in (0x94000000,0x14000000):
             target=pc+4*lift.sign_value(w&0x3ffffff,26)
-            if va<=target<va+len(words)*4:return None,"internal_branch_or_call"
-            if target not in available:return None,"direct_target_not_closed"
+            if va<=target<va+len(words)*4:return fail("internal_branch_or_call",target_va=target)
+            if target not in available:return fail("direct_target_not_closed",target_va=target)
             op=("call" if w&0xfc000000==0x94000000 else "tail",0,0,target,64)
-            targets.add(target);known.clear()
+            targets.add(target);after_call()
         else:
             op=lift.decode(w)
             if op is None:op=fp.decode(w)
-            if op is None:return None,"unsupported_word"
+            if op is None:return fail("unsupported_word")
             kind,rd,rn,imm,width,*extra=op
-            if kind in lift.BRANCHES:return None,"nonlinear_root"
-            if kind=="pcaddr" and rd<31:
-                known[rd]=("image",((pc&~4095) if extra[0] else pc)+imm)
-            elif kind in ("add","sub","move") and width==64 and rd<31:
+            if kind in lift.BRANCHES:return fail("nonlinear_root")
+            if kind=="pcaddr":setreg(rd,("image",((pc&~4095) if extra[0] else pc)+imm))
+            elif kind in ("add","sub","move"):
                 value=known.get(rn)
-                if value and kind=="move":known[rd]=value
-                elif value and value[0]=="image":known[rd]=("image",value[1]+(imm if kind=="add" else -imm))
-                else:known.pop(rd,None)
-            elif kind=="load" and width==64:
+                if kind=="move":
+                    setreg(rd,value if width==64 else shift(value,0,width))
+                else:setreg(rd,shift(value,imm if kind=="add" else -imm,width))
+            elif kind=="const":setreg(rd,("number",imm))
+            elif kind=="keep":
+                old=known.get(rd)
+                setreg(rd,("number",((old[1]&~(65535<<extra[0]))|imm)&((1<<width)-1)) if old and old[0]=="number" else None)
+            elif kind=="regop" and extra[0] in ("add","sub") and extra[1:]==[0,0]:
+                other=known.get(imm)
+                setreg(rd,shift(known.get(rn),other[1] if extra[0]=="add" else -other[1],width) if other and other[0]=="number" else None)
+            elif kind in ("load","store","loadpair","storepair"):
+                memory(kind,rd,rn,imm,width,extra[0] if extra else None)
+            elif kind in ("writeback","pairwriteback"):
+                if kind=="writeback":mode,pre=extra;rt2=None
+                else:rt2,mode,pre=extra
+                memory(mode,rd,rn,imm if pre else 0,width,rt2,imm)
+            elif kind=="pcload":
+                if not extra[1]:setreg(rd,load(("image",pc),imm,width) if not extra[0] else None)
+            elif kind=="indexed":
+                mode,bits,option,amount=extra
+                index=known.get(imm)
+                if index and index[0]=="number" and mode!="loads":
+                    offset=lift.sign_value(lift.extended(index[1],option,amount),64)
+                    memory(mode,rd,rn,offset,bits)
+                elif mode=="store":store(None,0,bits)
+                else:setreg(rd,None)
+            elif kind=="v_mem":
+                reading,mode,rt2,option,amount=extra
                 base=known.get(rn)
-                load(rd,base[1]+imm if base and base[0]=="image" else None)
-            elif kind=="pcload" and width==64 and extra==[False,False]:
-                load(rd,pc+imm)
-            elif kind in ("nop","return"):
-                pass
+                if not reading:
+                    if mode==2:store(None,0,width)
+                    else:
+                        offset=0 if mode==1 else imm
+                        store(base,offset,width)
+                        if rt2>=0:store(base,offset+width//8,width)
+                if mode in (1,3):setreg(rn,shift(base,imm,64))
+            elif kind in GP_WRITES or kind=="regop":setreg(rd,None)
+            elif kind in SIMD_ONLY or kind in ("nop","return","ccmp"):pass
             else:
-                # Any unknown register effects, memory stores or flag-setting
-                # instructions erase the entire proof, never preserve stale
-                # registers. This is intentionally a small accepted subset.
-                known.clear()
+                # Unknown future decoder class: no preserved proof.
+                known.clear();known[31]=("number",0);spills.clear();slots_valid=False
         ops.append(op)
-        if op[0] in TERMINALS and i!=len(words)-1:return None,"early_terminal"
-    if not sites:return None,"no_indirect_site"
-    if ops[-1][0] not in TERMINALS:return None,"nonterminal_body"
+        if op[0] in TERMINALS and i!=len(words)-1:return fail("early_terminal")
+    if not sites:return fail("no_indirect_site")
+    if ops[-1][0] not in TERMINALS:return fail("nonterminal_body")
     depth=1+max(available[t]["depth"] for t in targets)
     cyclic=any(available[t]["contains_internal_loop"] for t in targets)
     bound=calls.BUDGET if cyclic else len(ops)+sum(available[o[3]]["expanded_instruction_bound"] for o in ops if o[0] in CALLS)
-    if depth>calls.DEPTH or bound>calls.BUDGET:return None,"expanded_depth_or_budget"
+    if depth>calls.DEPTH or bound>calls.BUDGET:return fail("expanded_depth_or_budget")
     return dict(ops=ops,targets=sorted(targets),depth=depth,expanded_instruction_bound=bound,
         contains_internal_loop=cyclic,contains_fp=any(o[0].startswith("fp_") for o in ops) or any(available[t]["contains_fp"] for t in targets),
         indirect_bindings=[used[a] for a in sorted(used)],indirect_sites=sites),None
@@ -106,6 +187,7 @@ def generate(elf,leaf,previous,virtual,out):
         assert report["elf_sha256"]==lift.SHA and len(rows)==report["lifted"]
         prior.update(r["va"] for r in rows)
     rejected=collections.Counter();pending={};ordered=sorted(symbols);indirect_roots=0
+    diagnostics=[]
     for i,va in enumerate(ordered):
         if va in prior or va in available:continue
         sizes={size for size,name in symbols[va]}
@@ -117,8 +199,13 @@ def generate(elf,leaf,previous,virtual,out):
         words=struct.unpack_from("<"+"I"*(size//4),data,off)
         if not any(w&0xfffffc1f in (0xd61f0000,0xd63f0000) for w in words):continue
         indirect_roots+=1
-        row,reason=decode_root(va,words,slots,available)
-        if reason:rejected[reason]+=1;continue
+        diagnostic={}
+        row,reason=decode_root(va,words,slots,available,diagnostic)
+        if reason:
+            rejected[reason]+=1
+            diagnostics.append(dict(va=va,size=size,aliases=sorted({n for _,n in symbols[va]}),
+                original_words_sha256=hashlib.sha256(data[off:off+size]).hexdigest(),**diagnostic))
+            continue
         row.update(va=va,size=size,words=[f"{w:08x}" for w in words],aliases=sorted({n for _,n in symbols[va]}),kind="text")
         pending[va]=row
     print(json.dumps(dict(exact_relocation_slots=len(slots),indirect_roots=indirect_roots,
@@ -127,6 +214,8 @@ def generate(elf,leaf,previous,virtual,out):
     # dependency of another new root during this pass.
     available.update(pending)
     out.mkdir(parents=True,exist_ok=False)
+    assert len(diagnostics)==sum(rejected.values())
+    (out/"rejection-sites.json").write_text(json.dumps(diagnostics,indent=2)+"\n")
     accepted=[];skips=collections.Counter()
     with (out/"indirect-fixtures.txt").open("w") as f:
         f.write("gt403-call-fixtures-v3\n")
@@ -141,8 +230,9 @@ def generate(elf,leaf,previous,virtual,out):
             accepted.append(va)
         f.write(f"end {2*len(accepted):x} 0\n")
     if not accepted:
-        (out/"empty-candidate-report.json").write_text(json.dumps(dict(rejected=dict(rejected),skipped=dict(skips)),indent=2))
-        raise ValueError("no complete relocation-backed indirect roots")
+        (out/"empty-candidate-report.json").write_text(json.dumps(dict(elf_sha256=lift.SHA,exact_relocation_slots=len(slots),indirect_roots=indirect_roots,structurally_closed_roots=len(pending),rejected=dict(rejected),skipped=dict(skips)),indent=2))
+        print("No complete relocation-backed indirect roots; diagnostic artifact only.")
+        return
     needed=calls.write_cpp(out,available,accepted)
     rows=[available[a] for a in accepted]
     (out/"manifest.json").write_text(json.dumps(rows,indent=2)+"\n")
@@ -163,6 +253,19 @@ def self_test():
     assert reason is None and row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
     assert decode_root(0x1000,[0x90000008,0xf9400508,0xd2800008,0xd61f0100],slots,{0x2000:target})[1]=="unproven_indirect_register"
     assert decode_root(0x1000,[0x90000008,0xf9400508,0xd61f0100],{}, {0x2000:target})[1]=="unproven_indirect_register"
+
+    # Exact original encoding fixtures: flag-only compare must not
+    # invalidate x8, flag-setting writes to x8 must. Stack spill/reload
+    # retains an exact 64-bit pointer only while its byte range is intact.
+    prefix=[0x90000008,0xf9400508]
+    suffix=[0xd61f0100]
+    assert decode_root(0x1000,prefix+[0xf100001f,0x1e202800]+suffix,slots,{0x2000:target})[1] is None
+    assert decode_root(0x1000,prefix+[0xf1000108]+suffix,slots,{0x2000:target})[1]=="unproven_indirect_register"
+    assert decode_root(0x1000,prefix+[0xd10043ff,0xf90007e8,0xd2800008,0xf94007e8,0x910043ff]+suffix,slots,{0x2000:target})[1] is None
+    assert decode_root(0x1000,prefix+[0xd10043ff,0xf90007e8,0xb9000fff,0xf94007e8,0x910043ff]+suffix,slots,{0x2000:target})[1]=="unproven_indirect_register"
+    d={}
+    assert decode_root(0x1000,prefix+suffix,slots,{},d)[1]=="indirect_target_not_closed"
+    assert d["instruction_va"]==0x1008 and d["word"]=="d61f0100" and d["binding"]==slots[0x1008]
 
 if __name__=="__main__":
     self_test()

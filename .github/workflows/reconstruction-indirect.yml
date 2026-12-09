@@ -28,15 +28,15 @@ jobs:
           echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/indirect-input/libgrowtopia.so" | sha256sum -c -
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16292745173'
-          run-id: '48316263345'
+          artifact-ids: '16300851094'
+          run-id: '48334721725'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/indirect-input/leaf
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16285207399'
-          run-id: '48303503885'
+          artifact-ids: '16300419281'
+          run-id: '48334428893'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/indirect-input/previous
           merge-multiple: true
@@ -61,6 +61,10 @@ jobs:
       - name: Compile guarded indirect chains and compare exact native traces and state
         run: |
           set -euo pipefail
+          if [[ -f "$RUNNER_TEMP/indirect-output/empty-candidate-report.json" ]]; then
+            echo "Diagnostic-only result; no native/C++ models promoted." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           cmake -S "$RUNNER_TEMP/indirect-output" -B "$RUNNER_TEMP/indirect-build" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/indirect-build" --parallel 2
           "$RUNNER_TEMP/indirect-build/call_tests" "$RUNNER_TEMP/indirect-output/indirect-fixtures.txt" \

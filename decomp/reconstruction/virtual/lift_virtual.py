@@ -210,7 +210,8 @@ def decode_root(va,words,table,available):
                         store_safe(known.get(rn),off,width)
                         if rt2>=0:store_safe(known.get(rn),off+width//8,width)
                 if mode in (1,3):setreg(rn,offset_value(known.get(rn),imm,64))
-            elif kind in ("nop","return","flagimm","flagreg","ccmp"):pass
+            elif kind in ("flagimm","flagreg"):setreg(rd,None)
+            elif kind in ("nop","return","ccmp"):pass
             elif kind.startswith("v_") or kind.startswith("fp_"):
                 if kind in ("v_extract","fp_to_int","fp_to_int_round"):setreg(rd,None)
             else:
