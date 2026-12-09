@@ -399,7 +399,7 @@ inline std::uint64_t bitfield(std::uint64_t x,unsigned width,unsigned r,unsigned
     return (sign?sext(v,bits):v)&bitmask(width);
 }
 inline std::uint64_t divide(std::uint64_t a,std::uint64_t b,unsigned width,bool sign) {
-    const auto mask=bitmask(width), high=1ULL<<(width-1);
+    const std::uint64_t mask=bitmask(width), high=1ULL<<(width-1);
     a&=mask; b&=mask;
     if(!b) return 0;
     if(!sign) return a/b;

@@ -20,7 +20,7 @@ def run_case(row, initial):
     for reg,value in zip(REGISTER_IDS,initial):
         u.reg_write(reg,value)
     u.reg_write(UC_ARM64_REG_X30,CODE+len(code))
-    written = {}
+    written = set()
     mapped = {CODE}
     blocked = []
     def invalid(uc, access, addr, size, value, _):
@@ -45,7 +45,7 @@ def run_case(row, initial):
             return
         if kind == UC_MEM_WRITE:
             for j in range(size):
-                written[(addr+j)&MASK]=(value>>(8*j))&255
+                written.add((addr+j)&MASK)
     u.hook_add(UC_HOOK_MEM_INVALID,invalid)
     u.hook_add(UC_HOOK_MEM_READ|UC_HOOK_MEM_WRITE,access)
     try:
@@ -60,7 +60,8 @@ def run_case(row, initial):
         raise AssertionError("incorrect terminal PC")
     actual=[u.reg_read(reg) for reg in REGISTER_IDS]
     digest=14695981039346656037
-    for a,b in sorted(written.items()):
+    for a in sorted(written):
+        b=u.mem_read(a,1)[0]
         digest=((digest^a)*1099511628211)&MASK
         digest=((digest^b)*1099511628211)&MASK
     expected=simulate(row["ops"],0,initial)

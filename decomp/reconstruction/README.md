@@ -28,7 +28,7 @@ Input SHA-256: `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52
 | WorldRenderer::FindMusic | 0xd6be68 | staff scan and predicates |
 | WorldRenderer::CalculateSongEnds | 0xd6c064 | song state and tempo |
 
-All nine are semantic implementations with provisional C++ signatures. No native class size, offset, virtual slot or ownership is asserted by the model layout; the documented offsets identify evidence only. JNI class/method resolution and string lifetime are delegated to a bridge and not yet reproduced. Tile reads are value snapshots, not native pointer accesses; map/item bounds, concurrent changes and exceptional cases are not modeled. The float operations assume ordinary binary32 host semantics. No-op methods have no inferred return value.
+All nine above are semantic implementations with provisional C++ signatures. No native class size, offset, virtual slot or ownership is asserted by the model layout; the documented offsets identify evidence only. JNI class/method resolution and string lifetime are delegated to a bridge and not yet reproduced. Tile reads are value snapshots, not native pointer accesses; map/item bounds, concurrent changes and exceptional cases are not modeled. The float operations assume ordinary binary32 host semantics. No-op methods have no inferred return value.
 
 ## Next milestones
 
@@ -40,3 +40,22 @@ All nine are semantic implementations with provisional C++ signatures. No native
 ## Recovery checkpoint
 
 Run 48251230354 produced all seven shard archives and summary artifact 16262232972: 710/711 attempted; 708 C candidates plus one verified-target-set C candidate (Particle::Render, 296/296); one failed C export and one unattempted (ParticleEmitter::EmitParticle, native decompiler memory guard). Summary assertion correctly failed. Neither recovered instruction ranges nor C candidates are validated source. Keep baseline artifact 16220482986 and all shard artifacts intact. No rerun required to begin this semantic batch.
+
+## Semantic batch 002
+
+Six additional normal-path behaviors implemented from manual batches 001 and 002 and cross-checked against the downloaded baseline pseudocode (artifact 16220482986):
+
+| Native entry | ELF VA | Scope |
+|---|---|---|
+| WorldRenderer::SetWorld | 0xd82a30 | observed world address storage |
+| WorldRenderer::GetTileMap | 0xd67c94 | observed world address + 0x78 |
+| WorldRenderer::CheckTileItemAndForceToAlwaysAnimate | 0xd854e0 | no-op |
+| WorldRenderer::OnPostUIRender | 0xd80788 | no-op |
+| GameLogicComponent::PlaySoundAsMusic | 0xbdeab8 | variant initialization, gain, dispatch order |
+| WorldRenderer::OnUpdate | 0xd6c210 | normal-path renderer clocks, music, animation, subsystem call order |
+
+All 15 manually reviewed entries now have buildable normal-path models, not proven ABI replacements. Calls with unresolved external implementations are explicitly delegated to bridge interfaces; no external behavior or class size is fabricated. OnUpdate assumes ordinary finite floats and collection sizes, and abstracts pointer dereference, vector copying, exception cleanup and list object retrieval. The original COW string and JNI details remain unimplemented. Host tests check state and call order but do not validate native runtime equivalence.
+
+The original failed targeted C export was confirmed from summary attempts.tsv: Ghidra 01831e18, varnode hash error; ParticleEmitter remains unattempted. Both deferred.
+
+The [bulk native leaf pipeline](leaf/README.md) is a separate machine-effect stage. First verified pass: 1,846 distinct dynamic .text addresses, 13,164 instruction bytes, 3,692 passing generated fixtures, run 48264100553 artifact 16264537635. This is not a named native C++ reconstruction percentage; deduplicate overlap with manually reviewed functions before counting.
