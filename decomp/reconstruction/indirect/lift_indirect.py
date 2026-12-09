@@ -1063,7 +1063,7 @@ def generate(elf,leaf,previous,virtual,out):
             if len(cases)!=2:continue
             for seed,fixture in enumerate(cases):calls.write_fixture(f,va,seed,fixture)
             accepted_indirect.append(va)
-        accepted=accepted_fde+accepted_plt+accepted_indirect
+        accepted=sorted(accepted_fde+accepted_plt+accepted_indirect)
         f.write(f"end {2*len(accepted):x} 0\n")
     if not accepted:
         (out/"empty-candidate-report.json").write_text(json.dumps(dict(elf_sha256=lift.SHA,
