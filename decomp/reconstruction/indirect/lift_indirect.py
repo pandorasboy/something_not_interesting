@@ -40,27 +40,51 @@ SIMD_ONLY={"v_const","v_dup_gp","v_dup_lane","v_gp","v_insert","v_lane","v_logic
     "fp_bin","fp_ccmp","fp_cmp","fp_convert","fp_fma","fp_indexed","fp_lane_to_int",
     "fp_lane_to_int_round","fp_lane_from_int","fp_resize","fp_round","fp_select","fp_sqrt"}
 
-def target_context(data,text,symbols,target):
+def elf_sections(data):
+    shoff=struct.unpack_from("<Q",data,40)[0]
+    entsize,count,names_index=struct.unpack_from("<HHH",data,58)
+    if entsize!=64 or not count or names_index>=count or shoff+entsize*count>len(data):
+        raise ValueError("unsupported ELF section table")
+    raw=[struct.unpack_from("<IIQQQQIIQQ",data,shoff+i*entsize) for i in range(count)]
+    names_section=raw[names_index]
+    names=data[names_section[4]:names_section[4]+names_section[5]]
+    result=[]
+    for section in raw:
+        end=names.index(b"\\0",section[0])
+        name=names[section[0]:end].decode("utf-8",errors="replace")
+        result.append(dict(name=name,type=section[1],flags=section[2],addr=section[3],
+            offset=section[4],size=section[5],entsize=section[9]))
+    return result
+
+def target_context(data,text,symbols,target,sections):
     containing=[]
     for start,entries in symbols.items():
         for size,name in entries:
             if size and start<=target<start+size:
                 containing.append(dict(start_va=start,size=size,offset=target-start,name=name))
     in_text=(target%4==0 and text[3]<=target and target+4<=text[3]+text[5])
-    words=[]
-    classes=[]
-    if in_text:
-        count=min(4,(text[3]+text[5]-target)//4)
-        off=text[4]+target-text[3]
+    matches=[section for section in sections if section["type"]==1 and section["flags"]&4
+        and target%4==0 and section["addr"]<=target and target+4<=section["addr"]+section["size"]]
+    section_context=[]
+    first_words=[]
+    first_classes=[]
+    for section in matches:
+        count=min(4,(section["addr"]+section["size"]-target)//4)
+        off=section["offset"]+target-section["addr"]
         words=list(struct.unpack_from("<"+"I"*count,data,off))
+        classes=[]
         for word in words:
             op=lift.decode(word)
             if op is None:op=fp.decode(word)
             classes.append(op[0] if op is not None else None)
+        section_context.append(dict(name=section["name"],offset=target-section["addr"],size=section["size"]))
+        if not first_words:
+            first_words=[f"{word:08x}" for word in words]
+            first_classes=classes
     return dict(target_in_text_section=in_text,
+        target_executable_sections=section_context,
         target_containing_symbols=sorted(containing,key=lambda x:(x["start_va"],x["size"],x["name"])),
-        target_first_words=[f"{word:08x}" for word in words],
-        target_first_classes=classes)
+        target_first_words=first_words,target_first_classes=first_classes)
 
 def decode_root(va,words,slots,available,diagnostic=None):
     known={31:("number",0),32:("stack",0)}
@@ -249,6 +273,11 @@ def generate(elf,leaf,previous,virtual,out):
     if hashlib.sha256(data).hexdigest()!=lift.SHA:raise ValueError("ELF SHA-256 mismatch")
     image=Image(data)
     text,symbols=lift.read_elf(data)
+    sections=elf_sections(data)
+    executable_sections=[section for section in sections if section["type"]==1 and section["flags"]&4 and section["size"]]
+    section_inventory=[{k:section[k] for k in ("name","type","flags","addr","offset","size","entsize")}
+        for section in sections if section["flags"]&4 or section["name"] in
+        (".eh_frame",".eh_frame_hdr",".ARM.exidx",".symtab",".dynsym")]
     available,_,_=calls.collect(data,leaf,previous)
     slots=slots_for(image,set(symbols))
     prior=set()
@@ -278,7 +307,7 @@ def generate(elf,leaf,previous,virtual,out):
             if target_va is None and isinstance(binding,dict):
                 target_va=binding.get("target_va")
             if target_va is not None:
-                diagnostic.update(target_context(data,text,symbols,target_va))
+                diagnostic.update(target_context(data,text,symbols,target_va,executable_sections))
                 diagnostic["target_is_exact_symbol_start"]=target_va in symbols
                 diagnostic["target_symbols"]=[dict(size=symbol_size,name=name)
                     for symbol_size,name in sorted(symbols.get(target_va,[]))]
@@ -310,7 +339,9 @@ def generate(elf,leaf,previous,virtual,out):
             accepted.append(va)
         f.write(f"end {2*len(accepted):x} 0\n")
     if not accepted:
-        (out/"empty-candidate-report.json").write_text(json.dumps(dict(elf_sha256=lift.SHA,exact_relocation_slots=len(slots),indirect_roots=indirect_roots,structurally_closed_roots=len(pending),rejected=dict(rejected),skipped=dict(skips)),indent=2))
+        (out/"empty-candidate-report.json").write_text(json.dumps(dict(elf_sha256=lift.SHA,
+            exact_relocation_slots=len(slots),indirect_roots=indirect_roots,structurally_closed_roots=len(pending),
+            rejected=dict(rejected),skipped=dict(skips),section_inventory=section_inventory),indent=2))
         print("No complete relocation-backed indirect roots; diagnostic artifact only.")
         return
     needed=calls.write_cpp(out,available,accepted)
@@ -327,7 +358,8 @@ def generate(elf,leaf,previous,virtual,out):
 
 def self_test():
     sample=struct.pack("<II",0xd503201f,lift.RET)
-    context=target_context(sample,(0,0,0,0x2000,0,8),{0x1ffc:[(12,"owner")]},0x2004)
+    context=target_context(sample,(0,0,0,0x2000,0,8),{0x1ffc:[(12,"owner")]},0x2004,
+        [dict(name=".text",type=1,flags=4,addr=0x2000,offset=0,size=8)])
     assert context["target_in_text_section"]
     assert context["target_containing_symbols"]==[dict(start_va=0x1ffc,size=12,offset=8,name="owner")]
     assert context["target_first_words"]==[f"{lift.RET:08x}"]
