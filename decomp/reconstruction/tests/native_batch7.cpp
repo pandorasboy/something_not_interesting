@@ -1,0 +1,105 @@
+#include "gt403/native_batch7.hpp"
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <cmath>
+using namespace gt403;
+#define C(e) do{if(!(e)){std::cerr<<__LINE__<<": " #e <<'\n';std::exit(1);}}while(false)
+int main(){
+    auto uv=Multiply(UIntVec2{0xffffffffu,3},2);C(uv.x==0xfffffffeu&&uv.y==6);
+    uv=Divide(uv,2);C(uv.x==0x7fffffffu&&uv.y==3);
+    uv=Divide(uv,0);C(uv.x==0&&uv.y==0);
+    IntVec2 v{std::numeric_limits<int>::max(),-1};
+    AddScalarInPlace(v,1);C(v.x==std::numeric_limits<int>::min()&&v.y==0);
+    v=Add(v,IntVec2{-1,4});C(v.x==std::numeric_limits<int>::max()&&v.y==4);
+    C(Add(IntVec2{1,2},3).y==5);
+    SubScalarInPlace(v,1);C(v.x==2147483646&&v.y==3);
+    C(Subtract(v,IntVec2{1,-2}).y==5&&Subtract(v,2).y==1);
+    MulScalarInPlace(v,2);C(v.x==-4&&v.y==6);
+    C(Multiply(v,IntVec2{-1,2}).x==4&&Multiply(v,3).y==18);
+    C(Dot({1,2},{3,4})==11);
+
+    TileFields tile;tile.foreground=6154;tile.x=3;tile.y=255;
+    C(IsDeathTrapWall(tile));tile.foreground=8528;C(IsDeathTrapWall(tile));tile.foreground=4;C(!IsDeathTrapWall(tile));
+    C(IsSucker(true,62)&&IsSucker(true,71)&&!IsSucker(false,62)&&!IsSucker(true,63));
+    auto p=GetPosInWorldCoordinates(tile);C(p.x==96&&p.y==8160);
+    p=GetCenterInWorldCoordinates(tile);C(p.x==112&&p.y==8176);
+    TileFlagState flags{65535,0,0};SetFlag(flags,3,7);C(flags.flags==3&&flags.field_5a==9&&!ShadowFailed(flags,7));
+    RemoveFlag(flags,1,7);C(flags.flags==2&&flags.field_5a==8);
+    ToggleFlag(flags,6,7);C(flags.flags==4&&flags.field_5a==10);C(ShadowFailed(flags,8));
+    MapFields m{3,2,1000,1000+6*152};
+    C(GetTileParentIncludingWorldLocks(2,true,4)==2&&GetTileParentIncludingWorldLocks(0,true,4)==4&&GetTileParentIncludingWorldLocks(0,false,4)==0);
+    C(GetTileParentPointerIncludingWorldLocks(m,2,true,4)==1304&&GetTileParentPointerIncludingWorldLocks(m,0,true,4)==1608&&GetTileParentPointerIncludingWorldLocks(m,0,true,0)==0);
+    LockCopyFields a,b;a.extra.type_08=3;b.owner_0c=11;b.extra.access_ids={2};std::uint16_t f=1;
+    CopyTileLock(f,5,nullptr,b);C(f==1);CopyTileLock(f,5,&a,b);C(f==5&&a.owner_0c==11&&a.extra.access_ids.size()==1);
+    C(IsEditable(tile,[]{return 1000u;},[](auto p){return p==1000+4*1136;}));
+    std::array<std::uint16_t,6> ids{1,2,1,0,3,1};
+    auto read=[&](auto a){return ids.at((a-m.begin_18)/152);};
+    std::uint32_t i=0;C(FindNextTileByItemID(m,1,i,read)==1000&&i==1);C(FindNextTileByItemID(m,1,i,read)==1304&&i==3);
+    C(FindNextTileByItemID(m,65537,i,read)==0&&i==0);
+    auto fossil=[](int id,bool mode){return mode&&id==1;};
+    C(FindNextTileThatCanFossilize(m,i,true,read,fossil)==1000&&i==1);
+    C(FindNextTileThatCanFossilize(m,i,false,read,fossil)==0&&i==0);
+    RemoveTooManyFossils(m,read,fossil,[](int id){C(id==1);return 7;},[&](auto p,auto id){ids.at((p-m.begin_18)/152)=id;});
+    C((ids==std::array<std::uint16_t,6>{7,2,7,0,3,7}));
+    C(GetLockCountWithThisOwner(m,11,[&](auto p){return read(p)==7;},[&](auto p)->const LockCopyFields*{return p==1304?nullptr:&a;})==2);
+    std::vector<std::uint64_t> built,chosen;
+    RebuildIndexes(m,[&](auto addr,int x,int y,MapFields& map){C(&map==&m&&addr==GetTileSafe(m,x,y));built.push_back(addr);},[&](auto addr){chosen.push_back(addr);});
+    C((built==std::vector<std::uint64_t>{1000,1456,1152,1608,1304,1760})&&chosen==built);
+    std::string calls;
+    FillMap(m,-1,42,[]{return 8;},[](auto,auto,auto,auto,auto){C(false);},[&](auto p,auto id,auto z,auto w){C(id==42&&z==0&&w==8&&p>=1000);calls+="b";});C(calls=="bbbbbb");
+    calls.clear();FillMap(m,65537,2,[]{return 9;},[&](auto,auto id,auto z,auto w,bool b){C(id==1&&z==0&&w==9&&!b);calls+="f";},[&](auto,auto id,auto z,auto w){C(id==2&&z==0&&w==9);calls+="b";});C(calls=="fbfbfbfbfbfb");
+    std::uint16_t mask=0;auto read_flags=[&](auto){return mask;};
+    C(IsThisBGAndFlipMatches(m,-1,0,123,false,read,read_flags));
+    C(IsThisBGAndFlipMatches(m,0,0,7,false,read,read_flags));C(!IsThisBGAndFlipMatches(m,0,0,7,true,read,read_flags));
+    mask=0x800;C(IsThisBGAndFlipMatches(m,0,0,123,true,read,read_flags));C(!IsThisBGAndFlipMatches(m,0,1,123,true,read,read_flags));
+    C(IsThisSteampunk(m,1,0,read,read_flags,[](auto){C(false);return false;},[](auto){C(false);return 0;}));
+    C(IsThisSteampunk(m,0,0,read,read_flags,[](auto){return true;},[](auto){return 1;}));
+    ids[0]=3498;mask=0;C(!IsThisSteampunk(m,0,0,read,read_flags,[](auto){return true;},[](auto){return 1;}));
+    calls.clear();ClearTileMap(m,[&](auto p){C(m.width==0&&m.height==0);calls+="c";},[](auto p){return p==1152?9:0;},[&](auto p){C(p==9);calls+="d";},[&](auto){calls+="z";});
+    C(m.end_20==m.begin_18&&calls=="czcdzczczczcz");
+    VariantModel x,y;C(x==y);x.type=99;y.type=99;C(!(x==y));
+    x.type=1;y.type=1;x.StoreFloat(0,-0.f);y.StoreFloat(0,0.f);C(x==y);
+    x.StoreFloat(0,std::numeric_limits<float>::quiet_NaN());y.StoreFloat(0,x.Float(0));C(!(x==y));
+    std::string binary("a\0b",3);VariantModel c(binary),d(std::string("a\0b",3));C(c==d);
+    d.Set(std::string("a\0c",3));C(!(c==d));d.Set(binary);C(c==d);
+    int notices=0;x.changed=std::make_shared<VariantModel::Signal>([&](VariantModel& q){C(&q==&x);++notices;});
+    x.type=3;y.type=3;x.StoreFloat(0,10);x.StoreFloat(1,2);y.StoreFloat(0,4);y.StoreFloat(1,3);
+    x-=y;C(x.Float(0)==6&&x.Float(1)==-1&&notices==1);
+    x.type=9;y.type=9;x.words[0]=0;y.words[0]=1;x-=y;C(x.words[0]==0xffffffffu&&notices==2);
+    x.type=8;y.type=8;x-=y;C(notices==2);
+    x.type=5;y.type=9;x-=y;C(notices==2&&x.type==5);
+    x.Set(binary);C(x.type==2&&x.text==binary&&notices==3);x.ClearConnections();x.Set(std::string("new"));C(notices==3);
+    x.type=6;y.type=6;x.pointer_08=4;y.pointer_08=4;C(x==y);y.pointer_08=5;C(!(x==y));
+    GrowthFields g;std::uint32_t now=4000;int ticks=0;
+    auto tick=[&]{++ticks;return now;};
+    g.tile.type_08=14;FinalizeTileGrowth(g,0,tick);C(ticks==0);
+    g.tile.type_08=27;g.tile.growth_2c=10;g.tile.timer_28=500;
+    FinalizeTileGrowth(g,0,tick);C(g.tile.growth_2c==7&&g.tile.timer_28==3500&&ticks==2);
+    FinalizeTileGrowth(g,10000,tick);C(g.tile.growth_2c==0&&g.tile.timer_28==3500&&ticks==4);
+    g.tile.type_08=1;FinalizeTileGrowth(g,2000,tick);C(g.tile.growth_2c==2&&ticks==6);
+    g.tile.type_08=55;g.field_34=3;g.tile.access_ids={9,1,8,2,7};g.tile.growth_2c=0;
+    FinalizeTileGrowth(g,2000,tick);C(g.tile.growth_2c==0&&(g.tile.access_ids==std::vector<int>{9,7,8,8,7}));
+    g.tile.type_08=31;g.pet_present=true;g.tile.food_78_0=1;g.tile.water_78_4=10;g.tile.sick_78_c=0;g.tile.growth_2c=0;g.field_34=0;g.field_0c=20;g.flag_30=1;
+    FinalizeTileGrowth(g,3000,tick);C(g.tile.food_78_0==0&&g.tile.water_78_4==7&&g.tile.sick_78_c==2&&g.field_34==1&&g.tile.growth_2c==3&&g.field_0c==0&&g.flag_30==0);
+    g.tile.type_08=61;IncubationFields incub{3,0,2,0,0,0};g.incubation=&incub;g.tile.growth_2c=0;
+    FinalizeTileGrowth(g,3000,tick);C(incub.field_04==0&&incub.field_14==1&&incub.flag_11==1&&g.tile.growth_2c==3);
+    FinalizeTileGrowth(g,3000,tick);C(g.tile.growth_2c==3);
+    g.tile.type_08=1;g.tile.timer_28=0xfffffff0u;now=1000;g.tile.growth_2c=0;FinalizeTileGrowth(g,0,tick);C(g.tile.growth_2c==1&&g.tile.timer_28==984);
+    AppShutdownState app{1,0};KillBaseApp(app,[&]{C(app.flag_1ba==0&&app.flag_a00==1);});
+    std::vector<std::string> args;AddCommandLineParm(args,binary);C(args[0]==binary&&GetAppVersion(binary)==binary);
+    C(IsInFTUE(true,false,0)&&IsInFTUE(false,true,128)&&!IsInFTUE(false,false,128));
+    C(!ShouldHideWorldQuit(true,true,128)&&ShouldHideWorldQuit(false,true,128)&&!ShouldHideWorldQuit(false,true,1));
+    PurchaseState pa{false,12};int app_reads=0;OnRestorePurchases([&]()->PurchaseState&{++app_reads;return pa;},[&](auto m){C(m==12&&pa.field_cd8&&app_reads==2);});
+    std::uint32_t ts=0;OnPacketRequiringReplySent(ts,[]{return 5;});C(ts==5);OnPacketRequiringReplySent(ts,[]{C(false);return 0;});
+    bool pending=true;OnGotPacketReply(ts,pending,0,[]{C(false);});C(ts==0&&pending);
+    OnGotPacketReply(ts,pending,1,[&]{C(ts==0&&pending);});C(!pending);
+    ServerTimeState st;TimeSetSecondsFromServer(st,7,[&](int n){C(n==0&&st.seconds==7&&!st.valid);return 42;});C(st.valid&&st.tick==42);
+    std::uint64_t menu=5;KillTradeMenu(menu,[&](auto p){C(p==5);menu=6;},[&](auto p){C(p==6);});C(menu==0);
+    std::map<std::string,int> tabs{{"a",2}};ClearTabStatics(tabs);C(tabs.empty());
+    calls.clear();OnHideMissionTimer(true,[&]{calls+="r";return 10;},[&](auto p,bool flag){C(p==10&&!flag);calls+="s";});C(calls=="rrs");
+    NativeAudioPlaybackState as;as.cache.push_back({1,"a",false});
+    InitAndroidAudioState(as,[&]{as.music_channel=2;as.master=.5f;});C(as.cache.empty()&&as.music_channel==0x0bebc200u&&as.master==1);
+    as.cache.push_back({1,binary,true});as.cache.push_back({2,binary,false});C(DeleteSoundObjectByFileName(as,binary)&&as.cache.front().id==2);C(!DeleteSoundObjectByFileName(as,"a"));
+    std::cout<<"Native batch 7 fixtures passed\n";
+}
