@@ -1,0 +1,59 @@
+name: Non-owning library helper semantic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/nonowning_helpers.py'
+      - 'decomp/reconstruction/include/gt403/nonowning_helpers.hpp'
+      - 'decomp/reconstruction/tests/nonowning_helpers.cpp'
+      - 'decomp/reconstruction/catalog/semantic-addresses.tsv'
+      - '.github/workflows/reconstruction-nonowning-helpers.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  helpers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16282161587'
+          run-id: '48298697199'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helpers-input/leaf
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16290809201'
+          run-id: '48316016955'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helpers-input/catalog
+          merge-multiple: true
+      - name: Recover complete non-owning native helper bodies
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/semantic/nonowning_helpers.py \
+            --leaf "$RUNNER_TEMP/helpers-input/leaf" \
+            --catalog "$RUNNER_TEMP/helpers-input/catalog" \
+            --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --out "$RUNNER_TEMP/helpers-output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Replay captured native results against compiled C++
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include -I "$RUNNER_TEMP/helpers-output" \
+            decomp/reconstruction/tests/nonowning_helpers.cpp -o "$RUNNER_TEMP/helpers-test"
+          "$RUNNER_TEMP/helpers-test" "$RUNNER_TEMP/helpers-output/nonowning-helpers-fixtures.txt" \
+            | tee "$RUNNER_TEMP/helpers-output/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-nonowning-helper-candidates
+          path: ${{ runner.temp }}/helpers-output/
+          if-no-files-found: error
+          retention-days: 30
