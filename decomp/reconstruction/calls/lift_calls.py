@@ -312,16 +312,17 @@ def native_case(va,available,seed,immutable_image=None,immutable_loads=(),diagno
     # from synthetic object vptrs. Both are protected during native replay.
     indirect_slots={}
     for row in rows:
-        for slot in row.get("indirect_bindings",[]):
+        bindings=row.get("indirect_bindings",[])+row.get("data_bindings",[])
+        for slot in bindings:
             address=bias+slot["slot_va"]
             value=bias+slot["target_va"]
             if address in indirect_slots:
                 if indirect_slots[address]!=value:
-                    raise AssertionError("conflicting indirect binding")
+                    raise AssertionError("conflicting indirect or data binding")
                 continue
             span=set(range(address,address+8))
             if virtual_bytes&span or any(address<a+8 and address+8>a and (address!=a or got[a]!=value) for a in got):
-                raise AssertionError("overlapping or conflicting indirect binding")
+                raise AssertionError("overlapping or conflicting indirect/data binding")
             indirect_slots[address]=value
             virtual_bytes.update(span)
             got[address]=value
