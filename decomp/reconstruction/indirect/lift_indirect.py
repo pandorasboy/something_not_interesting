@@ -651,7 +651,7 @@ def static_image_accesses(va,row,image):
         elif kind in ("store","storepair","exclusive_store"):
             base=registers.get(rn)
             if base is not None and base[0] in ("address","number"):
-                address=base[1]+imm;size=width//8
+                address=base[1]+(0 if kind=="exclusive_store" else imm);size=width//8
                 record(address,size,pc,"write")
                 if kind=="storepair":record(address+size,size,pc,"write")
             if kind=="exclusive_store":registers.pop(rd,None)
