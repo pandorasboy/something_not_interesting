@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent AArch64 execution oracle for whitelisted straight-line bodies."""
+"""Independent AArch64 execution oracle for whitelisted acyclic leaf bodies."""
 import argparse
 import collections
 import json

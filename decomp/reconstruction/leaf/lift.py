@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lift exact straight-line AArch64 leaf bodies, not Ghidra guesses.
+"""Lift exact bounded AArch64 leaf bodies, not Ghidra guesses.
 
 Input is the authorized original ELF. Reject every instruction outside a small
 whitelist. Output models integer registers and successful little-endian memory
@@ -140,7 +140,43 @@ def decode(word):
             if offset & 64:
                 offset -= 128
             return (pair[0], rd, rn, offset * (pair[1] // 8), pair[1], rt2)
+    # BFM preserves unaffected destination bits (BFI/BFXIL aliases).
+    if word & 0x7f800000 == 0x33000000 and rd <= 17 and reg_ok(rn):
+        r, s = (word >> 16) & 63, (word >> 10) & 63
+        if ((word >> 22) & 1) == (width == 64) and r < width and s < width:
+            return ("insert", rd, rn, r, width, s)
+    # EXTR (including ROR immediate alias). The immediate is not masked.
+    if word & 0x7fa00000 == 0x13800000 and rd <= 17 and reg_ok(rn) and reg_ok(rm):
+        if ((word >> 22) & 1) == (width == 64) and amount < width:
+            return ("extract", rd, rn, rm, width, amount)
+    # CBZ/CBNZ and TBZ/TBNZ: branches independent of NZCV.
+    if word & 0x7e000000 == 0x34000000 and reg_ok(rd):
+        delta = sign_value((word >> 5) & 0x7ffff, 19)
+        return ("comparebranch", rd, 0, delta, width, bool(word & (1 << 24)))
+    if word & 0x7e000000 == 0x36000000 and reg_ok(rd):
+        delta = sign_value((word >> 5) & 0x3fff, 14)
+        bit = ((word >> 31) << 5) | ((word >> 19) & 31)
+        return ("testbranch", rd, 0, delta, width, bool(word & (1 << 24)), bit)
+    if word & 0xfc000000 == 0x14000000:
+        return ("branch", 0, 0, sign_value(word & 0x3ffffff,26), 64)
+    if word == RET:
+        return ("return", 0, 0, 0, 64)
     return None
+
+BRANCHES = {"branch", "comparebranch", "testbranch"}
+
+def decode_body(words):
+    # All paths must terminate within the exact symbol range. No backward
+    # edge, external transfer, call, indirect jump, or unrecognized word.
+    if not words or words[-1] != RET:
+        return None, "no_terminal_ret_x30"
+    ops = [decode(w) for w in words]
+    if any(op is None for op in ops):
+        return None, "unsupported_instruction"
+    for i, op in enumerate(ops):
+        if op[0] in BRANCHES and not i < i + op[3] < len(ops):
+            return None, "non_forward_internal_branch"
+    return ops, None
 
 def read_elf(data):
     if data[:6] != b"\x7fELF\x02\x01" or struct.unpack_from("<H", data, 18)[0] != 183:
@@ -181,7 +217,7 @@ def select(data):
             reasons["alias_extent_conflict"] += 1
             continue
         size = sizes.pop()
-        if size < 4 or size > 64 or size % 4 or va % 4:
+        if size < 4 or size > 256 or size % 4 or va % 4:
             reasons["outside_small_aligned_extent"] += 1
             continue
         if not (text[3] <= va and va + size <= text[3] + text[5]):
@@ -192,12 +228,9 @@ def select(data):
             continue
         off = text[4] + va - text[3]
         words = struct.unpack_from("<" + "I" * (size // 4), data, off)
-        if words[-1] != RET:
-            reasons["no_terminal_ret_x30"] += 1
-            continue
-        ops = [decode(w) for w in words[:-1]]
-        if any(op is None for op in ops):
-            reasons["unsupported_instruction"] += 1
+        ops, reason = decode_body(words)
+        if reason:
+            reasons[reason] += 1
             continue
         results.append({"va": va, "size": size,
                         "aliases": sorted({name for _, name in aliases}),
@@ -239,6 +272,10 @@ def emit_op(op):
     if kind == "logicimm":
         operator = {"and":"&","or":"|","xor":"^"}[extra[0]]
         return f"{dst} = ({src} {operator} {imm}ULL) & bitmask({width});"
+    if kind == "insert":
+        return f"{dst} = insert_bits({dst},{src},{width},{imm},{extra[0]});"
+    if kind == "extract":
+        return f"{dst} = extract_bits({src},{expr_reg(imm)},{width},{extra[0]});"
     if kind == "bitfield":
         s, signed = extra
         return f"{dst} = bitfield({src},{width},{imm},{s},{str(signed).lower()});"
@@ -263,6 +300,25 @@ def emit_op(op):
     else:
         raise AssertionError(op)
     return f"{dst} = ({value}){mask};"
+
+def emit_body(ops):
+    targets = {i + op[3] for i, op in enumerate(ops) if op[0] in BRANCHES}
+    for i, op in enumerate(ops):
+        kind, rd, rn, delta, width, *extra = op
+        if i in targets:
+            yield f"L{i}:"
+        if kind == "return":
+            yield "    return;"
+        elif kind == "branch":
+            yield f"    goto L{i + delta};"
+        elif kind in ("comparebranch", "testbranch"):
+            value = f"({expr_reg(rd)} & bitmask({width}))"
+            if kind == "testbranch":
+                value = f"({value} & (1ULL << {extra[1]}))"
+            relation = "!=" if extra[0] else "=="
+            yield f"    if ({value} {relation} 0) goto L{i + delta};"
+        else:
+            yield "    " + emit_op(op)
 
 def shift_value(x, width, kind, amount):
     x &= (1 << width) - 1
@@ -296,8 +352,24 @@ def simulate(ops, seed, initial=None):
     mem = {}
     def reg(i):
         return 0 if i == 31 else r[i]
-    for op in ops:
+    pc = 0
+    while pc < len(ops):
+        i = pc
+        op = ops[pc]
+        pc += 1
         kind, rd, rn, imm, width, *extra = op
+        if kind == "return":
+            break
+        if kind == "branch":
+            pc = i + imm
+            continue
+        if kind in ("comparebranch", "testbranch"):
+            value = reg(rd) & ((1 << width) - 1)
+            if kind == "testbranch":
+                value &= 1 << extra[1]
+            if bool(value) == extra[0]:
+                pc = i + imm
+            continue
         x = reg(rn)
         address = (x + imm) & MASK
         def store_value(a, bits, value):
@@ -327,6 +399,18 @@ def simulate(ops, seed, initial=None):
             v = logic(name,x,shift_value(reg(imm),width,sk,amount))
         elif kind == "logicimm":
             v = logic(extra[0],x,imm)
+        elif kind == "insert":
+            s = extra[0]
+            if imm <= s:
+                mask = (1 << (s-imm+1))-1
+                bits = (x >> imm) & mask
+            else:
+                mask = ((1 << (s+1))-1) << (width-imm)
+                bits = (x << (width-imm)) & mask
+            v = (reg(rd) & ~mask) | bits
+        elif kind == "extract":
+            shift = extra[0]
+            v = ((x << width) | (reg(imm) & ((1 << width)-1))) >> shift
         elif kind == "bitfield":
             s, signed = extra
             if imm <= s:
@@ -397,6 +481,17 @@ inline std::uint64_t bitfield(std::uint64_t x,unsigned width,unsigned r,unsigned
     if(r<=s) { bits=s-r+1; v=(x>>r)&bitmask(bits); }
     else { bits=width-r+s+1; v=(x&bitmask(s+1))<<(width-r); }
     return (sign?sext(v,bits):v)&bitmask(width);
+}
+inline std::uint64_t insert_bits(std::uint64_t dst,std::uint64_t src,unsigned width,unsigned r,unsigned s) {
+    std::uint64_t mask, bits;
+    if(r<=s) { mask=bitmask(s-r+1); bits=(src>>r)&mask; }
+    else { mask=bitmask(s+1)<<(width-r); bits=(src<<(width-r))&mask; }
+    return ((dst&~mask)|bits)&bitmask(width);
+}
+inline std::uint64_t extract_bits(std::uint64_t hi,std::uint64_t lo,unsigned width,unsigned shift) {
+    lo&=bitmask(width);
+    if(!shift) return lo;
+    return ((hi<<(width-shift))|(lo>>shift))&bitmask(width);
 }
 inline std::uint64_t divide(std::uint64_t a,std::uint64_t b,unsigned width,bool sign) {
     const std::uint64_t mask=bitmask(width), high=1ULL<<(width-1);
@@ -484,7 +579,7 @@ def generate(data, out):
             header += f"void {fn}(Registers&,Memory&);\n"
             cpp.append(f"void {fn}(Registers& r,Memory& m) {{")
             cpp.append("    (void)r; (void)m;")
-            cpp.extend("    " + emit_op(op) for op in row["ops"])
+            cpp.extend(emit_body(row["ops"]))
             cpp.append("}")
         cpp.append("}")
         (out/name).write_text("\n".join(cpp)+"\n")
@@ -519,8 +614,20 @@ def self_test():
     assert decode(0xf9000401) == ("store",1,0,8,64)
     assert decode(0xf9400408) == ("load",8,0,8,64)
     assert decode(0x9101e100) == ("add",0,8,120,64)
-    assert decode(0xd65f03c0) is None
-    assert decode(0x14000000) is None
+    assert decode(RET)[0] == "return"
+    assert decode_body([0x14000000,RET])[0] is None
+    assert decode_body([0x14000002,RET])[0] is None
+    assert decode_body([0x17ffffff,RET])[0] is None
+    ops, reason = decode_body([0x34000040,0x52800020,RET])
+    assert reason is None
+    assert simulate(ops,0,[0]*18)[0][0] == 0
+    assert simulate(ops,0,[2]+[0]*17)[0][0] == 1
+    assert "goto L2" in "\n".join(emit_body(ops))
+    assert decode(0xb3607d00) == ("insert",0,8,32,64,31)
+    init = [0x1122334455667788]+[0]*7+[0xaabbccdd]+[0]*9
+    assert simulate([decode(0xb3607d00)],0,init)[0][0] == 0xaabbccdd55667788
+    assert decode(0x93c22020) == ("extract",0,1,2,64,8)
+    assert simulate([decode(0x93c22020)],0,[0,0x11,0x2233]+[0]*15)[0][0] == 0x1100000000000022
     assert decode(0x910003e0) is None  # ADD x0,SP,#0
     assert decode(0xaa0103e0) == ("move",0,1,0,64)
     assert decode(0xd2800020) == ("const",0,0,1,64)
