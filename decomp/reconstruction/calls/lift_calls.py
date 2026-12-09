@@ -306,13 +306,19 @@ def native_case(va,available,seed,immutable_image=None,immutable_loads=()):
             got[address]=value
     # Explicit original relocation-backed indirect bindings are distinct
     # from synthetic object vptrs. Both are protected during native replay.
+    indirect_slots={}
     for row in rows:
         for slot in row.get("indirect_bindings",[]):
             address=bias+slot["slot_va"]
             value=bias+slot["target_va"]
+            if address in indirect_slots:
+                if indirect_slots[address]!=value:
+                    raise AssertionError("conflicting indirect binding")
+                continue
             span=set(range(address,address+8))
             if virtual_bytes&span or any(address<a+8 and address+8>a and (address!=a or got[a]!=value) for a in got):
                 raise AssertionError("overlapping or conflicting indirect binding")
+            indirect_slots[address]=value
             virtual_bytes.update(span)
             got[address]=value
     for address,value in got.items():
