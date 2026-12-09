@@ -78,7 +78,7 @@ jobs:
           import re
           root = pathlib.Path(__import__("os").environ["RUNNER_TEMP"]) / "indirect-output"
           result = (root / "native-cpp-result.txt").read_text().strip()
-          match = re.fullmatch(r"(\\d+) direct native/compiled C\\+\\+ fixture cases passed", result)
+          match = re.fullmatch(r"(\d+) direct native/compiled C\+\+ fixture cases passed", result)
           if match is None:
               raise SystemExit("compiled native/C++ result is not a complete passing summary")
           report_path = root / "coverage.json"
@@ -86,7 +86,7 @@ jobs:
           report["compiled_cpp_cases_passed"] = int(match.group(1))
           report["compiled_cpp_replay_status"] = "passed"
           report["classification"] = "conditional_exact_eh_frame_relocation_and_controlled_global_state_native_cpp_verified"
-          report_path.write_text(json.dumps(report, indent=2) + "\\n")
+          report_path.write_text(json.dumps(report, indent=2) + "\n")
           PY
       - name: Preserve exact dispatch binding and compiled source evidence
         if: always()
