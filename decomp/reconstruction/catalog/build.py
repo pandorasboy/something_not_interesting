@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""Build a whole-native-function evidence catalog and a bounded next source batch.
+
+Direct edges are decoded from baseline Ghidra-assigned instruction ranges,
+using the original hash-verified ELF. They are candidate references, not a
+complete or proven call graph. Indirect calls, missing ranges, and data decoded
+as instructions can affect the graph. Original artifacts are read-only.
+"""
+import argparse
+import collections
+import csv
+import hashlib
+import io
+import json
+import pathlib
+import struct
+import subprocess
+import tarfile
+import sys
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"leaf"))
+from lift import SHA,read_elf
+
+BASE="16220482986"
+IMAGE_BASE=0x100000
+WANTED=("function-index.tsv","function-ranges.tsv","boundary-audit.tsv",
+        "range-recovery/attempts.tsv","functions/manifest.txt","section-coverage.json")
+NEXT=(0xd699e4,0x9ee918,0x9ef7cc)
+
+def tsv(data):
+    return list(csv.DictReader(io.StringIO(data.decode("utf-8")),delimiter="\t"))
+
+def disk_tsv(path):
+    return tsv(path.read_bytes())
+
+def write_tsv(path,fields,rows):
+    with path.open("w",encoding="utf-8",newline="") as f:
+        w=csv.DictWriter(f,fieldnames=fields,delimiter="\t",extrasaction="raise")
+        w.writeheader()
+        w.writerows(rows)
+
+def baseline_metadata(path):
+    data={}
+    with tarfile.open(path,"r|gz") as t:
+        for member in t:
+            name=member.name.removeprefix("./")
+            if member.isfile() and name in WANTED:
+                data[name]=t.extractfile(member).read()
+            if len(data)==len(WANTED):
+                break
+    if set(data)!=set(WANTED):
+        raise ValueError(f"baseline metadata missing: {set(WANTED)-set(data)}")
+    assert data["functions/manifest.txt"].decode()==f"sha256={SHA}\nghidra=12.1.4\nimageBase=00100000\n"
+    return data
+
+def branch_target(word,pc):
+    key=word&0xfc000000
+    if key not in (0x94000000,0x14000000):
+        return None
+    imm=word&0x03ffffff
+    if imm&0x02000000:
+        imm-=0x04000000
+    return ("BL" if key==0x94000000 else "B",pc+4*imm)
+
+def scope(name):
+    if name.startswith("FUN_"):
+        return "(unnamed)"
+    if "::" not in name:
+        return "(global)"
+    return name.split("::",1)[0].split("<",1)[0].strip() or "(unknown)"
+
+def components(graph):
+    # Iterative Kosaraju: no Python recursion limit on large C++ graphs.
+    rev={v:set() for v in graph}
+    for v,targets in graph.items():
+        for w in targets:
+            rev[w].add(v)
+    seen=set()
+    order=[]
+    for root in sorted(graph):
+        if root in seen:
+            continue
+        seen.add(root)
+        stack=[(root,iter(sorted(graph[root])))]
+        while stack:
+            v,it=stack[-1]
+            w=next(it,None)
+            if w is None:
+                order.append(v); stack.pop()
+            elif w not in seen:
+                seen.add(w);stack.append((w,iter(sorted(graph[w]))))
+    ids={}
+    groups=[]
+    for root in reversed(order):
+        if root in ids:
+            continue
+        cid=len(groups)
+        group=[]
+        stack=[root]
+        ids[root]=cid
+        while stack:
+            v=stack.pop();group.append(v)
+            for w in rev[v]:
+                if w not in ids:
+                    ids[w]=cid;stack.append(w)
+        groups.append(group)
+    dependencies=[set() for _ in groups]
+    incoming=[set() for _ in groups]
+    for v,targets in graph.items():
+        a=ids[v]
+        for w in targets:
+            b=ids[w]
+            if a!=b:
+                dependencies[a].add(b)
+                incoming[b].add(a)
+    remaining=[len(d) for d in dependencies]
+    depth=[0]*len(groups)
+    q=collections.deque(i for i,n in enumerate(remaining) if not n)
+    processed=0
+    while q:
+        b=q.popleft();processed+=1
+        for a in incoming[b]:
+            depth[a]=max(depth[a],depth[b]+1)
+            remaining[a]-=1
+            if remaining[a]==0:
+                q.append(a)
+    assert processed==len(groups)
+    return ids,groups,depth,rev
+
+def make_catalog(elf,base,control,leaf,semantic,out):
+    data=elf.read_bytes()
+    assert hashlib.sha256(data).hexdigest()==SHA
+    text,symbols=read_elf(data)
+    meta=baseline_metadata(base)
+    index={int(r["ghidra_address"],16):r for r in tsv(meta["function-index.tsv"])}
+    native={a:r for a,r in index.items() if r["section"]=="text"}
+    assert len(index)==90871 and len(native)==57572
+    assert len(symbols)==48120 and sum(r["defined_symbol"]=="1" for r in native.values())==48120
+    boundaries={int(r["elf_va"],16)+IMAGE_BASE:r for r in tsv(meta["boundary-audit.tsv"])}
+    expanded={int(r["entry"],16):r for r in tsv(meta["range-recovery/attempts.tsv"])}
+    control_report=json.loads((control/"coverage.json").read_text())
+    assert control_report["baseline_artifact"]==BASE and control_report["attempted"]==710
+    control_rows={int(r["entry"],16):r for r in disk_tsv(control/"attempts.tsv")}
+    unattempted={int(r["entry"],16) for r in disk_tsv(control/"unattempted.tsv")}
+    assert unattempted=={0x0101f898}
+    leaf_report=json.loads((leaf/"coverage.json").read_text())
+    assert leaf_report["elf_sha256"]==SHA
+    leaf_rows={r["va"]+IMAGE_BASE:r for r in json.loads((leaf/"manifest.json").read_text())}
+    oracle={r["va"]+IMAGE_BASE:r["native_cases_passed"] for r in json.loads((leaf/"native-oracle-functions.json").read_text())}
+    assert set(leaf_rows)==set(oracle) and len(leaf_rows)==leaf_report["lifted"]
+    assert set(leaf_rows)<=set(native)
+    semantic_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in disk_tsv(semantic)}
+    assert set(semantic_rows)<=set(native)
+    ranges=collections.defaultdict(list)
+    for r in tsv(meta["function-ranges.tsv"]):
+        a=int(r["entry"],16)
+        if a in native:
+            start,end=int(r["start"],16),int(r["end_exclusive"],16)
+            if start<end:
+                ranges[a].append((start,end))
+    graph={a:set() for a in native}
+    edges=collections.Counter()
+    read_bytes=0
+    text_start=text[3]+IMAGE_BASE
+    text_end=text_start+text[5]
+    for entry,spans in ranges.items():
+        for start,end in spans:
+            lo=(max(start,text_start)+3)&~3
+            hi=min(end,text_end)&~3
+            if lo>=hi:
+                continue
+            off=text[4]+lo-text_start
+            read_bytes+=hi-lo
+            for i,(word,) in enumerate(struct.iter_unpack("<I",data[off:off+hi-lo])):
+                pc=lo+4*i
+                branch=branch_target(word,pc)
+                if branch is None:
+                    continue
+                op,target=branch
+                if op=="B":
+                    # Exact known external entry only; not a proven tail call.
+                    if target not in index or any(s<=target<e for s,e in spans):
+                        continue
+                kind=index[target]["section"] if target in index else "unknown"
+                edges[(entry,target,op,kind)]+=1
+                if kind=="text":
+                    graph[entry].add(target)
+    ids,groups,depth,reverse=components(graph)
+    edge_counts=collections.Counter()
+    unknown_counts=collections.Counter()
+    for (a,b,op,kind),count in edges.items():
+        edge_counts[a]+=count
+        if kind=="unknown":
+            unknown_counts[a]+=count
+    out.mkdir(parents=True,exist_ok=False)
+    fields=["ghidra_address","elf_va","name","scope","defined_symbol","symbol_extent_bytes",
+            "baseline_body_bytes","baseline_status","baseline_warning","baseline_path",
+            "range_status","range_candidate_path","control_status","control_candidate_path",
+            "machine_lift","native_oracle_cases","semantic_model","direct_native_callees",
+            "direct_native_callers","direct_reference_sites","unknown_direct_sites",
+            "scc_size","dependency_depth","next_review"]
+    rows=[]
+    for a,r in sorted(native.items()):
+        va=a-IMAGE_BASE
+        b=boundaries.get(a,{})
+        name=b.get("symbol") or r["name"]
+        k=f"{a:08x}"
+        range_status=expanded.get(a,{}).get("status","")
+        control_status=control_rows.get(a,{}).get("status","unattempted" if a in unattempted else "")
+        sem=semantic_rows.get(a,{})
+        rows.append({
+            "ghidra_address":k,"elf_va":f"{va:08x}","name":name,"scope":scope(name),
+            "defined_symbol":r["defined_symbol"],"symbol_extent_bytes":b.get("max_alias_size",""),
+            "baseline_body_bytes":r["body_address_count"],"baseline_status":r["status"],
+            "baseline_warning":r["warning"],
+            "baseline_path":f"functions/{'ok' if r['status']=='exported' else 'failed'}/{k[:-3]}/{k}.jsonl",
+            "range_status":range_status,
+            "range_candidate_path":f"range-recovery/{k[:-3]}/{k}/candidate.c" if range_status=="candidate_c_exported" else "",
+            "control_status":control_status,
+            "control_candidate_path":f"functions/{k[:-3]}/{k}/candidate.c" if control_status in ("candidate_c_exported","verified_target_set_c_candidate") else "",
+            "machine_lift":"generated" if a in leaf_rows else "",
+            "native_oracle_cases":oracle.get(a,""),"semantic_model":sem.get("model",""),
+            "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
+            "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
+            "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
+            "next_review":"semantic_abi_validation" if sem else "type_and_named_source" if a in leaf_rows else "semantic_lift"})
+    write_tsv(out/"native-functions.tsv",fields,rows)
+    write_tsv(out/"direct-edges.tsv",["caller","target","instruction","target_section","sites"],
+        (dict(caller=f"{a:08x}",target=f"{b:08x}",instruction=op,target_section=kind,sites=n)
+         for (a,b,op,kind),n in sorted(edges.items())))
+    by_scope=collections.defaultdict(list)
+    for r in rows:
+        by_scope[r["scope"]].append(r)
+    module_rows=[]
+    for name,group in sorted(by_scope.items(),key=lambda kv:(-len(kv[1]),kv[0])):
+        module_rows.append(dict(scope=name,native_entries=len(group),
+            defined_symbols=sum(r["defined_symbol"]=="1" for r in group),
+            machine_lifts=sum(bool(r["machine_lift"]) for r in group),
+            semantic_models=sum(bool(r["semantic_model"]) for r in group),
+            baseline_assigned_bytes=sum(int(r["baseline_body_bytes"]) for r in group)))
+    write_tsv(out/"scope-inventory.tsv",list(module_rows[0]),module_rows)
+    queue=sorted((r for r in rows if not r["semantic_model"]),
+        key=lambda r:(r["next_review"]!="type_and_named_source",r["dependency_depth"],
+                      r["scc_size"],-r["direct_native_callers"],int(r["baseline_body_bytes"]),
+                      r["ghidra_address"]))
+    write_tsv(out/"reconstruction-queue.tsv",fields,queue)
+    # First three larger manually identified audio/music functions; then
+    # tractable non-leaf entries in related classes and frequently used core.
+    by_va={int(r["elf_va"],16):r for r in rows}
+    explicit=[by_va[v] for v in NEXT]
+    scopes={"AudioManagerAndroid","WorldRenderer","GameLogicComponent","BaseApp","Variant","CL_Vec2","WorldTileMap","Tile","TileExtra"}
+    candidates=[r for r in queue if r["scope"] in scopes and r["defined_symbol"]=="1"
+        and not r["machine_lift"] and 4<=int(r["symbol_extent_bytes"] or 0)<=1024
+        and int(r["elf_va"],16) not in NEXT]
+    # Balanced selection across classes, not simply the largest class.
+    per_scope=collections.defaultdict(collections.deque)
+    for r in candidates:
+        per_scope[r["scope"]].append(r)
+    selected=list(explicit)
+    while len(selected)<100 and any(per_scope.values()):
+        for name in sorted(per_scope):
+            if per_scope[name] and len(selected)<100:
+                selected.append(per_scope[name].popleft())
+    write_tsv(out/"next-evidence-batch.tsv",fields,selected)
+    unique_modeled=set(leaf_rows)|set(semantic_rows)
+    summary={
+        "elf_sha256":SHA,"baseline_artifact":BASE,"native_text_entries":len(native),
+        "defined_dynamic_starts":len(symbols),"plt_entries":sum(r["section"]=="plt" for r in index.values()),
+        "external_placeholders":sum(r["section"]=="outside_executable_sections" for r in index.values()),
+        "baseline_text_exports":sum(r["status"]=="exported" for r in native.values()),
+        "baseline_text_failures":sum(r["status"]!="exported" for r in native.values()),
+        "machine_lifts":len(leaf_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"],
+        "machine_oracle_both_cases":sum(x==2 for x in oracle.values()),
+        "semantic_models":len(semantic_rows),"model_overlap":len(set(leaf_rows)&set(semantic_rows)),
+        "unique_modeled_entries":len(unique_modeled),
+        "unique_modeled_dynamic_starts":sum(native[a]["defined_symbol"]=="1" for a in unique_modeled),
+        "native_direct_edges":sum(len(v) for v in graph.values()),
+        "direct_reference_sites":sum(edges.values()),"scanned_assigned_bytes":read_bytes,
+        "strongly_connected_components":len(groups),"scope_groups":len(module_rows),
+        "next_batch_entries":len(selected),
+        "caveat":"Entry coverage and model counts are not source-code completeness, ABI compatibility, or runtime equivalence. Direct references are only candidates from baseline assigned ranges."}
+    (out/"catalog-summary.json").write_text(json.dumps(summary,indent=2)+"\n")
+    print(json.dumps(summary,indent=2))
+    return selected
+
+def extract_evidence(base,control,elf,objdump,selected,out):
+    evidence=out/"evidence"
+    evidence.mkdir()
+    wanted={}
+    for r in selected:
+        k=r["ghidra_address"]
+        d=evidence/k
+        d.mkdir()
+        (d/"record.json").write_text(json.dumps(r,indent=2)+"\n")
+        va=int(r["elf_va"],16)
+        size=int(r["symbol_extent_bytes"])
+        if size<=0:
+            raise ValueError(f"missing symbol extent for {k}")
+        with (d/"original.asm").open("w") as f:
+            subprocess.run([objdump,"-d","--demangle",f"--start-address=0x{va:x}",
+                f"--stop-address=0x{va+size:x}",str(elf)],stdout=f,check=True)
+        for field,name in (("baseline_path","baseline.jsonl"),("range_candidate_path","range-candidate.c")):
+            if r[field]:
+                wanted[r[field]]=d/name
+        if r["control_candidate_path"]:
+            src=control/r["control_candidate_path"]
+            if not src.is_file():
+                raise ValueError(f"missing control candidate {src}")
+            (d/"control-candidate.c").write_bytes(src.read_bytes())
+    found=set()
+    with tarfile.open(base,"r|gz") as t:
+        for member in t:
+            key=member.name.removeprefix("./")
+            if member.isfile() and key in wanted:
+                wanted[key].write_bytes(t.extractfile(member).read())
+                found.add(key)
+            if found==set(wanted):
+                break
+    if found!=set(wanted):
+        raise ValueError(f"evidence files absent: {sorted(set(wanted)-found)}")
+
+def self_test():
+    assert branch_target(0x94000002,0x1000)==("BL",0x1008)
+    assert branch_target(0x17ffffff,0x1000)==("B",0xffc)
+    assert branch_target(0xd65f03c0,0x1000) is None
+    ids,groups,depth,rev=components({1:{2},2:{1,3},3:set(),4:{2}})
+    assert ids[1]==ids[2]!=ids[3]
+    assert depth[ids[3]]==0 and depth[ids[1]]==1 and depth[ids[4]]==2
+    assert rev[2]=={1,4}
+
+if __name__=="__main__":
+    self_test()
+    p=argparse.ArgumentParser()
+    p.add_argument("--elf",required=True,type=pathlib.Path)
+    p.add_argument("--baseline",required=True,type=pathlib.Path)
+    p.add_argument("--control",required=True,type=pathlib.Path)
+    p.add_argument("--leaf",required=True,type=pathlib.Path)
+    p.add_argument("--semantic",required=True,type=pathlib.Path)
+    p.add_argument("--objdump",required=True)
+    p.add_argument("--out",required=True,type=pathlib.Path)
+    a=p.parse_args()
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out)
+    extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
+    print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")

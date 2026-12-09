@@ -1,0 +1,81 @@
+name: Whole native source reconstruction catalog
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/catalog/**'
+      - '.github/workflows/reconstruction-catalog.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire exact authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/catalog-input"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/catalog-input/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/catalog-input/libgrowtopia.so" | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16220482986'
+          run-id: '48154135393'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/baseline
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16262232972'
+          run-id: '48251230354'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/control
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16264696874'
+          run-id: '48265357196'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/leaf
+          merge-multiple: true
+      - name: Resolve AArch64 disassembler
+        run: |
+          set -euo pipefail
+          objdump=""
+          for name in llvm-objdump llvm-objdump-20 llvm-objdump-19 llvm-objdump-18 llvm-objdump-17 aarch64-linux-gnu-objdump; do
+            if command -v "$name" >/dev/null; then objdump="$(command -v "$name")"; break; fi
+          done
+          if [[ -z "$objdump" ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends binutils-aarch64-linux-gnu
+            objdump="$(command -v aarch64-linux-gnu-objdump)"
+          fi
+          echo "GT403_OBJDUMP=$objdump" >> "$GITHUB_ENV"
+      - name: Build native catalog and next reconstruction evidence batch
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/catalog/build.py \
+            --elf "$RUNNER_TEMP/catalog-input/libgrowtopia.so" \
+            --baseline "$RUNNER_TEMP/catalog-input/baseline/gt403-decomp.tar.gz" \
+            --control "$RUNNER_TEMP/catalog-input/control" \
+            --leaf "$RUNNER_TEMP/catalog-input/leaf" \
+            --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --objdump "$GT403_OBJDUMP" \
+            --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Preserve catalog and bounded assembly evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-native-catalog
+          path: ${{ runner.temp }}/native-catalog/
+          if-no-files-found: error
+          retention-days: 30

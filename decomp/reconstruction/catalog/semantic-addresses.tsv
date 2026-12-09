@@ -1,0 +1,16 @@
+elf_va	model
+009ee298	AudioManagerAndroidModel::Init
+009f11f0	AudioManagerAndroidModel::SetPriority
+009f0974	AudioManagerAndroidModel::GetMusicChannel
+009f0d38	AudioManagerAndroidModel::GetMemoryUsed
+009f08b8	AudioManagerAndroidModel::Update
+009f1030	AudioManagerAndroidModel::SetVol
+009f1134	AudioManagerAndroidModel::SetMusicVol
+00d6be68	FindMusic
+00d6c064	CalculateSongEnds
+00d82a30	SetWorld
+00d67c94	GetTileMap
+00d854e0	CheckTileItemAndForceToAlwaysAnimate
+00d80788	OnPostUIRender
+00bdeab8	PlaySoundAsMusic
+00d6c210	OnUpdate
