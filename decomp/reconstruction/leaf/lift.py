@@ -484,7 +484,7 @@ def emit_op(op,index=0):
                 f"{dst}=first; r.x[{extra[0]}]=second; }}")
     if kind == "storepair":
         return (f"{{ const auto a={src}+{imm}ULL; m.write(a,{width // 8},{expr_reg(rd)}); "
-                f"m.store(a+{width // 8},{width // 8},{expr_reg(extra[0])}); }}")
+                f"m.write(a+{width // 8},{width // 8},{expr_reg(extra[0])}); }}")
     if kind == "regop":
         name, sk, amount = extra
         value = f"shifted({expr_reg(imm)},{width},{sk},{amount})"
