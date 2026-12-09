@@ -282,8 +282,12 @@ def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False):
     pending_merges=collections.defaultdict(list)
     def fail(reason,**details):
         if diagnostic is not None:
+            first=max(0,len(ops)-10)
+            history=[dict(instruction_va=va+j*4,word=f"{words[j]:08x}",op=list(ops[j]))
+                for j in range(first,len(ops))]
             diagnostic.update(reason=reason,instruction_va=pc,word=f"{w:08x}",
-                known_registers={str(k):v for k,v in sorted(known.items())},**details)
+                known_registers={str(k):v for k,v in sorted(known.items())},
+                provenance_trace=history,**details)
         return None,reason
     def setreg(reg,value):
         if reg==31:return
