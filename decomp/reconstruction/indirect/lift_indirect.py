@@ -325,9 +325,10 @@ def decode_root(va,words,slots,available,diagnostic=None):
             if rt2 is not None:setreg(rt2,second)
         if writeback is not None:setreg(rn,shift(base,writeback,64))
     def after_call():
-        nonlocal slots_valid
-        # The callee has not been proved to preserve registers or memory.
-        known.clear();known[31]=("number",0);spills.clear();slots_valid=False
+        # The callee may clobber GP registers and stack spills. Exact
+        # relocation slots used by this root are separately protected by
+        # native_case: every bound byte must be read and no bound byte written.
+        known.clear();known[31]=("number",0);spills.clear()
     def transfer(op,instruction_pc):
         kind,rd,rn,imm,width,*extra=op
         if kind=="pcaddr":setreg(rd,("image",((instruction_pc&~4095) if extra[0] else instruction_pc)+imm))
