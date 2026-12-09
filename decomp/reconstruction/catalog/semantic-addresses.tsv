@@ -305,3 +305,14 @@ elf_va	model
 00bb1724	IncrementFunctionPacketCounter
 00d67bf4	SetupWeatherMascot
 00bed560	KillTradeMenu
+00d833d0	LOSRay
+00d7eab8	TileLineOfSight
+00d83724	InLineOfSight
+00b8f124	PickRandomSpotOutsideMap
+00d6c8cc	DrawWorldBackground
+00a6ceb8	AddOSMessage
+00a6cf08	KillOSMessagesByType
+00a6df18	SetVideoMode
+00a6dc58	SetFPSLimit
+00a6d6d8	SetAccelerometerUpdateHz
+00a6d990	SetAllowScreenDimming
