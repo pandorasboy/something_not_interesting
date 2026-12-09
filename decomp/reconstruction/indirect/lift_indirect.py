@@ -544,9 +544,10 @@ def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,ba
     for va in targets:
         record=dict(va=va,status="rejected",references=target_references[va]["references"],
             control_flow=target_references[va]["control_flow"],sites=target_references[va]["sites"])
-        if va in prior or va in base_available:
-            record["reason"]="already_modeled"
+        if va in base_available:
+            record["reason"]="already_available"
             rejected[record["reason"]]+=1;records.append(record);continue
+        record["was_prior_candidate"]=va in prior
         matches=by_start.get(va,[])
         extents={(fde["size"],fde["pointer_encoding"],fde["augmentation"]) for fde in matches}
         if not matches:
@@ -654,87 +655,176 @@ def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,ba
         native_cases_passed=2*len(fixtures),rejected=dict(rejected),native_rejected=dict(native_rejected))
     return verified,fixtures,report,records
 
-def plt_symbol_fde_report(data,text,symbols,fde_ranges,direct_target_inventory,first_rejections,available,prior):
-    focus_values={relocation["symbol_value"] for record in first_rejections
+def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejections,base_available,prior):
+    focus_values=sorted({relocation["symbol_value"] for record in first_rejections
         if record.get("reason")=="direct_target_not_closed"
         for relocation in (record.get("target_plt_binding") or {}).get("relocations",[])
-        if relocation.get("symbol_defined") and relocation.get("symbol_type")==2}
-    targets={}
-    for entry in direct_target_inventory:
-        binding=entry.get("plt_binding")
-        if not binding or not binding.get("recognized_stub"):continue
-        for relocation in binding["relocations"]:
-            if not relocation["symbol_defined"] or relocation["symbol_type"]!=2:continue
-            value=relocation["symbol_value"]
-            if not(text[3]<=value<text[3]+text[5]):continue
-            item=targets.setdefault(value,dict(va=value,names=set(),sizes=set(),plt_entries=set(),
-                references=0,relocations=[]))
-            item["names"].add(relocation["symbol_name"])
-            item["sizes"].add(relocation["symbol_size"])
-            item["plt_entries"].add(entry["target_va"])
-            item["references"]+=entry["references"]
-            item["relocations"].append(dict(plt_va=entry["target_va"],symbol_name=relocation["symbol_name"],
-                symbol_size=relocation["symbol_size"],symbol_binding=relocation["symbol_binding"]))
+        if relocation.get("symbol_defined") and relocation.get("symbol_type")==2
+        and relocation.get("symbol_value")})
+    stubs,plt_stats=calls.resolved_plt(data)
     by_start=collections.defaultdict(list)
     for fde in fde_ranges:by_start[fde["start_va"]].append(fde)
-    records=[]
-    for va,item in sorted(targets.items()):
-        if va not in focus_values:continue
-        sizes={size for size in item["sizes"] if size is not None}
-        record=dict(va=va,names=sorted(item["names"]),plt_entries=sorted(item["plt_entries"]),
-            plt_entry_count=len(item["plt_entries"]),references=item["references"],
-            relocation_sizes=sorted(sizes),available=va in available,prior=va in prior,status="diagnostic_only")
-        symbol_sizes={size for size,name in symbols.get(va,[])}
-        if len(symbol_sizes)!=1:
+    symbol_ranges=[(start,start+size,name) for start,entries in symbols.items()
+        for size,name in entries if size>0]
+    candidate_rows={};records=[];rejected=collections.Counter()
+    seen=set();queue=collections.deque(focus_values);needed_stubs={}
+    while queue:
+        va=queue.popleft()
+        if va in seen:continue
+        seen.add(va)
+        record=dict(va=va,status="rejected",was_prior_candidate=va in prior)
+        if va in base_available:
+            record.update(status="already_available",reason="already_available")
+            records.append(record);continue
+        if len(candidate_rows)>=8192:
+            record["reason"]="candidate_limit"
+            rejected[record["reason"]]+=1;records.append(record);continue
+        entries=symbols.get(va,[])
+        sizes={size for size,name in entries}
+        if len(sizes)!=1:
             record["reason"]="ambiguous_or_missing_dynamic_symbol_extent"
-        else:
-            size=next(iter(symbol_sizes))
-            record["symbol_size"]=size
-            matches={(fde["size"],fde["pointer_encoding"],fde["augmentation"]) for fde in by_start.get(va,[])}
-            record["fde_extents"]=[dict(size=x[0],pointer_encoding=x[1],augmentation=x[2]) for x in sorted(matches)]
-            exact=[fde for fde in matches if fde[0]==size]
-            if va in available or va in prior:
-                record["reason"]="already_modeled"
-            elif size>FDE_MAX_EXTENT:
-                record["reason"]="over_fde_execution_budget"
-            elif size>calls.MAX_EXTENT and len(exact)!=1:
-                record["reason"]="no_unique_fde_matching_symbol_extent"
-            else:
-                off=text[4]+va-text[3]
-                words=struct.unpack_from("<"+"I"*(size//4),data,off)
-                decoded,reason=calls.decode_extent(va,words)
-                record["words_sha256"]=hashlib.sha256(data[off:off+size]).hexdigest()
-                record["word_count"]=len(words)
-                if reason:
-                    record["reason"]="decode_"+reason
-                    if reason=="unsupported_word":
-                        for index,word in enumerate(words):
-                            if word&0xfc000000 in (0x94000000,0x14000000):
-                                target=va+index*4+4*lift.sign_value(word&0x3ffffff,26)
-                                if word&0xfc000000==0x94000000 or not va<=target<va+size:continue
-                            op=lift.decode(word)
-                            if op is None:op=fp.decode(word)
-                            if op is None:
-                                record["first_unsupported"]=dict(instruction_va=va+index*4,word=f"{word:08x}")
-                                break
-                else:
-                    record["reason"]=None
-                    record["status"]="structurally_decoded"
-                    record["targets"]=sorted(decoded[1])
-                    record["available_targets"]=[target for target in decoded[1] if target in available]
-                    record["unresolved_targets"]=[target for target in decoded[1] if target not in available]
+            rejected[record["reason"]]+=1;records.append(record);continue
+        size=next(iter(sizes))
+        record.update(size=size,names=sorted({name for _,name in entries}))
+        if size<=0 or size>FDE_MAX_EXTENT or size%4 or va%4 or not(
+            text[3]<=va and va+size<=text[3]+text[5]):
+            record["reason"]="invalid_or_over_budget_symbol_extent"
+            rejected[record["reason"]]+=1;records.append(record);continue
+        matches={(fde["size"],fde["pointer_encoding"],fde["augmentation"]) for fde in by_start.get(va,[])}
+        exact={item for item in matches if item[0]==size}
+        record["fde_extents"]=[dict(size=x[0],pointer_encoding=x[1],augmentation=x[2])
+            for x in sorted(matches)]
+        if len(exact)!=1:
+            record["reason"]="no_unique_exact_fde_symbol_extent"
+            rejected[record["reason"]]+=1;records.append(record);continue
+        owners=[dict(start_va=start,size=end-start,name=name) for start,end,name in symbol_ranges
+            if start!=va and start<va+size and va<end]
+        if owners:
+            record["reason"]="overlapping_dynamic_symbol_extent"
+            record["symbol_owners"]=owners
+            rejected[record["reason"]]+=1;records.append(record);continue
+        overlaps={(fde["start_va"],fde["size"]) for fde in fde_ranges
+            if fde["start_va"]<va+size and va<fde["start_va"]+fde["size"]
+            and (fde["start_va"],fde["size"])!=(va,size)}
+        if overlaps:
+            record["reason"]="overlapping_eh_frame_extent"
+            record["overlapping_ranges"]=[dict(start_va=start,size=extent)
+                for start,extent in sorted(overlaps)]
+            rejected[record["reason"]]+=1;records.append(record);continue
+        off=text[4]+va-text[3]
+        words=struct.unpack_from("<"+"I"*(size//4),data,off)
+        decoded,reason=calls.decode_extent(va,words)
+        record["words_sha256"]=hashlib.sha256(data[off:off+size]).hexdigest()
+        record["word_count"]=len(words)
+        if reason:
+            record["reason"]="decode_"+reason
+            if reason=="unsupported_word":
+                for index,word in enumerate(words):
+                    op=lift.decode(word)
+                    if op is None:op=fp.decode(word)
+                    if op is None:
+                        record["first_unsupported"]=dict(instruction_va=va+index*4,word=f"{word:08x}")
+                        break
+            rejected[record["reason"]]+=1;records.append(record);continue
+        ops,targets=decoded
+        row=dict(va=va,size=size,words=[f"{word:08x}" for word in words],aliases=record["names"],
+            ops=ops,targets=sorted(targets),kind="text",
+            contains_fp=any(op[0].startswith("fp_") for op in ops))
+        candidate_rows[va]=row
+        record.update(status="decoded",reason=None,targets=sorted(targets))
         records.append(record)
-    report=dict(focused_unresolved_plt_functions=len(records),
-        unavailable_functions=sum(not r["available"] and not r["prior"] for r in records),
-        over_symbol_extent_cap=sum(r.get("symbol_size",0)>calls.MAX_EXTENT for r in records),
-        exact_fde_symbol_extent_matches=sum(any(x["size"]==r.get("symbol_size") for x in r.get("fde_extents",[])) for r in records),
-        structurally_decoded_functions=sum(r["status"]=="structurally_decoded" for r in records),
-        structurally_decoded_with_all_dependencies_available=sum(
-            r["status"]=="structurally_decoded" and not r.get("unresolved_targets") for r in records),
-        first_unsupported_words=dict(collections.Counter(r.get("first_unsupported",{}).get("word")
-            for r in records if r.get("first_unsupported"))),
-        rejection_reasons=dict(collections.Counter(r.get("reason") for r in records)))
-    return report,records
+        for target in sorted(targets):
+            if target in base_available:continue
+            if target in stubs:
+                needed_stubs[target]=stubs[target]
+                dependency=stubs[target]["targets"][0]
+                if dependency not in base_available:queue.append(dependency)
+            elif target in symbols:
+                queue.append(target)
+            else:
+                record.setdefault("unresolved_targets",[]).append(target)
+    pending=dict(needed_stubs)
+    pending.update(candidate_rows)
+    closed=dict(base_available);order=[]
+    while True:
+        ready=[va for va,row in pending.items() if all(target in closed for target in row["targets"])]
+        if not ready:break
+        for va in sorted(ready):
+            row=pending.pop(va);dependencies=row["targets"]
+            if dependencies:
+                depth=1+max(closed[target]["depth"] for target in dependencies)
+                cyclic=lift.has_back_edge(row["ops"]) or any(
+                    closed[target]["contains_internal_loop"] for target in dependencies)
+                bound=calls.BUDGET if cyclic else len(row["ops"])+sum(
+                    closed[op[3]]["expanded_instruction_bound"] for op in row["ops"]
+                    if op[0] in ("call","tail","plt_jump"))
+            else:
+                depth=0;cyclic=lift.has_back_edge(row["ops"])
+                bound=calls.BUDGET if cyclic else len(row["ops"])
+            if depth>calls.DEPTH or bound>calls.BUDGET:
+                rejected["expanded_depth_or_budget"]+=1
+                if va in candidate_rows:
+                    next(item for item in records if item["va"]==va).update(
+                        status="rejected",reason="expanded_depth_or_budget")
+                continue
+            row.update(depth=depth,contains_internal_loop=cyclic,
+                expanded_instruction_bound=bound,
+                contains_fp=row["contains_fp"] or any(closed[target]["contains_fp"] for target in dependencies))
+            closed[va]=row;order.append(va)
+            if va in candidate_rows:
+                next(item for item in records if item["va"]==va).update(status="structurally_closed")
+    for va,row in candidate_rows.items():
+        if va not in closed:
+            rejected["dependency_not_closed"]+=1
+            next(item for item in records if item["va"]==va).update(
+                status="rejected",reason="dependency_not_closed",
+                unresolved_targets=[target for target in row["targets"] if target not in closed])
+    verified={};fixtures={};native_rejected=collections.Counter()
+    def target_native_verified(target,seen_targets=None):
+        if target in base_available or target in verified:return True
+        if target in (seen_targets or set()):return False
+        seen_targets=set(seen_targets or ());seen_targets.add(target)
+        stub=needed_stubs.get(target)
+        if stub is not None:return target_native_verified(stub["targets"][0],seen_targets)
+        return False
+    for va in order:
+        if va not in candidate_rows:continue
+        row=closed[va]
+        if any(not target_native_verified(target) for target in row["targets"]):
+            native_rejected["dependency_native_replay_failed"]+=1
+            next(item for item in records if item["va"]==va).update(
+                status="rejected",reason="dependency_native_replay_failed")
+            continue
+        test_available=dict(base_available);test_available.update(verified)
+        for stub_va,stub in needed_stubs.items():
+            if target_native_verified(stub["targets"][0]):test_available[stub_va]=stub
+        test_available[va]=row
+        cases=[];failure=None
+        for seed in (0,1):
+            fixture,reason=calls.native_case(va,test_available,seed)
+            if reason:
+                failure=reason;break
+            cases.append(fixture)
+        if failure is not None:
+            native_rejected[failure]+=1
+            next(item for item in records if item["va"]==va).update(
+                status="rejected",reason="native_"+failure)
+            continue
+        verified[va]=row;fixtures[va]=cases
+        next(item for item in records if item["va"]==va).update(
+            status="native_verified",native_cases_passed=2)
+    available_update=dict(verified)
+    for stub_va,stub in needed_stubs.items():
+        if target_native_verified(stub["targets"][0]):available_update[stub_va]=stub
+    report=dict(focused_plt_functions=len(focus_values),discovered_symbol_functions=len(candidate_rows),
+        structurally_closed_functions=sum(va in closed for va in candidate_rows),
+        native_verified_functions=len(verified),native_cases_passed=2*len(fixtures),
+        prior_functions_upgraded=sum(va in prior for va in verified),
+        required_plt_stubs=len(needed_stubs),resolved_plt_stubs_added=sum(va in available_update for va in needed_stubs),
+        dependency_graph_nodes=len(candidate_rows)+len(needed_stubs),
+        rejection_reasons=dict(rejected),native_rejection_reasons=dict(native_rejected),
+        plt_resolution=plt_stats)
+    return available_update,fixtures,report,records
 
 def generate(elf,leaf,previous,virtual,out):
     data=elf.read_bytes()
@@ -762,8 +852,9 @@ def generate(elf,leaf,previous,virtual,out):
     available.update(fde_available)
     assert all(available[va]==row for va,row in base_available.items())
     post=scan_indirect_roots(data,text,symbols,slots,available,prior,executable_sections,image,fde_ranges)
-    plt_symbol_report,plt_symbol_records=plt_symbol_fde_report(
-        data,text,symbols,fde_ranges,pre["direct_target_inventory"],pre["diagnostics"],available,prior)
+    plt_available,plt_fixtures,plt_symbol_report,plt_symbol_records=discover_plt_symbol_dependencies(
+        data,text,symbols,fde_ranges,pre["diagnostics"],available,prior)
+    available.update(plt_available)
     rejected=collections.Counter(post["rejected"])
     pending=post["pending"];diagnostics=post["diagnostics"];indirect_roots=post["indirect_roots"]
     print(json.dumps(dict(exact_relocation_slots=len(slots),indirect_roots=indirect_roots,
@@ -779,11 +870,14 @@ def generate(elf,leaf,previous,virtual,out):
     (out/"fde-direct-target-report.json").write_text(json.dumps(
         dict(report=fde_report,records=fde_records),indent=2)+"\n")
     accepted_fde=sorted(fde_fixtures)
+    accepted_plt=sorted(plt_fixtures)
     accepted_indirect=[];skips=collections.Counter()
     with (out/"indirect-fixtures.txt").open("w") as f:
         f.write("gt403-call-fixtures-v4\n")
         for va in accepted_fde:
             for seed,fixture in enumerate(fde_fixtures[va]):calls.write_fixture(f,va,seed,fixture)
+        for va in accepted_plt:
+            for seed,fixture in enumerate(plt_fixtures[va]):calls.write_fixture(f,va,seed,fixture)
         for va in sorted(pending):
             cases=[]
             for seed in (0,1):
@@ -793,12 +887,12 @@ def generate(elf,leaf,previous,virtual,out):
             if len(cases)!=2:continue
             for seed,fixture in enumerate(cases):calls.write_fixture(f,va,seed,fixture)
             accepted_indirect.append(va)
-        accepted=accepted_fde+accepted_indirect
+        accepted=accepted_fde+accepted_plt+accepted_indirect
         f.write(f"end {2*len(accepted):x} 0\n")
     if not accepted:
         (out/"empty-candidate-report.json").write_text(json.dumps(dict(elf_sha256=lift.SHA,
             exact_relocation_slots=len(slots),indirect_roots=indirect_roots,
-            structurally_closed_roots=len(pending),lifted_fde_dependencies=0,
+            structurally_closed_roots=len(pending),lifted_fde_dependencies=0,lifted_plt_dependencies=0,
             rejected=dict(rejected),skipped=dict(skips),fde_targets=fde_report,
             pre_fde_rejected=pre["rejected"],section_inventory=section_inventory,
             eh_frame_stats=fde_stats,plt_resolution=call_report.get("plt_resolution",{}),
@@ -811,8 +905,10 @@ def generate(elf,leaf,previous,virtual,out):
     (out/"native-oracle-functions.json").write_text(json.dumps([dict(va=a,native_cases_passed=2) for a in accepted])+"\n")
     report=dict(elf_sha256=lift.SHA,exact_relocation_slots=len(slots),indirect_roots=indirect_roots,
         structurally_closed_roots=len(pending),lifted=len(rows),lifted_fde_dependencies=len(accepted_fde),
-        lifted_indirect_roots=len(accepted_indirect),lifted_instruction_bytes=sum(r["size"] for r in rows),
+        lifted_plt_dependencies=len(accepted_plt),lifted_indirect_roots=len(accepted_indirect),
+        lifted_instruction_bytes=sum(r["size"] for r in rows),
         closure_functions=needed,native_cases_passed=2*len(rows),guarded_fp_roots=sum(r.get("contains_fp",False) for r in rows),
+        plt_native_cases_passed=2*len(accepted_plt),
         indirect_sites=sum(r.get("indirect_sites",0) for r in rows),rejected=dict(rejected),skipped_candidates=dict(skips),
         fde_targets=fde_report,pre_fde_rejected=pre["rejected"],plt_resolution=call_report.get("plt_resolution",{}),
         eh_frame_stats=fde_stats,section_inventory=section_inventory,call_closure=call_report,
