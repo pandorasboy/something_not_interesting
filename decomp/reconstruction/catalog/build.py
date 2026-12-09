@@ -18,7 +18,9 @@ import subprocess
 import tarfile
 import sys
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"leaf"))
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"calls"))
 from lift import SHA,read_elf
+import lift_calls as call_lifter
 
 BASE="16220482986"
 IMAGE_BASE=0x100000
@@ -126,7 +128,59 @@ def components(graph):
     assert processed==len(groups)
     return ids,groups,depth,rev
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None):
+def verify_indirect(data,indirect,text,native,image_base):
+    report=json.loads((indirect/"coverage.json").read_text())
+    assert report["elf_sha256"]==SHA
+    roots=json.loads((indirect/"manifest.json").read_text())
+    closure_records=json.loads((indirect/"closure-manifest.json").read_text())
+    closure={row["va"]:row for row in closure_records}
+    assert len(roots)==report["lifted"]
+    assert len(closure)==len(closure_records)==report["closure_functions"]
+    assert len(closure)==len(roots)+sum(row["kind"]=="plt" for row in closure_records if row["va"] not in {x["va"] for x in roots})+sum(row["va"] not in {x["va"] for x in roots} and row["kind"]!="plt" for row in closure_records)
+    oracle_records=json.loads((indirect/"native-oracle-functions.json").read_text())
+    assert len(oracle_records)==len(roots)
+    assert {row["va"]:row["native_cases_passed"] for row in oracle_records}=={row["va"]:2 for row in roots}
+    assert report["native_cases_passed"]==2*len(roots)
+    assert report.get("compiled_cpp_replay_status")=="passed"
+    assert report.get("compiled_cpp_cases_passed")==2*len(roots)
+    assert (indirect/"native-cpp-result.txt").read_text().strip()==f"{2*len(roots)} direct native/compiled C++ fixture cases passed"
+    fde_report=json.loads((indirect/"fde-direct-target-report.json").read_text())
+    plt_report=json.loads((indirect/"plt-symbol-fde-report.json").read_text())
+    fde_verified={row["va"]:row for row in fde_report["records"] if row.get("status")=="native_verified"}
+    plt_verified={row["va"]:row for row in plt_report["records"] if row.get("status")=="native_verified"}
+    stubs,_=call_lifter.resolved_plt(data)
+    root_addresses={row["va"] for row in roots}
+    assert all(row["va"] in closure and closure[row["va"]]==row for row in roots)
+    for row in closure_records:
+        va=row["va"]
+        assert all(target in closure for target in row["targets"])
+        if row["kind"]=="plt":
+            stub=stubs.get(va)
+            assert stub is not None
+            for key in ("size","words","ops","targets","got_slot","relocation_symbol_index"):
+                assert row[key]==stub[key],(va,key)
+            continue
+        assert row["kind"] in ("text","eh_frame","indirect")
+        assert va+image_base in native
+        assert row["size"]>0 and row["size"]%4==0
+        assert text[3]<=va and va+row["size"]<=text[3]+text[5]
+        offset=text[4]+va-text[3]
+        words=b"".join(int(word,16).to_bytes(4,"little") for word in row["words"])
+        assert len(words)==row["size"] and data[offset:offset+row["size"]]==words
+    for row in roots:
+        if row["kind"]=="eh_frame":
+            evidence=fde_verified.get(row["va"])
+            assert evidence is not None and evidence["size"]==row["size"]
+            assert evidence["words"]==row["words"]
+        elif row["kind"]=="text" and row["va"] in plt_verified:
+            evidence=plt_verified[row["va"]]
+            words=b"".join(int(word,16).to_bytes(4,"little") for word in row["words"])
+            assert evidence["size"]==row["size"] and evidence["words_sha256"]==hashlib.sha256(words).hexdigest()
+    assert report.get("lifted_fde_dependencies",0)==sum(row["kind"]=="eh_frame" for row in roots)
+    assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
+    return {row["va"]+image_base:row for row in roots},report
+
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -229,12 +283,22 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             fp_immutable_data=verify_fp_immutable(image,fp_data,call_rows,call_guarded_fp,IMAGE_BASE)
         if virtual is not None:
             virtual_rows,virtual_bindings,virtual_fp,virtual_report=verify_virtual(data,image,virtual,text,symbols,{**leaf_rows,**call_rows},native,IMAGE_BASE)
+    indirect_rows={}
+    indirect_report={}
+    if indirect is not None:
+        indirect_rows,indirect_report=verify_indirect(data,indirect,text,native,IMAGE_BASE)
     leaf_addresses=set(leaf_rows)
     machine_rows={**leaf_rows,**call_rows,**virtual_rows}
+    for address,row in indirect_rows.items():
+        if address in machine_rows:
+            existing=machine_rows[address]
+            assert existing["words"]==row["words"] and existing["ops"]==row["ops"]
+        else:
+            machine_rows[address]=row
     leaf_native_cases=sum(oracle.values())
     leaf_both_cases=sum(x==2 for x in oracle.values())
-    oracle.update({a:2 for a in set(call_rows)|set(virtual_rows)})
-    prefixes.update({a:0 for a in set(call_rows)|set(virtual_rows)})
+    oracle.update({a:2 for a in set(call_rows)|set(virtual_rows)|set(indirect_rows)})
+    prefixes.update({a:0 for a in set(call_rows)|set(virtual_rows)|set(indirect_rows)})
     sem_records=disk_tsv(semantic)
     semantic_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in sem_records}
     assert len(sem_records)==len(semantic_rows) and set(semantic_rows)<=set(native)
@@ -326,7 +390,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     fields=["ghidra_address","elf_va","name","scope","defined_symbol","symbol_extent_bytes",
             "baseline_body_bytes","baseline_status","baseline_warning","baseline_path",
             "range_status","range_candidate_path","control_status","control_candidate_path",
-            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","closed_call_depth","closed_call_instruction_bound","closed_call_bound_kind","closed_call_local_binding","guarded_fp_domain","virtual_primary_vtable","virtual_dispatch_sites","immutable_elf_data_verified","immutable_elf_data_read_bytes","guarded_fp_immutable_data_verified","guarded_fp_immutable_data_read_bytes","semantic_model","semantic_kind","direct_native_callees",
+            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","closed_call_depth","closed_call_instruction_bound","closed_call_bound_kind","closed_call_local_binding","guarded_fp_domain","virtual_primary_vtable","virtual_dispatch_sites","indirect_dependency_source","indirect_dependency_targets","indirect_dependency_depth","indirect_dependency_instruction_bound","immutable_elf_data_verified","immutable_elf_data_read_bytes","guarded_fp_immutable_data_verified","guarded_fp_immutable_data_read_bytes","semantic_model","semantic_kind","direct_native_callees",
             "direct_native_callers","direct_reference_sites","unknown_direct_sites",
             "scc_size","dependency_depth","next_review"]
     rows=[]
@@ -348,8 +412,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "range_candidate_path":f"range-recovery/{k[:-3]}/{k}/candidate.c" if range_status=="candidate_c_exported" else "",
             "control_status":control_status,
             "control_candidate_path":f"functions/{k[:-3]}/{k}/candidate.c" if control_status in ("candidate_c_exported","verified_target_set_c_candidate") else "",
-            "machine_lift":("closed_virtual_primary_binding"+("_guarded_fp" if virtual_fp[a] else "")) if a in virtual_rows else (("closed_call_local_binding" if call_local_binding[a] else "closed_call") + ("_guarded_fp" if call_guarded_fp[a] else "")) if a in call_rows and call_rows[a]["targets"] else "guarded_fp_standalone" if a in call_rows else "generated" if a in leaf_rows else "",
-            "native_oracle_cases":oracle.get(a,""),"compiled_native_oracle_cases":oracle.get(a,"") if native_cpp_verified or a in call_rows or a in virtual_rows else "",
+            "machine_lift":("closed_virtual_primary_binding"+("_guarded_fp" if virtual_fp[a] else "")) if a in virtual_rows else (("closed_call_local_binding" if call_local_binding[a] else "closed_call") + ("_guarded_fp" if call_guarded_fp[a] else "")) if a in call_rows and call_rows[a]["targets"] else "guarded_fp_standalone" if a in call_rows else "relocation_indirect_dependency" if a in indirect_rows else "generated" if a in leaf_rows else "",
+            "native_oracle_cases":oracle.get(a,""),"compiled_native_oracle_cases":oracle.get(a,"") if native_cpp_verified or a in call_rows or a in virtual_rows or a in indirect_rows else "",
             "native_budget_prefix_cases":prefixes.get(a,""),
             "closed_call_depth":machine_rows.get(a,{}).get("depth","") if a in call_rows or a in virtual_rows else "",
             "closed_call_instruction_bound":machine_rows.get(a,{}).get("expanded_instruction_bound","") if a in call_rows or a in virtual_rows else "",
@@ -358,6 +422,10 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "guarded_fp_domain":int(virtual_fp[a]) if a in virtual_rows else int(call_guarded_fp[a]) if a in call_rows else "",
             "virtual_primary_vtable":virtual_bindings.get(a,""),
             "virtual_dispatch_sites":virtual_rows.get(a,{}).get("virtual_sites",""),
+            "indirect_dependency_source":("fde_direct_target" if indirect_rows[a]["kind"]=="eh_frame" else "plt_symbol_fde" if indirect_rows[a]["kind"]=="text" else "indirect_root") if a in indirect_rows else "",
+            "indirect_dependency_targets":",".join(f"{target:08x}" for target in indirect_rows[a]["targets"]) if a in indirect_rows else "",
+            "indirect_dependency_depth":indirect_rows[a].get("depth","") if a in indirect_rows else "",
+            "indirect_dependency_instruction_bound":indirect_rows[a].get("expanded_instruction_bound","") if a in indirect_rows else "",
             "immutable_elf_data_verified":int(a in immutable_data) if a in leaf_rows else "",
             "immutable_elf_data_read_bytes":immutable_data.get(a,""),
             "guarded_fp_immutable_data_verified":int(a in fp_immutable_data) if a in call_rows and call_guarded_fp[a] else "",
@@ -413,7 +481,14 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "external_placeholders":sum(r["section"]=="outside_executable_sections" for r in index.values()),
         "baseline_text_exports":sum(r["status"]=="exported" for r in native.values()),
         "baseline_text_failures":sum(r["status"]!="exported" for r in native.values()),
-        "machine_lifts":len(machine_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"]+call_report.get("lifted_instruction_bytes",0)+virtual_report.get("lifted_instruction_bytes",0),
+        "machine_lifts":len(machine_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"]+call_report.get("lifted_instruction_bytes",0)+virtual_report.get("lifted_instruction_bytes",0)+indirect_report.get("lifted_instruction_bytes",0),
+        "relocation_indirect_dependency_models":len(indirect_rows),
+        "relocation_fde_dependency_models":sum(row["kind"]=="eh_frame" for row in indirect_rows.values()),
+        "relocation_plt_symbol_fde_models":sum(row["kind"]=="text" for row in indirect_rows.values()),
+        "relocation_indirect_root_models":sum(row["kind"]=="indirect" for row in indirect_rows.values()),
+        "relocation_indirect_native_cases":indirect_report.get("native_cases_passed",0),
+        "relocation_indirect_closure_functions":indirect_report.get("closure_functions",0),
+        "relocation_indirect_structurally_closed_roots":indirect_report.get("structurally_closed_roots",0),
         "leaf_machine_lifts":len(leaf_rows),"leaf_machine_oracle_both_cases":leaf_both_cases,
         "extended_leaf_models":len(extended_leaf),
         "extended_leaf_both_cases":sum(oracle[a]==2 for a in extended_leaf),
@@ -428,7 +503,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "virtual_primary_binding_models":len(virtual_rows),"virtual_primary_native_cases":2*len(virtual_rows),
         "virtual_primary_guarded_fp_models":sum(virtual_fp.values()),
         "virtual_primary_dispatch_sites":sum(row["virtual_sites"] for row in virtual_rows.values()),
-        "unique_modeled_without_virtual_binding":len(set(leaf_rows)|set(call_rows)|set(semantic_rows)),
+        "unique_modeled_without_virtual_binding":len(set(leaf_rows)|set(call_rows)|set(indirect_rows)|set(semantic_rows)),
         "immutable_elf_data_verified_models":len(immutable_data),
         "immutable_elf_data_extra_native_cases":2*len(immutable_data),
         "guarded_fp_immutable_data_verified_models":len(fp_immutable_data),
@@ -539,10 +614,11 @@ if __name__=="__main__":
     p.add_argument("--elf-data",type=pathlib.Path)
     p.add_argument("--virtual",type=pathlib.Path)
     p.add_argument("--fp-data",type=pathlib.Path)
+    p.add_argument("--indirect",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")
