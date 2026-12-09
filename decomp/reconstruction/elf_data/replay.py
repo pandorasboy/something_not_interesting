@@ -18,7 +18,7 @@ from unicorn import arm64_const as ac
 PAGE=4096
 MASK=lift.MASK
 
-def static_loads(ops,va,image):
+def static_loads(ops,va,image,guarded_fp=False):
     # This transfer function intentionally recognizes only straight-line
     # chains; any unrecognized instruction discards known register values.
     known={31:(0,False)}; result=[]
@@ -67,6 +67,12 @@ def static_loads(ops,va,image):
             load,mode,rt2,option,shift=extra
             if load and mode==0:record(i,known.get(rn),imm,width//8*(1 if rt2<0 else 2))
             if mode:known.pop(rn,None)
+        elif guarded_fp and kind.startswith("fp_"):
+            # Current guarded FP decoder writes GP state only for scalar
+            # FP-to-GPR conversions. Other FP ops write SIMD/NZCV/status.
+            if kind in ("fp_to_int","fp_to_int_round"):known.pop(rd,None)
+        elif guarded_fp and kind in ("v_const","v_scalar","v_logic","v_not","v_lane","v_multiply","v_wide_arithmetic","v_widen","v_narrow","v_dup_gp","v_dup_lane","v_gp","v_insert"):pass
+        elif guarded_fp and kind=="v_extract":known.pop(rd,None)
         elif kind in ("store","storepair","nop"):pass
         else:known={31:(0,False)}
         known[31]=(0,False)

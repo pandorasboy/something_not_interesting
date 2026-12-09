@@ -245,7 +245,7 @@ def closure(va,available):
 def background(low):
     return bytes((a^(a>>8)^0x5a)&255 for a in range(low,low+PAGE))
 
-def native_case(va,available,seed):
+def native_case(va,available,seed,immutable_image=None,immutable_loads=()):
     from unicorn import Uc,UcError,UC_ARCH_ARM64,UC_MODE_ARM,UC_HOOK_MEM_INVALID,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_MEM_WRITE,UC_HOOK_CODE
     from unicorn import arm64_const as ac
     bias=lift.CODE_BIAS+(0x100000000 if seed else 0)
@@ -316,6 +316,26 @@ def native_case(va,available,seed):
     for address,value in got.items():
         for page in range(address&-PAGE,((address+7)&-PAGE)+PAGE,PAGE):map_page(page)
         u.mem_write(address,value.to_bytes(8,"little"))
+    # Optional separate actual-file-data proof. Ordinary call fixtures and
+    # their schemas remain unchanged. No relocated, writable, or unknown
+    # image bytes are admitted; every statically admitted byte must be read.
+    image_bytes={}
+    image_reads=set()
+    all_reads=set()
+    if immutable_image is not None:
+        for load in immutable_loads:
+            address=load["target_va"];size=load["size"]
+            data=immutable_image.immutable(address,size)
+            if data is None:raise AssertionError("unproved immutable data")
+            for j,byte in enumerate(data):
+                at=bias+address+j
+                if any(a<=at<b for a,b in intervals) or any(a<=at<a+8 for a in got):
+                    raise AssertionError("overlapping immutable data and code/binding")
+                image_bytes[at]=byte
+        if not image_bytes:raise AssertionError("no immutable data bytes")
+        for address,byte in sorted(image_bytes.items()):
+            map_page(address&-PAGE)
+            u.mem_write(address,bytes([byte]))
     vectors=fp.vectors(seed) if available[va]["contains_fp"] else seed_vectors(seed)
     vids=[getattr(ac,f"UC_ARM64_REG_Q{i}") for i in range(32)]
     flags=15 if seed else 0
@@ -340,6 +360,15 @@ def native_case(va,available,seed):
         for page in range(addr&-PAGE,((addr+size-1)&-PAGE)+PAGE,PAGE):map_page(page)
         return True
     def access(uc,kind,addr,size,value,_):
+        if immutable_image is not None:
+            span=set(range(addr,addr+size))
+            intersects=any(addr-bias<seg[2] and addr+size-bias>seg[0] for seg in immutable_image.loads)
+            if intersects:
+                if kind==UC_MEM_WRITE or not span<=image_bytes.keys():
+                    blocked.append("unproved_image_data_access")
+                    uc.emu_stop();return
+                image_reads.update(span)
+            if kind!=UC_MEM_WRITE:all_reads.update(span)
         if addr<PAGE or addr+size>=(1<<48) or overlap(addr,size):
             blocked.append("non_modelable_address_or_code_data")
             uc.emu_stop()
@@ -401,6 +430,8 @@ def native_case(va,available,seed):
         return None,"no_complete_return"
     if virtual_bytes and binding_reads!=virtual_bytes:
         return None,"unobserved_virtual_binding_bytes"
+    if immutable_image is not None and image_reads!=image_bytes.keys():
+        return None,"unobserved_immutable_data_bytes"
     if len(trace)>available[va]["expanded_instruction_bound"]:
         raise AssertionError("exceeded static expanded instruction bound")
     if u.reg_read(ac.UC_ARM64_REG_FPCR) or fpsr()&~16 or (fpsr() and not available[va]["contains_fp"]):
@@ -410,6 +441,9 @@ def native_case(va,available,seed):
         nzcv=(u.reg_read(ac.UC_ARM64_REG_NZCV)>>28)&15,
         writes=[(a,u.mem_read(a,1)[0]) for a in sorted(written)],
         trace=trace,got=sorted(got.items()),fpsr=fpsr(),exhausted=False)
+    if immutable_image is not None:
+        native["image_bytes"]=sorted(image_bytes.items())
+        native["reads"]=sorted(all_reads)
     return (initial,flags,vectors,native,root),None
 
 def emit(row):
@@ -457,9 +491,13 @@ def write_fixture(f,va,seed,fixture):
     values.append(len(native["got"]))
     for address,value in native["got"]:values.extend((address,value))
     values.extend([len(native["trace"]),*native["trace"]])
+    if "image_bytes" in native:
+        values.append(len(native["image_bytes"]))
+        for address,byte in native["image_bytes"]:values.extend((address,byte))
+        values.extend([len(native["reads"]),*native["reads"]])
     f.write("case "+" ".join(f"{v:x}" for v in values)+"\n")
 
-def write_cpp(out,available,accepted):
+def write_cpp(out,available,accepted,immutable_evidence=False):
     all_needed=set()
     for va in accepted:all_needed.update(closure(va,available))
     all_needed=sorted(all_needed)
@@ -505,6 +543,35 @@ def write_cpp(out,available,accepted):
     if anchor not in tail:raise ValueError("fixture comparison anchor changed")
     tail=tail.replace(anchor,anchor+"||memory.trace!=expected_trace")
     tail=tail.replace("            NativeMemory memory;","            NativeMemory memory; memory.initial=initial_memory;")
+    if immutable_evidence:
+        cpp=cpp.replace("    std::vector<Word> trace;","    std::vector<Word> trace;\n    std::set<Word> reads;")
+        anchor="            const auto a=address+j;"
+        if anchor not in cpp:raise ValueError("read evidence insertion anchor changed")
+        cpp=cpp.replace(anchor,anchor+"\n            reads.insert(a);")
+        tail=tail.replace("gt403-call-fixtures-v3","gt403-call-immutable-fixtures-v1")
+        anchor="            const auto it=std::lower_bound"
+        if anchor not in tail:raise ValueError("image evidence parser anchor changed")
+        tail=tail.replace(anchor,'''            Word image_count=0;read(f,image_count);
+            if(!image_count||image_count>65536)throw std::runtime_error("invalid image byte count");
+            std::set<Word> image_addresses;
+            for(Word i=0;i<image_count;++i) {
+                Word address=0;unsigned byte=0;read(f,address);read(f,byte);
+                if(byte>255||!initial_memory.emplace(address,static_cast<std::uint8_t>(byte)).second)
+                    throw std::runtime_error("invalid immutable image byte");
+                image_addresses.insert(address);
+            }
+            Word read_count=0;read(f,read_count);
+            if(!read_count||read_count>65536)throw std::runtime_error("invalid read count");
+            std::set<Word> expected_reads;
+            for(Word i=0;i<read_count;++i) {
+                Word address=0;read(f,address);
+                if(!expected_reads.insert(address).second)throw std::runtime_error("duplicate read address");
+            }
+            for(auto address:image_addresses)
+                if(!expected_reads.count(address)||expected_memory.count(address))
+                    throw std::runtime_error("unread or written immutable byte");
+'''+anchor)
+        tail=tail.replace("memory.trace!=expected_trace","memory.trace!=expected_trace||memory.reads!=expected_reads")
     with (out/"call-runner.cpp").open("w") as f:
         f.write(cpp)
         for a in accepted:f.write(f"    {{0x{a:x}ULL,fn_{a:08x}}},\n")

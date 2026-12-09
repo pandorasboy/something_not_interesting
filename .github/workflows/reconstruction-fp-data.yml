@@ -1,0 +1,62 @@
+name: Guarded FP actual immutable ELF data reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/calls/**'
+      - 'decomp/reconstruction/elf_data/fp_replay.py'
+      - 'decomp/reconstruction/elf_data/replay.py'
+      - 'decomp/reconstruction/elf_data/elf_image.py'
+      - '.github/workflows/reconstruction-fp-data.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  calls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire exact authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/fp-data-input"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/fp-data-input/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/fp-data-input/libgrowtopia.so" | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16300419281'
+          run-id: '48334428893'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fp-data-input/calls
+          merge-multiple: true
+      - name: Verify actual immutable ELF byte loads and guarded FP native traces
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/fp-data-venv"
+          "$RUNNER_TEMP/fp-data-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/fp-data-venv/bin/python" decomp/reconstruction/elf_data/fp_replay.py \
+            --elf "$RUNNER_TEMP/fp-data-input/libgrowtopia.so" \
+            --artifact "$RUNNER_TEMP/fp-data-input/calls" \
+            --out "$RUNNER_TEMP/fp-data-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile C++ call chains and compare exact native traces and state
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/fp-data-source" -B "$RUNNER_TEMP/fp-data-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/fp-data-build" --parallel 2
+          "$RUNNER_TEMP/fp-data-build/call_tests" "$RUNNER_TEMP/fp-data-source/fp-data-fixtures.txt" \
+            | tee "$RUNNER_TEMP/fp-data-source/native-cpp-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Preserve exact call-chain source and native evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-fp-immutable-data-evidence
+          path: ${{ runner.temp }}/fp-data-source/
+          if-no-files-found: error
+          retention-days: 30
