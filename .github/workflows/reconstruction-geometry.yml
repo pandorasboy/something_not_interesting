@@ -1,0 +1,59 @@
+name: Bulk typed geometry reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/geometry_bulk.py'
+      - 'decomp/reconstruction/include/gt403/geometry_model.hpp'
+      - '.github/workflows/reconstruction-geometry.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  geometry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16275926657'
+          run-id: '48288867839'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/geometry-input/leaf
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16275157311'
+          run-id: '48288402048'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/geometry-input/catalog
+          merge-multiple: true
+      - name: Prove and independently execute exact geometry candidates
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/geometry-venv"
+          "$RUNNER_TEMP/geometry-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/geometry-venv/bin/python" decomp/reconstruction/semantic/geometry_bulk.py \
+            --leaf "$RUNNER_TEMP/geometry-input/leaf" \
+            --catalog "$RUNNER_TEMP/geometry-input/catalog" \
+            --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --out "$RUNNER_TEMP/geometry-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile typed C++ models and compare against native fixture results
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -ffp-contract=off \
+            -I decomp/reconstruction/include "$RUNNER_TEMP/geometry-source/geometry-fixtures.cpp" \
+            -o "$RUNNER_TEMP/geometry-tests"
+          "$RUNNER_TEMP/geometry-tests" | tee "$RUNNER_TEMP/geometry-source/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Preserve exact candidate address manifest and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-geometry-semantic-candidates
+          path: ${{ runner.temp }}/geometry-source/
+          if-no-files-found: error
+          retention-days: 30
