@@ -29,7 +29,9 @@ def main():
         raise ValueError("unterminated string")
     requests=[
         ("audio_replace_from",0x17e13f7,"string"),("audio_replace_to",0x17e13fc,"string"),
-        ("frequency_denominator",0x17e13c4,"<f"),("max_zoom",0x17f6464,"<f"),
+        ("frequency_denominator",0x17e13c4,"<f"),
+        ("frequency_method",0x17e14b0,"string"),("frequency_signature",0x17e14bf,"string"),
+        ("pan_method",0x17e14c5,"string"),("pan_signature",0x17e14d3,"string"),("max_zoom",0x17f6464,"<f"),
         ("range_scale",0x17e3ad0,"<f"),("tile_position_scale",0x17f3ef4,"<f"),
         ("music_note_table",0x17fe6f0,"<14B"),("music_overlay_scale",0x17fe290,"<2f"),
         ("crab_offset_248",0x1818248,"<2f"),("crab_offset_250",0x1818250,"<2f"),
