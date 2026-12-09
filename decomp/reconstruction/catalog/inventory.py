@@ -154,6 +154,9 @@ def run(catalog, out, elf=None):
     hints = collections.Counter()
     unsupported_all = collections.Counter()
     eligibility = collections.Counter()
+    short_blocker_words = collections.Counter()
+    short_blocker_entries = collections.Counter()
+    sole_blocker_words = collections.Counter()
     remaining = 0
     for r in rows:
         va = int(r['elf_va'], 16)
@@ -207,6 +210,17 @@ def run(catalog, out, elf=None):
             hints[kind] += 1
             unsupported_all.update(unsupported)
             eligibility[eligible] += 1
+            if data is not None and status=="exact_symbol_extent" and extent_size<=256:
+                # Exact words, not inferred opcodes. Count every unsupported
+                # occurrence and each affected address once per distinct word.
+                # Single-word blockers prioritize candidates requiring only
+                # one additional exact decoder case, not necessarily one ISA family.
+                missing=[w for (w,) in struct.iter_unpack("<I",body) if decode(w) is None]
+                short_blocker_words.update(missing)
+                distinct=set(missing)
+                short_blocker_entries.update(distinct)
+                if len(distinct)==1 and body[-4:]==bytes.fromhex("c0035fd6"):
+                    sole_blocker_words.update(distinct)
     out.mkdir(parents=True, exist_ok=True)
     fields = list(results[0])
     write_tsv(out / 'automation-inventory.tsv', fields, results)
@@ -219,11 +233,19 @@ def run(catalog, out, elf=None):
                              semantic_missing=sum(not x['semantic_model'] for x in group),
                              addresses=','.join(x['elf_va'] for x in group)))
     write_tsv(out / 'bulk-patterns.tsv', ['exact_supported_pattern', 'entries', 'unmodeled', 'semantic_missing', 'addresses'], repeated)
+    blockers=[dict(word=f"{word:08x}",family=instruction_family(word),
+                   occurrences=count,affected_entries=short_blocker_entries[word],
+                   sole_distinct_word_blocker_entries=sole_blocker_words[word])
+              for word,count in short_blocker_words.items()]
+    blockers.sort(key=lambda r:(-r["sole_distinct_word_blocker_entries"],-r["affected_entries"],r["word"]))
+    write_tsv(out/"short-unsupported-words.tsv",["word","family","occurrences","affected_entries","sole_distinct_word_blocker_entries"],blockers)
     report = dict(native_entries=len(rows), without_either_model=remaining,
                   classification_mode='exact_elf_and_catalog' if data is not None else 'catalog_only',
                   routes=dict(routes), unmodeled_size_bands=dict(sizes), unmodeled_name_hints=dict(hints),
                   unmodeled_lifter_eligibility=dict(eligibility), unmodeled_unsupported_instruction_families=dict(unsupported_all),
                   repeated_supported_patterns=len(repeated), repeated_supported_entries=sum(x['entries'] for x in repeated),
+                  short_distinct_unsupported_words=len(blockers),
+                  short_entries_with_one_distinct_unsupported_word=sum(sole_blocker_words.values()),
                   caveat='Classification and matching instruction words do not establish C++ type identity, ABI, or semantic equivalence.')
     assert sum(routes.values()) == len(rows) and sum(sizes.values()) == remaining
     (out / 'automation-summary.json').write_text(json.dumps(report, indent=2) + '\n')
