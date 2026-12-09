@@ -73,6 +73,73 @@ def decode(word):
     if mem and rn <= 17 and (rd <= 17 or (rd == 31 and mem[0] == "store")):
         op, size = mem
         return (op, rd, rn, ((word >> 10) & 4095) * size, size * 8)
+    # Non-flag-setting register arithmetic and logical operations.
+    rm = (word >> 16) & 31
+    def reg_ok(r):
+        return r <= 17 or r == 31
+    shift_kind = (word >> 22) & 3
+    amount = (word >> 10) & 63
+    arithmetic = {0x0b000000: "add", 0x4b000000: "sub"}
+    logical = {0x0a000000: "and", 0x2a000000: "or", 0x4a000000: "xor",
+               0x0a200000: "bic", 0x2a200000: "orn", 0x4a200000: "eon"}
+    key = word & 0x7f200000
+    if key in arithmetic or key in logical:
+        if rd <= 17 and reg_ok(rn) and reg_ok(rm) and amount < width and (
+                key in logical or shift_kind != 3):
+            return ("regop", rd, rn, rm, width,
+                    (arithmetic | logical)[key], shift_kind, amount)
+    immediate = {0x12000000: "and", 0x32000000: "or", 0x52000000: "xor"}
+    key = word & 0x7f800000
+    if key in immediate and rd <= 17 and reg_ok(rn):
+        value = logical_immediate(word, width)
+        if value is not None:
+            return ("logicimm", rd, rn, value, width, immediate[key])
+    # UBFM/SBFM aliases: extraction, sign extension and immediate shifts.
+    if key in (0x53000000, 0x13000000) and rd <= 17 and reg_ok(rn):
+        r = (word >> 16) & 63
+        s = (word >> 10) & 63
+        if ((word >> 22) & 1) == (width == 64) and r < width and s < width:
+            return ("bitfield", rd, rn, r, width, s, key == 0x13000000)
+    if word & 0x7fe00000 == 0x1b000000:
+        ra = (word >> 10) & 31
+        if rd <= 17 and reg_ok(rn) and reg_ok(rm) and reg_ok(ra):
+            return ("madd", rd, rn, rm, width, ra, bool(word & 0x8000))
+    key = word & 0x7fe0fc00
+    if rd <= 17 and reg_ok(rn) and reg_ok(rm):
+        if key in (0x1ac00800, 0x1ac00c00):
+            return ("divide", rd, rn, rm, width, key == 0x1ac00c00)
+        if key in (0x1ac02000, 0x1ac02400, 0x1ac02800, 0x1ac02c00):
+            return ("varshift", rd, rn, rm, width, (key - 0x1ac02000) >> 10)
+    # Sign-extending unsigned-offset loads, to W or X as encoded.
+    signed_mem = {0x39800000: (8,64), 0x39c00000: (8,32),
+                  0x79800000: (16,64), 0x79c00000: (16,32),
+                  0xb9800000: (32,64)}.get(word & 0xffc00000)
+    if signed_mem and rd <= 17 and rn <= 17:
+        bits, dest = signed_mem
+        return ("loads", rd, rn, ((word >> 10) & 4095) * (bits // 8), dest, bits)
+    # LDUR/STUR: signed unscaled offset, no writeback or SP.
+    unscaled = {
+        0x38400000: ("load", 8), 0x78400000: ("load", 16),
+        0xb8400000: ("load", 32), 0xf8400000: ("load", 64),
+        0x38000000: ("store", 8), 0x78000000: ("store", 16),
+        0xb8000000: ("store", 32), 0xf8000000: ("store", 64),
+    }.get(word & 0xffe00c00)
+    if unscaled and rn <= 17 and (rd <= 17 or (rd == 31 and unscaled[0] == "store")):
+        offset = (word >> 12) & 511
+        if offset & 256:
+            offset -= 512
+        return (unscaled[0], rd, rn, offset, unscaled[1])
+    pair = {0x29000000: ("storepair", 32), 0x29400000: ("loadpair", 32),
+            0xa9000000: ("storepair", 64), 0xa9400000: ("loadpair", 64)
+            }.get(word & 0xffc00000)
+    if pair and rn <= 17:
+        rt2 = (word >> 10) & 31
+        if ((pair[0] == "storepair" and reg_ok(rd) and reg_ok(rt2)) or
+                (pair[0] == "loadpair" and rd <= 17 and rt2 <= 17 and rd != rt2)):
+            offset = (word >> 15) & 127
+            if offset & 64:
+                offset -= 128
+            return (pair[0], rd, rn, offset * (pair[1] // 8), pair[1], rt2)
     return None
 
 def read_elf(data):
@@ -114,7 +181,7 @@ def select(data):
             reasons["alias_extent_conflict"] += 1
             continue
         size = sizes.pop()
-        if size < 4 or size > 24 or size % 4 or va % 4:
+        if size < 4 or size > 64 or size % 4 or va % 4:
             reasons["outside_small_aligned_extent"] += 1
             continue
         if not (text[3] <= va and va + size <= text[3] + text[5]):
@@ -150,7 +217,38 @@ def emit_op(op):
     if kind == "store":
         return f"m.store({src} + {imm}ULL, {width // 8}, {expr_reg(rd)});"
     if kind == "load":
-        return f"{dst} = m.load({src} + {imm}ULL, {width // 8});"
+        return f"{dst} = m.load({src} + {imm}ULL, {width // 8}) & bitmask({width});"
+    if kind == "loads":
+        bits = extra[0]
+        return f"{dst} = sext(m.load({src} + {imm}ULL,{bits // 8}),{bits}) & bitmask({width});"
+    if kind == "loadpair":
+        return (f"{{ const auto a={src}+{imm}ULL; const auto first=m.load(a,{width // 8}) & bitmask({width}); "
+                f"const auto second=m.load(a+{width // 8},{width // 8}) & bitmask({width}); "
+                f"{dst}=first; r.x[{extra[0]}]=second; }}")
+    if kind == "storepair":
+        return (f"{{ const auto a={src}+{imm}ULL; m.store(a,{width // 8},{expr_reg(rd)}); "
+                f"m.store(a+{width // 8},{width // 8},{expr_reg(extra[0])}); }}")
+    if kind == "regop":
+        name, sk, amount = extra
+        value = f"shifted({expr_reg(imm)},{width},{sk},{amount})"
+        if name in ("bic","orn","eon"):
+            value = "~" + value
+        operator = {"add":"+","sub":"-","and":"&","or":"|","xor":"^",
+                    "bic":"&","orn":"|","eon":"^"}[name]
+        return f"{dst} = ({src} {operator} ({value})) & bitmask({width});"
+    if kind == "logicimm":
+        operator = {"and":"&","or":"|","xor":"^"}[extra[0]]
+        return f"{dst} = ({src} {operator} {imm}ULL) & bitmask({width});"
+    if kind == "bitfield":
+        s, signed = extra
+        return f"{dst} = bitfield({src},{width},{imm},{s},{str(signed).lower()});"
+    if kind == "madd":
+        ra, sub = extra
+        return f"{dst} = ({expr_reg(ra)} {'-' if sub else '+'} {src} * {expr_reg(imm)}) & bitmask({width});"
+    if kind == "divide":
+        return f"{dst} = divide({src},{expr_reg(imm)},{width},{str(extra[0]).lower()});"
+    if kind == "varshift":
+        return f"{dst} = shifted({src},{width},{extra[0]},static_cast<unsigned>({expr_reg(imm)} & {width - 1}));"
     if kind == "const":
         value = f"{imm}ULL"
     elif kind == "move":
@@ -166,8 +264,35 @@ def emit_op(op):
         raise AssertionError(op)
     return f"{dst} = ({value}){mask};"
 
-def simulate(ops, seed):
-    r = [(seed * 0x9e3779b97f4a7c15 + i * 0x100000007) & MASK for i in range(18)]
+def shift_value(x, width, kind, amount):
+    x &= (1 << width) - 1
+    if kind == 0:
+        return x << amount
+    if kind == 1:
+        return x >> amount
+    if kind == 2:
+        if x & (1 << (width - 1)):
+            x -= 1 << width
+        return x >> amount
+    return (x >> amount) | (x << (width - amount))
+
+def sign_value(x, bits):
+    x &= (1 << bits) - 1
+    return x - (1 << bits) if x & (1 << (bits - 1)) else x
+
+def logic(name, x, y):
+    if name in ("bic","orn","eon"):
+        y = ~y
+    if name == "add": return x + y
+    if name == "sub": return x - y
+    if name in ("and","bic"): return x & y
+    if name in ("or","orn"): return x | y
+    if name in ("xor","eon"): return x ^ y
+    raise AssertionError(name)
+
+def simulate(ops, seed, initial=None):
+    r = list(initial) if initial is not None else [
+        (seed * 0x9e3779b97f4a7c15 + i * 0x100000007) & MASK for i in range(18)]
     mem = {}
     def reg(i):
         return 0 if i == 31 else r[i]
@@ -175,15 +300,53 @@ def simulate(ops, seed):
         kind, rd, rn, imm, width, *extra = op
         x = reg(rn)
         address = (x + imm) & MASK
-        if kind == "store":
-            for j in range(width // 8):
-                mem[(address + j) & MASK] = (reg(rd) >> (8 * j)) & 255
+        def store_value(a, bits, value):
+            for j in range(bits // 8):
+                mem[(a + j) & MASK] = (value >> (8 * j)) & 255
+        def load_value(a, bits):
+            v = 0
+            for j in range(bits // 8):
+                addr = (a + j) & MASK
+                v |= mem.get(addr, (addr ^ (addr >> 8) ^ 0x5a) & 255) << (8 * j)
+            return v
+        if kind in ("store","storepair"):
+            store_value(address,width,reg(rd))
+            if kind == "storepair":
+                store_value(address+width//8,width,reg(extra[0]))
+            continue
+        if kind == "loadpair":
+            a, b = load_value(address,width), load_value(address+width//8,width)
+            r[rd], r[extra[0]] = a, b
             continue
         if kind == "load":
-            v = 0
-            for j in range(width // 8):
-                a = (address + j) & MASK
-                v |= mem.get(a, (a ^ (a >> 8) ^ 0x5a) & 255) << (8 * j)
+            v = load_value(address,width)
+        elif kind == "loads":
+            v = sign_value(load_value(address,extra[0]),extra[0])
+        elif kind == "regop":
+            name, sk, amount = extra
+            v = logic(name,x,shift_value(reg(imm),width,sk,amount))
+        elif kind == "logicimm":
+            v = logic(extra[0],x,imm)
+        elif kind == "bitfield":
+            s, signed = extra
+            if imm <= s:
+                bits = s-imm+1
+                v = (x >> imm) & ((1 << bits)-1)
+            else:
+                bits = width-imm+s+1
+                v = (x & ((1 << (s+1))-1)) << (width-imm)
+            if signed:
+                v = sign_value(v,bits)
+        elif kind == "madd":
+            ra, sub = extra
+            v = reg(ra) + (-1 if sub else 1)*x*reg(imm)
+        elif kind == "divide":
+            a, b = x & ((1 << width)-1), reg(imm) & ((1 << width)-1)
+            if extra[0]:
+                a, b = sign_value(a,width), sign_value(b,width)
+            v = 0 if b == 0 else (abs(a)//abs(b)) * (-1 if (a<0)!=(b<0) else 1)
+        elif kind == "varshift":
+            v = shift_value(x,width,extra[0],reg(imm)&(width-1))
         elif kind == "const": v = imm
         elif kind == "move": v = x
         elif kind == "add": v = x + imm
@@ -209,6 +372,43 @@ struct Memory {
     virtual std::uint64_t load(std::uint64_t address, unsigned bytes) = 0;
     virtual void store(std::uint64_t address, unsigned bytes, std::uint64_t value) = 0;
 };
+inline std::uint64_t bitmask(unsigned width) {
+    return width==64 ? ~0ULL : (1ULL<<width)-1;
+}
+inline std::uint64_t sext(std::uint64_t x,unsigned bits) {
+    x &= bitmask(bits);
+    const auto sign=1ULL<<(bits-1);
+    return (x^sign)-sign;
+}
+inline std::uint64_t shifted(std::uint64_t x,unsigned width,unsigned kind,unsigned amount) {
+    x &= bitmask(width);
+    if(!amount) return x;
+    if(kind==0) return (x<<amount)&bitmask(width);
+    if(kind==1) return x>>amount;
+    if(kind==2) {
+        const auto high=(x & (1ULL<<(width-1))) ? (bitmask(width)^bitmask(width-amount)) : 0ULL;
+        return (x>>amount)|high;
+    }
+    return ((x>>amount)|(x<<(width-amount)))&bitmask(width);
+}
+inline std::uint64_t bitfield(std::uint64_t x,unsigned width,unsigned r,unsigned s,bool sign) {
+    unsigned bits;
+    std::uint64_t v;
+    if(r<=s) { bits=s-r+1; v=(x>>r)&bitmask(bits); }
+    else { bits=width-r+s+1; v=(x&bitmask(s+1))<<(width-r); }
+    return (sign?sext(v,bits):v)&bitmask(width);
+}
+inline std::uint64_t divide(std::uint64_t a,std::uint64_t b,unsigned width,bool sign) {
+    const auto mask=bitmask(width), high=1ULL<<(width-1);
+    a&=mask; b&=mask;
+    if(!b) return 0;
+    if(!sign) return a/b;
+    const bool na=(a&high)!=0, nb=(b&high)!=0;
+    if(na) a=(0ULL-a)&mask;
+    if(nb) b=(0ULL-b)&mask;
+    auto q=a/b;
+    return (na!=nb?0ULL-q:q)&mask;
+}
 using Function = void(*)(Registers&,Memory&);
 struct Fixture {
     std::uint64_t va;
@@ -325,6 +525,12 @@ def self_test():
     assert decode(0xaa0103e0) == ("move",0,1,0,64)
     assert decode(0xd2800020) == ("const",0,0,1,64)
     assert decode(0x12800000) == ("const",0,0,0xffffffff,32)
+    assert decode(0x8b010000) == ("regop",0,0,1,64,"add",0,0)
+    assert decode(0x4b010000) == ("regop",0,0,1,32,"sub",0,0)
+    assert decode(0x9b017c00) == ("madd",0,0,1,64,31,False)
+    assert decode(0x9ac10800) == ("divide",0,0,1,64,False)
+    assert decode(0xa9400400) == ("loadpair",0,0,0,64,1)
+    assert decode(0xf85f8000) == ("load",0,0,-8,64)
     print("decoder fixtures passed")
 
 if __name__ == "__main__":

@@ -27,17 +27,25 @@ jobs:
           echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/leaf-input/libgrowtopia.so" | sha256sum -c -
       - name: Lift exact supported leaf functions
         run: |
+          set -euo pipefail
           python3 decomp/reconstruction/leaf/lift.py --elf "$RUNNER_TEMP/leaf-input/libgrowtopia.so" --out "$RUNNER_TEMP/leaf-source" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build generated C++ and test fixtures
         run: |
+          set -euo pipefail
           cmake -S "$RUNNER_TEMP/leaf-source" -B "$RUNNER_TEMP/leaf-build" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/leaf-build" --parallel 2
           ctest --test-dir "$RUNNER_TEMP/leaf-build" --output-on-failure | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Independently execute original leaf instructions under AArch64 emulation
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/leaf-oracle-venv"
+          "$RUNNER_TEMP/leaf-oracle-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/leaf-oracle-venv/bin/python" decomp/reconstruction/leaf/oracle.py "$RUNNER_TEMP/leaf-source" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Preserve generated source even if build fails
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gt403-leaf-source
+          name: gt403-leaf-source-v2
           path: ${{ runner.temp }}/leaf-source/
           if-no-files-found: error
           retention-days: 30
