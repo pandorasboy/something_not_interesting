@@ -83,6 +83,19 @@ def decode(w):
     key=w&0xbffffc00
     if key in (0x0e617800,0x0e616800):
         return ("fp_resize",rd,rn,0,64 if key==0x0e617800 else 32,bool(w&(1<<30)))
+    # Indexed FMUL/FMLA/FMLS (ordinary FP32/64 only). H:L encode
+    # the S-lane index; D lanes use H only, L=1 is reserved. M is
+    # the high register-number bit for these 32/64-bit forms.
+    key=w&0xaf80f400
+    indexed={0x0f809000:"mul",0x0f801000:"mla",0x0f805000:"mls"}
+    if key in indexed:
+        scalar=bool(w&(1<<28));q=bool(w&(1<<30))
+        if scalar and not q or not scalar and width==64 and not q:return None
+        low=(w>>21)&1;high=(w>>11)&1
+        if width==64 and low:return None
+        lane=high if width==64 else (high<<1)|low
+        total=width if scalar else 128 if q else 64
+        return ("fp_indexed",rd,rn,rm,width,indexed[key],lane,total)
     # Advanced SIMD three-same floating instructions. The size bit selects
     # FP32/64; U and the other size bit select the operation.
     key=w&0xbfa0fc00
@@ -108,6 +121,11 @@ def lanes(value,width,total):
 def check_input(op,vread,nzcv,condition):
     kind,rd,rn,rm,width,*extra=op
     if kind in ("fp_select","fp_from_int","fp_lane_from_int"):return True
+    if kind=="fp_indexed":
+        mode,index,total=extra
+        mask=(1<<width)-1
+        if not finite_normal_or_zero((vread(rm)>>(index*width))&mask,width):return False
+        return all(finite_normal_or_zero(x,width) for reg in ([rn] if mode=="mul" else [rn,rd]) for x in lanes(vread(reg),width,total))
     if kind=="fp_resize":
         high=extra[0]
         if width==64:return all(finite_normal_or_zero(x,32) for x in lanes(vread(rn)>>(64 if high else 0),32,64))
@@ -128,7 +146,7 @@ def check_output(op,vread,fpsr):
     if kind=="fp_resize":
         if width==64:return all(finite_normal_or_zero(x,64) for x in lanes(vread(rd),64,128))
         return all(finite_normal_or_zero(x,32) for x in lanes(vread(rd)>>(64 if extra[0] else 0),32,64))
-    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt","fp_lane_from_int","fp_round") else width
+    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt","fp_lane_from_int","fp_round","fp_indexed") else width
     return all(finite_normal_or_zero(x,width) for x in lanes(vread(rd),width,total))
 
 def vectors(seed):
@@ -150,6 +168,7 @@ def emit(op):
     if kind=="fp_convert":return f"fp_convert(r,{rd},{rn},{width});"
     if kind in ("fp_lane_to_int","fp_lane_from_int"):return f"{kind}(r,{rd},{rn},{width},{boolean(extra[0])},{extra[1]});"
     if kind=="fp_resize":return f"fp_resize(r,{rd},{rn},{width},{boolean(extra[0])});"
+    if kind=="fp_indexed":return f"fp_indexed(r,{rd},{rn},{rm},{width},{extra[1]},{extra[2]},{('mul','mla','mls').index(extra[0])});"
     if kind=="fp_round":return f"fp_round(r,{rd},{rn},{width},{ROUND.index(extra[0])},{boolean(extra[1])},{extra[2]});"
     if kind=="fp_to_int_round":return f"fp_to_int(r,{rd},{rn},{width},{extra[0]},{boolean(extra[1])},{ROUND.index(extra[2])});"
     if kind=="fp_lane_to_int_round":return f"fp_lane_to_int(r,{rd},{rn},{width},{boolean(extra[0])},{extra[2]},{ROUND.index(extra[1])});"
@@ -231,6 +250,18 @@ inline void fp_fused(Registers& r,unsigned d,unsigned n,unsigned m,unsigned a,un
     for(unsigned i=0;i<total/bits;++i) {
         auto x=vlane(r.v[n],bits,i),y=vlane(r.v[m],bits,i),z=vlane(r.v[a],bits,i);
         vputlane(out,bits,i,bits==32?fp_fused_lane<float>(r,x,y,z,neg_prod,neg_add):fp_fused_lane<double>(r,x,y,z,neg_prod,neg_add));
+    }
+    r.v[d]=out;
+}
+inline void fp_indexed(Registers& r,unsigned d,unsigned n,unsigned m,unsigned bits,unsigned index,unsigned total,unsigned mode) {
+    V128 out{};
+    const auto b=vlane(r.v[m],bits,index);
+    for(unsigned i=0;i<total/bits;++i) {
+        const auto a=vlane(r.v[n],bits,i),c=vlane(r.v[d],bits,i);
+        std::uint64_t value;
+        if(mode==0)value=bits==32?fp_binary_lane<float>(r,a,b,0):fp_binary_lane<double>(r,a,b,0);
+        else value=bits==32?fp_fused_lane<float>(r,a,b,c,mode==2,false):fp_fused_lane<double>(r,a,b,c,mode==2,false);
+        vputlane(out,bits,i,value);
     }
     r.v[d]=out;
 }
@@ -401,3 +432,23 @@ def self_test():
     assert decode(0x7e61b862)==("fp_lane_to_int_round",2,3,0,64,True,"minus",64)
     assert decode(0x0e619820) is None # Reserved single D vector lane.
     assert decode(0x1e21b820) is None # Reserved scalar without Q.
+
+    # Independently assembled/disassembled indexed FP forms.
+    assert decode(0x0f809020)==("fp_indexed",0,1,0,32,"mul",0,64)
+    assert decode(0x4fb49862)==("fp_indexed",2,3,20,32,"mul",3,128)
+    assert decode(0x4fdf98a4)==("fp_indexed",4,5,31,64,"mul",1,128)
+    assert decode(0x5f8898e6)==("fp_indexed",6,7,8,32,"mul",2,32)
+    assert decode(0x5fcb9949)==("fp_indexed",9,10,11,64,"mul",1,64)
+    assert decode(0x0f801020)==("fp_indexed",0,1,0,32,"mla",0,64)
+    assert decode(0x4fb41862)==("fp_indexed",2,3,20,32,"mla",3,128)
+    assert decode(0x4fdf18a4)==("fp_indexed",4,5,31,64,"mla",1,128)
+    assert decode(0x5f8818e6)==("fp_indexed",6,7,8,32,"mla",2,32)
+    assert decode(0x5fcb1949)==("fp_indexed",9,10,11,64,"mla",1,64)
+    assert decode(0x0f805020)==("fp_indexed",0,1,0,32,"mls",0,64)
+    assert decode(0x4fb45862)==("fp_indexed",2,3,20,32,"mls",3,128)
+    assert decode(0x4fdf58a4)==("fp_indexed",4,5,31,64,"mls",1,128)
+    assert decode(0x5f8858e6)==("fp_indexed",6,7,8,32,"mls",2,32)
+    assert decode(0x5fcb5949)==("fp_indexed",9,10,11,64,"mls",1,64)
+    assert decode(0x0fdf98a4) is None
+    assert decode(0x4fff98a4) is None
+    assert decode(0x1f8898e6) is None

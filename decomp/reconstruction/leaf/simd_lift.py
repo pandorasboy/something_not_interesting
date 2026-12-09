@@ -134,6 +134,14 @@ def decode(word):
         size=8<<((word>>22)&3)
         if size!=64:return ("v_multiply",rd,rn,rm,total,size,multiply[key])
         return None
+    # Three-different widening arithmetic: add/sub long and add/sub wide.
+    # Q selects the high 64-bit half of narrow operands; U selects unsigned.
+    # Reserved size=11 has no 128-bit integer lane form.
+    key=word&0x9f20fc00
+    if key in (0x0e200000,0x0e201000,0x0e202000,0x0e203000):
+        size=8<<((word>>22)&3)
+        if size==64:return None
+        return ("v_wide_arithmetic",rd,rn,rm,128,size,not bool(word&(1<<29)),q,bool(key&0x2000),bool(key&0x1000))
     # SSHLL/USHLL and their upper-half variants: immh:immb encodes
     # source width plus shift. The entire result is 128 bits.
     if word&0x9f80fc00==0x0f00a400:
@@ -239,6 +247,17 @@ def execute(op,r,v,load,store,extended):
             if mode=="mla":product=getlane(v[rd],bits,i)+product
             elif mode=="mls":product=getlane(v[rd],bits,i)-product
             value|=(product&lm)<<(i*bits)
+    elif kind=="v_wide_arithmetic":
+        bits,sign,high,sub,wide=extra
+        value=0
+        for i in range(64//bits):
+            j=i+(64//bits if high else 0)
+            a=getlane(v[rn],2*bits,i) if wide else getlane(v[rn],bits,j)
+            b=getlane(v[imm],bits,j)
+            if sign:
+                if not wide:a=signed(a,bits)
+                b=signed(b,bits)
+            value|=((a-b if sub else a+b)&((1<<(2*bits))-1))<<(2*bits*i)
     elif kind=="v_widen":
         bits,sign,high=extra
         value=0
@@ -282,6 +301,8 @@ def emit(op):
         return f"vlane_arithmetic(r,{rd},{rn},{imm},{width},{extra[0]},{b(extra[1])});"
     if kind=="v_multiply":
         return f"vlane_multiply(r,{rd},{rn},{imm},{width},{extra[0]},{('mul','mla','mls').index(extra[1])});"
+    if kind=="v_wide_arithmetic":
+        return f"vwide_arithmetic(r,{rd},{rn},{imm},{extra[0]},{b(extra[1])},{b(extra[2])},{b(extra[3])},{b(extra[4])});"
     if kind=="v_widen":
         return f"vwiden(r,{rd},{rn},{imm},{extra[0]},{b(extra[1])},{b(extra[2])});"
     if kind=="v_narrow":
@@ -372,6 +393,20 @@ inline void vlane_multiply(Registers& r,unsigned rd,unsigned rn,unsigned rm,unsi
     }
     r.v[rd]=out;
 }
+inline void vwide_arithmetic(Registers& r,unsigned rd,unsigned rn,unsigned rm,unsigned bits,bool sign,bool high,bool sub,bool wide) {
+    V128 out{};
+    for(unsigned i=0;i<64/bits;++i) {
+        const auto j=i+(high?64/bits:0);
+        auto a=wide?vlane(r.v[rn],2*bits,i):vlane(r.v[rn],bits,j);
+        auto b=vlane(r.v[rm],bits,j);
+        if(sign) {
+            if(!wide)a=sext(a,bits);
+            b=sext(b,bits);
+        }
+        vputlane(out,2*bits,i,sub?a-b:a+b);
+    }
+    r.v[rd]=out;
+}
 inline void vwiden(Registers& r,unsigned rd,unsigned rn,unsigned shift,unsigned bits,bool sign,bool high) {
     V128 out{};
     for(unsigned i=0;i<64/bits;++i) {
@@ -457,6 +492,18 @@ def self_test():
     assert decode(0x0e612820)==("v_narrow",0,1,0,64,16,False)
     assert decode(0x4ea12820)==("v_narrow",0,1,0,128,32,True)
     assert decode(0x4ee12820) is None
+    # Independently assembled/disassembled in this batch.
+    assert decode(0x2e601020)==("v_wide_arithmetic",0,1,0,128,16,False,False,False,True)
+    assert decode(0x6e641062)==("v_wide_arithmetic",2,3,4,128,16,False,True,False,True)
+    assert decode(0x0e2710c5)==("v_wide_arithmetic",5,6,7,128,8,True,False,False,True)
+    assert decode(0x4eaa1128)==("v_wide_arithmetic",8,9,10,128,32,True,True,False,True)
+    assert decode(0x2ead318b)==("v_wide_arithmetic",11,12,13,128,32,False,False,True,True)
+    assert decode(0x4e3031ee)==("v_wide_arithmetic",14,15,16,128,8,True,True,True,True)
+    assert decode(0x2e220020)==("v_wide_arithmetic",0,1,2,128,8,False,False,False,False)
+    assert decode(0x4e650083)==("v_wide_arithmetic",3,4,5,128,16,True,True,False,False)
+    assert decode(0x2ea820e6)==("v_wide_arithmetic",6,7,8,128,32,False,False,True,False)
+    assert decode(0x4e2b2149)==("v_wide_arithmetic",9,10,11,128,8,True,True,True,False)
+    assert decode(0x2ee01020) is None
     def no_memory(*args):raise AssertionError("unexpected memory access")
     v=[0]*32
     r=[0]*33
@@ -469,5 +516,10 @@ def self_test():
     assert v[0]==0xffffffffffff800000007fff00000001
     v[0]=0x123456789abcdef0|(0xfedcba9876543210<<64)
     execute(decode(0x4ea12800),r,v,no_memory,no_memory,no_memory)
-    assert v[0]==0x765432109abcdef0123456789abcdef0
+    assert v[0]==0x765432109abcdef0123456789abcdef
+    # Alias rd==rm. Narrow input lanes are read from the old value.
+    v[0]=0xffff000180007fff|(MASK<<64)
+    v[1]=repeat(0xffffffff,32,128)
+    execute(decode(0x2e601020),r,v,no_memory,no_memory,no_memory)
+    assert v[0]==0x0000fffe0000000000007fff00007ffe0
     assert decode(0x1e222820) is None # FADD deliberately excluded
