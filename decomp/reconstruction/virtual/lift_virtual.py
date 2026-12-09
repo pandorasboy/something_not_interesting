@@ -157,7 +157,7 @@ def decode_root(va,words,table,available):
             kind,rd,rn,imm,width,*extra=op
             if kind in lift.BRANCHES:return None,"nonlinear_root"
             if kind in ("load","acquireload"):
-                setreg(rd,load_value(known.get(rn),imm,extra[1] if kind=="acquireload" else width))
+                setreg(rd,load_value(known.get(rn),imm,extra[0] if kind=="acquireload" else width))
             elif kind=="loadpair":
                 base=known.get(rn)
                 a,b=load_value(base,imm,width),load_value(base,imm+width//8,width)
