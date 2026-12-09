@@ -146,6 +146,8 @@ def decode(word):
     acquire_loads={
         0x08dffc00:(8,32,False),0x48dffc00:(16,32,False),
         0x88dffc00:(32,32,False),0xc8dffc00:(64,64,False),
+        0x085f7c00:(8,32,True),0x485f7c00:(16,32,True),
+        0x885f7c00:(32,32,True),0xc85f7c00:(64,64,True),
         0x085ffc00:(8,32,True),0x485ffc00:(16,32,True),
         0x885ffc00:(32,32,True),0xc85ffc00:(64,64,True),
     }.get(word & 0xfffffc00)
@@ -1134,6 +1136,8 @@ def self_test():
     assert decode(0xd53bd048) == ("sysread",8,33,0,64)  # MRS x8,TPIDR_EL0
     assert decode(0xd51bd048) is None  # MSR TPIDR_EL0 remains unsupported
     assert decode(0xc85ffd00) == ("acquireload",0,8,0,64,64,True)
+    assert decode(0x885f7d09) == ("acquireload",9,8,0,32,32,True)
+    assert decode(0xc85f7d09) == ("acquireload",9,8,0,64,64,True)
     assert decode(0x08dffc00) == ("acquireload",0,0,0,32,8,False)
     assert decode(0xc8007c00) is None  # constrained-unpredictable status/base overlap
     assert decode(0xc809fd1f) == ("exclusive_store",9,8,31,64)
