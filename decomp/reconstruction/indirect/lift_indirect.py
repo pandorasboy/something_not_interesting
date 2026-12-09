@@ -39,6 +39,8 @@ SIMD_ONLY={"v_const","v_dup_gp","v_dup_lane","v_gp","v_insert","v_lane","v_logic
     "v_scalar","v_multiply","v_narrow","v_wide_arithmetic","v_widen",
     "fp_bin","fp_ccmp","fp_cmp","fp_convert","fp_fma","fp_indexed","fp_lane_to_int",
     "fp_lane_to_int_round","fp_lane_from_int","fp_resize","fp_round","fp_select","fp_sqrt"}
+# In skipped forward-branch blocks these ops cannot manufacture GP/relocation/spill provenance.
+PROVENANCE_NONCREATING=(GP_WRITES | (SIMD_ONLY-{"fp_lane_to_int","fp_lane_to_int_round"}) | {"nop","ccmp"})
 
 def decode_root(va,words,slots,available,diagnostic=None):
     known={31:("number",0),32:("stack",0)}
@@ -107,16 +109,41 @@ def decode_root(va,words,slots,available,diagnostic=None):
             used[value[1]]=slot;targets.add(target);sites+=1;after_call()
         elif w&0xfc000000 in (0x94000000,0x14000000):
             target=pc+4*lift.sign_value(w&0x3ffffff,26)
-            if va<=target<va+len(words)*4:return fail("internal_branch_or_call",target_va=target)
-            if target not in available:return fail("direct_target_not_closed",target_va=target)
-            op=("call" if w&0xfc000000==0x94000000 else "tail",0,0,target,64)
-            targets.add(target);after_call()
+            inside=va<=target<va+len(words)*4
+            if w&0xfc000000==0x14000000 and inside:
+                op=lift.decode(w)
+                if op is None:return fail("unsupported_word")
+            else:
+                if w&0xfc000000==0x94000000 and inside:return fail("internal_branch_or_call",target_va=target)
+                if target not in available:return fail("direct_target_not_closed",target_va=target)
+                op=("call" if w&0xfc000000==0x94000000 else "tail",0,0,target,64)
+                targets.add(target);after_call()
         else:
             op=lift.decode(w)
             if op is None:op=fp.decode(w)
             if op is None:return fail("unsupported_word")
             kind,rd,rn,imm,width,*extra=op
-            if kind in lift.BRANCHES:return fail("nonlinear_root")
+            if kind in lift.BRANCHES:
+                # Acyclic forward branches are safe only when every skipped
+                # instruction cannot create GP, relocation, or spill provenance.
+                # Sequentially applying skipped invalidations is a conservative merge.
+                target_index=i+imm
+                if target_index<=i or target_index>=len(words):
+                    return fail("nonlinear_root",target_index=target_index)
+                for j in range(i+1,target_index):
+                    skipped=words[j]
+                    if skipped&0xfc000000==0x94000000:
+                        return fail("branch_skips_direct_call",skip_index=j,skip_word=f"{skipped:08x}")
+                    if skipped&0xfffffc1f in (0xd61f0000,0xd63f0000):
+                        return fail("branch_skips_indirect_call",skip_index=j,skip_word=f"{skipped:08x}")
+                    if skipped&0xfc000000==0x14000000:
+                        skip_target=va+j*4+4*lift.sign_value(skipped&0x3ffffff,26)
+                        if not va<=skip_target<va+len(words)*4:
+                            return fail("branch_skips_external_tail",skip_index=j,skip_target_va=skip_target)
+                    skipped_op=lift.decode(skipped)
+                    if skipped_op is None:skipped_op=fp.decode(skipped)
+                    if skipped_op is None or (skipped_op[0] not in PROVENANCE_NONCREATING and skipped_op[0] not in lift.BRANCHES):
+                        return fail("branch_skips_provenance_producer",skip_index=j,skip_word=f"{skipped:08x}")
             if kind=="pcaddr":setreg(rd,("image",((pc&~4095) if extra[0] else pc)+imm))
             elif kind in ("add","sub","move"):
                 value=known.get(rn)
@@ -257,6 +284,13 @@ def self_test():
     assert row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
     assert decode_root(0x1000,[0x90000008,0xf9400508,0xd2800008,0xd61f0100],slots,{0x2000:target})[1]=="unproven_indirect_register"
     assert decode_root(0x1000,[0x90000008,0xf9400508,0xd61f0100],{}, {0x2000:target})[1]=="unproven_indirect_register"
+    # TBZ x0,#0,+8 skips a NOP on one input; x8's relocation proof survives.
+    row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd503201f,0xd61f0100],slots,{0x2000:target})
+    assert reason is None and row["ops"][2][0]=="testbranch"
+    assert row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
+    # A skipped MOVZ can create a value on only one path, so reject it.
+    row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd2800029,0xd61f0100],slots,{0x2000:target})
+    assert reason=="branch_skips_provenance_producer"
 
     # Exact original encoding fixtures: flag-only compare must not
     # invalidate x8, flag-setting writes to x8 must. Stack spill/reload
