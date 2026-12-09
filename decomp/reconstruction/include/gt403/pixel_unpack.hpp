@@ -32,7 +32,8 @@ struct PixelUnpackModel {
         // 16-bit pair forms load both components before writing; byte
         // forms interleave the first output and second input read.
         auto a=component(m,src,bytes,kind,s);
-        float b;
+        if(bytes!=1&&bytes!=2)throw std::runtime_error("unsupported component width");
+        float b=0;
         if(bytes==2)b=component(m,src+2,2,kind,s);
         write(m,dst,a);
         if(bytes==1)b=component(m,src+1,1,kind,s);
