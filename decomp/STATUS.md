@@ -514,3 +514,27 @@ Next work: inspect the 1,540 skipped provenance producers and 797 unproven indir
 A local analysis of all 4,508 records in artifact 16314294600 confirms the remaining provenance blockers are not a single decoder omission. Among 1,540 `branch_skips_provenance_producer` records, the skipped block creates 1,525 new register facts: 1,002 numeric constants, 414 image-relative addresses, and 109 stack-relative facts; 15 additional cases create stack-spill facts. The most frequent exact skipped words include `321b03e0` (184), `52851708` (150), `52800020` (105), `aa1f03e8` (95), and `528387c8` (43). These are path-specific GP/stack facts, so the conservative rejection remains appropriate; no generic invalidation-only relaxation was made.
 
 The 797 `unproven_indirect_register` records are dominated by x1 (311), x2 (165), x8 (154), and x9 (57). Their recorded abstract states contain only number/stack facts (726), number facts (46), or image/number/stack facts (25); none contains an exact relocation-slot fact. Representative roots include JNI environment/function-table dispatches and stack-backed function pointers. These are not eligible under the exact relocation-backed indirect-target contract. Keep them rejected rather than substituting ABI assumptions or arbitrary pointer targets.
+
+
+## Whole-catalog checkpoint — 2026-12-09
+
+Verified against branch head `d289515f00469ab68618cd99fd09d5b64e32624f`, successful whole-native catalog workflow run `48393821722` (run 44), artifact `16327758984` (`gt403-native-catalog`, 6,116,964 bytes; GitHub artifact digest `sha256:387d4076ca33100b2fd541e0a9693025a1a0f3aeec0b9963ce0fc59073af00c6)). The catalog reports the required ELF SHA-256 exactly. Semantic regression workflow run `48393821691` (run 164) also succeeded.
+
+### Verified counts
+
+- Native .text entries: 57,572; distinct defined dynamic starts: 48,120.
+- Machine-effect lifts: 15,186; unique modeled dynamic starts across all model classes: 15,346 / 48,120 (31.89%). Unique modeled entries before address deduplication: 15,357.
+- Independent machine oracle: 14,511 models passed both native cases (29,022 cases); compiled/native oracle total: 29,198 cases. These are execution-model checks, not whole-application tests.
+- Named semantic models excluding the separately classified standard-library helpers: 1,372 / 48,120 (2.85%). Semantic models including 3,422 standard-library helper models: 4,794. Semantic models overlap machine models and are not additive.
+- Closed-call machine lifts: 4,924, including 4,430 local-binding models; their dependency closure is conditional on exact explicit local JUMP_SLOT binding.
+- Guarded FP machine models: 518. SIMD machine models: 419; cyclic machine models: 357; PC-relative machine models: 903.
+- Immutable-data-backed models: 122. Virtual primary-vtable models: 6, retained as conditional evidence, not unconditional ABI coverage.
+- Exact dynamic relocation records: 115,391; exact function relocation slots: 89,507.
+
+### Inventory triage from the same exact-ELF catalog
+
+The full 57,572-entry inventory is classified. Of 42,215 entries without either machine or semantic model, routes are: 9,441 boundary/type review; 10,563 named semantic recovery; 29,934 dependency/type recovery; 1,801 complex manual/CFG recovery; 1,039 small instruction-extension candidates; and 4,794 semantic ABI review (the route groups overlap as designed). Unsupported-word classification identifies 18,055 unmodeled entries with unsupported instruction evidence, including direct calls, indirect calls/jumps and FP/SIMD compute. There are 564 repeated exact supported patterns covering 7,588 entries; pattern identity is only a lifting candidate and does not prove common source types or ABI.
+
+### Scope and next work
+
+The 31.89% figure is deduplicated modeled dynamic-entry coverage, not source-code completeness. The 1,372 named semantic models are only 2.85% of dynamic starts. No full native ABI integration, JNI compatibility, or complete application runtime equivalence is established. Continue with the 1,039 small instruction-extension candidates and highest-frequency exact unsupported FP/SIMD and call patterns, but only promote new models after exact native differential replay and independent compiled-C++ checks. Preserve boundary/type-review and dependency blockers rather than inferring declarations from symbol spelling.
