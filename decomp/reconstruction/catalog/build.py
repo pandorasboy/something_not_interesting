@@ -157,8 +157,10 @@ def verify_indirect(data,indirect,text,native,image_base):
         if row["kind"]=="plt":
             stub=stubs.get(va)
             assert stub is not None
-            for key in ("size","words","ops","targets","got_slot","relocation_symbol_index"):
+            for key in ("size","words","targets","got_slot","relocation_symbol_index"):
                 assert row[key]==stub[key],(va,key)
+            # JSON manifests serialize operation tuples as arrays.
+            assert row["ops"]==json.loads(json.dumps(stub["ops"])),(va,"ops")
             continue
         assert row["kind"] in ("text","eh_frame","indirect")
         assert va+image_base in native
