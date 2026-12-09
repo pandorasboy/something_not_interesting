@@ -465,6 +465,7 @@ def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_secti
         if i+1<len(ordered) and ordered[i+1]<va+size:continue
         off=text[4]+va-text[3]
         words=struct.unpack_from("<"+"I"*(size//4),data,off)
+        if not any(w&0xfffffc1f in (0xd61f0000,0xd63f0000) for w in words):continue
         for index,word in enumerate(words):
             if word&0xfc000000 not in (0x94000000,0x14000000):continue
             target=va+index*4+4*lift.sign_value(word&0x3ffffff,26)
@@ -476,7 +477,6 @@ def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_secti
             if len(item["sites"])<8:
                 item["sites"].append(dict(root_va=va,instruction_va=va+index*4,
                     control_flow=flow,word=f"{word:08x}"))
-        if not any(w&0xfffffc1f in (0xd61f0000,0xd63f0000) for w in words):continue
         indirect_roots+=1
         diagnostic={}
         row,reason=decode_root(va,words,slots,available,diagnostic)
