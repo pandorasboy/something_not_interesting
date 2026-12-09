@@ -647,9 +647,13 @@ def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,ba
         test_available=dict(base_available);test_available.update(verified);test_available[va]=row
         cases=[];failure=None
         for seed in (0,1):
-            fixture,reason=calls.native_case(va,test_available,seed)
+            case_diagnostic={}
+            fixture,reason=calls.native_case(va,test_available,seed,diagnostic=case_diagnostic)
             if reason:
-                failure=reason;break
+                failure=reason
+                next(record for record in records if record["va"]==va).update(
+                    native_failure=dict(seed=seed,reason=reason,diagnostic=case_diagnostic))
+                break
             cases.append(fixture)
         if failure is not None:
             native_rejected[failure]+=1
@@ -826,9 +830,13 @@ def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejectio
         test_available[va]=row
         cases=[];failure=None
         for seed in (0,1):
-            fixture,reason=calls.native_case(va,test_available,seed)
+            case_diagnostic={}
+            fixture,reason=calls.native_case(va,test_available,seed,diagnostic=case_diagnostic)
             if reason:
-                failure=reason;break
+                failure=reason
+                next(item for item in records if item["va"]==va).update(
+                    native_failure=dict(seed=seed,reason=reason,diagnostic=case_diagnostic))
+                break
             cases.append(fixture)
         if failure is not None:
             native_rejected[failure]+=1
