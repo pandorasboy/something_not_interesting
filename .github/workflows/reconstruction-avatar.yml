@@ -3,6 +3,7 @@ on:
   push:
     branches: [decomp-4.03]
     paths:
+      - 'decomp/reconstruction/catalog/semantic-addresses.tsv'
       - 'decomp/reconstruction/semantic/avatar_bulk.py'
       - 'decomp/reconstruction/include/gt403/avatar_properties.hpp'
       - 'decomp/reconstruction/tests/avatar_properties.cpp'
@@ -42,6 +43,7 @@ jobs:
             --leaf "$RUNNER_TEMP/avatar-input/leaf" \
             --catalog "$RUNNER_TEMP/avatar-input/catalog" \
             --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --verify-promoted \
             --out "$RUNNER_TEMP/avatar-output" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compile named C++ policy and replay independent native results
         run: |
