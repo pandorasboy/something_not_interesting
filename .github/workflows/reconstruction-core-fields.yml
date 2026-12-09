@@ -47,7 +47,7 @@ jobs:
             --leaf "$RUNNER_TEMP/core-input/leaf" \
             --catalog "$RUNNER_TEMP/core-input/catalog" \
             --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
-            --mode "$MODE" --out "$RUNNER_TEMP/core-output" | tee -a "$GITHUB_STEP_SUMMARY"
+            --mode "$MODE" --verify-promoted --out "$RUNNER_TEMP/core-output" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Replay original captured native results against C++
         run: |
           set -euo pipefail

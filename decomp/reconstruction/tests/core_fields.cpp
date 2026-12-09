@@ -5,6 +5,22 @@
 #include <set>
 #include <string>
 using namespace gt403::core_fields;
+struct FixtureMemory final : Memory {
+    Bytes writes;
+    Word load(Word address,unsigned size) const override {
+        Word value=0;
+        for(unsigned i=0;i<size;++i) {
+            const Word a=address+i;
+            const auto it=writes.find(a);
+            const auto b=it==writes.end()?static_cast<std::uint8_t>(a^(a>>8)^0x5a):it->second;
+            value|=Word(b)<<(8*i);
+        }
+        return value;
+    }
+    void store(Word address,unsigned size,Word value) override {
+        for(unsigned i=0;i<size;++i) writes[address+i]=static_cast<std::uint8_t>(value>>(8*i));
+    }
+};
 static const Model models[]={
 #include "core-fields.inc"
 };
@@ -38,7 +54,7 @@ int main(int argc,char** argv) {
             }
             const auto it=std::lower_bound(std::begin(models),std::end(models),va,[](const Model& m,Word a){return m.va<a;});
             if(it==std::end(models)||it->va!=va)throw std::runtime_error("unknown address");
-            Memory mem;
+            FixtureMemory mem;
             if(mode=="read") {
                 if(it->read(mem,owner,arg)!=expected)throw std::runtime_error(std::string(it->name)+": return mismatch");
             } else it->write(mem,owner,arg,vector);

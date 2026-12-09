@@ -12,20 +12,9 @@ enum class Rule { load, address, float_load, pointer_offset, bit, equal, unequal
                   mask_nonzero, constant, store_arg, clear, bool_store, float_store,
                   store_constant, add, sub, arg_add, arg_or, arg_bic, arg_xor, copy };
 struct Memory {
-    Bytes writes;
-    Word load(Word address,unsigned size) const {
-        Word value=0;
-        for(unsigned i=0;i<size;++i) {
-            const Word a=address+i;
-            const auto it=writes.find(a);
-            const auto b=it==writes.end()?static_cast<std::uint8_t>(a^(a>>8)^0x5a):it->second;
-            value|=Word(b)<<(8*i);
-        }
-        return value;
-    }
-    void store(Word address,unsigned size,Word value) {
-        for(unsigned i=0;i<size;++i) writes[address+i]=static_cast<std::uint8_t>(value>>(8*i));
-    }
+    virtual ~Memory()=default;
+    virtual Word load(Word address,unsigned size) const=0;
+    virtual void store(Word address,unsigned size,Word value)=0;
 };
 struct Model {
     Word va;
