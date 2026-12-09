@@ -678,7 +678,7 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None, code_bas
                 pc = i + imm
             continue
         x = reg(rn)
-        address = (x + imm) & MASK
+        address = (x + (0 if kind=="exclusive_store" else imm)) & MASK
         def store_value(a, bits, value):
             nonlocal reservation
             size=bits//8
