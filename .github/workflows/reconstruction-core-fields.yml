@@ -1,0 +1,65 @@
+name: Core field semantic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/core_fields.py'
+      - 'decomp/reconstruction/include/gt403/core_fields.hpp'
+      - 'decomp/reconstruction/tests/core_fields.cpp'
+      - 'decomp/reconstruction/catalog/semantic-addresses.tsv'
+      - '.github/workflows/reconstruction-core-fields.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  fields:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [read, write]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16282161587'
+          run-id: '48298697199'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/core-input/leaf
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16289098115'
+          run-id: '48313730023'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/core-input/catalog
+          merge-multiple: true
+      - name: Recover exact named field patterns
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/semantic/core_fields.py \
+            --leaf "$RUNNER_TEMP/core-input/leaf" \
+            --catalog "$RUNNER_TEMP/core-input/catalog" \
+            --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --mode "$MODE" --out "$RUNNER_TEMP/core-output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Replay original captured native results against C++
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include -I "$RUNNER_TEMP/core-output" \
+            decomp/reconstruction/tests/core_fields.cpp -o "$RUNNER_TEMP/core-test"
+          "$RUNNER_TEMP/core-test" "$RUNNER_TEMP/core-output/core-fields-fixtures.txt" \
+            | tee "$RUNNER_TEMP/core-output/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-core-fields-${{ matrix.mode }}
+          path: ${{ runner.temp }}/core-output/
+          if-no-files-found: error
+          retention-days: 30
