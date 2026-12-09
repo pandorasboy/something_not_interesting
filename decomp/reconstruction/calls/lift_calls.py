@@ -279,7 +279,7 @@ def native_case(va,available,seed,immutable_image=None,immutable_loads=()):
         value=bias+row["targets"][0]
         if address in got and got[address]!=value:raise AssertionError("conflicting GOT binding")
         got[address]=value
-    ids=[ac.UC_ARM64_REG_X0+i for i in range(29)]+[ac.UC_ARM64_REG_X29,ac.UC_ARM64_REG_X30,None,ac.UC_ARM64_REG_SP],ac.UC_ARM64_REG_TPIDR_EL0
+    ids=[ac.UC_ARM64_REG_X0+i for i in range(29)]+[ac.UC_ARM64_REG_X29,ac.UC_ARM64_REG_X30,None,ac.UC_ARM64_REG_SP,ac.UC_ARM64_REG_TPIDR_EL0]
     initial=[0x200000+i*0x10000+(0x100000000 if seed else 0)+((i*37+seed*127)&255) for i in range(34)]
     initial[30]=STOP
     initial[31]=0

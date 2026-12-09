@@ -447,3 +447,5 @@ Leaf workflow 48351146107 succeeded after correcting the generated fixture's exp
 ### Closed-call input retention correction
 
 The first attempt to advance calls to expanded leaf artifact 16308453660 failed its intentional prior-root eligibility assertion. The expanded leaf batch contains dependencies that previously passed only in complete calling context (including zero/one standalone cases); `calls.collect` correctly refuses to treat incomplete standalone leaf rows as available closed dependencies. Restored the calls scanner's pinned baseline leaf artifact 16300851094 / run 48334721725 while retaining current decoder, explicit TPIDR_EL0 fixture state, and previous verified calls artifact 16300419281. This preserves the earlier independently verified call-chain cases; the expanded leaf artifact remains valid for the whole catalog and standalone leaf coverage. Retry pending.
+
+The first calls/immutable-data replay attempt exposed a tuple-construction typo in the expanded Unicorn register-ID list (TPIDR_EL0 was outside the list). Corrected before accepting any output; no call or immutable-data models were promoted by that failed run. Retry follows.
