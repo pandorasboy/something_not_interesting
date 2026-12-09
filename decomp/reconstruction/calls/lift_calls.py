@@ -306,14 +306,15 @@ def native_case(va,available,seed,immutable_image=None,immutable_loads=()):
             got[address]=value
     # Explicit original relocation-backed indirect bindings are distinct
     # from synthetic object vptrs. Both are protected during native replay.
-    for slot in available[va].get("indirect_bindings",[]):
-        address=bias+slot["slot_va"]
-        value=bias+slot["target_va"]
-        span=set(range(address,address+8))
-        if virtual_bytes&span or any(address<a+8 and address+8>a and (address!=a or got[a]!=value) for a in got):
-            raise AssertionError("overlapping or conflicting indirect binding")
-        virtual_bytes.update(span)
-        got[address]=value
+    for row in rows:
+        for slot in row.get("indirect_bindings",[]):
+            address=bias+slot["slot_va"]
+            value=bias+slot["target_va"]
+            span=set(range(address,address+8))
+            if virtual_bytes&span or any(address<a+8 and address+8>a and (address!=a or got[a]!=value) for a in got):
+                raise AssertionError("overlapping or conflicting indirect binding")
+            virtual_bytes.update(span)
+            got[address]=value
     for address,value in got.items():
         for page in range(address&-PAGE,((address+7)&-PAGE)+PAGE,PAGE):map_page(page)
         u.mem_write(address,value.to_bytes(8,"little"))
