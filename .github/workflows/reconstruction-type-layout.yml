@@ -1,0 +1,40 @@
+name: RTTI and secondary vtable evidence
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/elf_data/type_layout.py'
+      - '.github/workflows/reconstruction-type-layout.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire exact authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/layout-input"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/layout-input/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/layout-input/libgrowtopia.so" | sha256sum -c -
+      - name: Extract exact RTTI and secondary vtable records
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/elf_data/type_layout.py \
+            --elf "$RUNNER_TEMP/layout-input/libgrowtopia.so" \
+            --out "$RUNNER_TEMP/type-layout" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-type-layout-evidence
+          path: ${{ runner.temp }}/type-layout/
+          if-no-files-found: error
+          retention-days: 30
