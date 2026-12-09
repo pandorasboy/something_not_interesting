@@ -56,7 +56,184 @@ def elf_sections(data):
             offset=section[4],size=section[5],entsize=section[9]))
     return result
 
-def target_context(data,text,symbols,target,sections):
+def read_uleb(data,offset,end):
+    value=0;shift=0
+    while offset<end and shift<=63:
+        byte=data[offset];offset+=1
+        value|=(byte&127)<<shift
+        if not byte&128:return value,offset
+        shift+=7
+    return None,offset
+
+def read_sleb(data,offset,end):
+    value=0;shift=0
+    while offset<end and shift<=63:
+        byte=data[offset];offset+=1
+        value|=(byte&127)<<shift
+        shift+=7
+        if not byte&128:
+            if byte&64:value-=1<<shift
+            return value,offset
+    return None,offset
+
+def read_eh_value(data,offset,end,encoding,section_va,relative):
+    start=offset;fmt=encoding&15
+    if fmt in (2,3,4,10,11,12):
+        width={2:2,3:4,4:8,10:2,11:4,12:8}[fmt]
+        if offset+width>end:return None,offset
+        value=int.from_bytes(data[offset:offset+width],"little",signed=fmt in (10,11,12))
+        offset+=width
+    elif fmt==1:
+        value,offset=read_uleb(data,offset,end)
+    elif fmt==9:
+        value,offset=read_sleb(data,offset,end)
+    elif fmt==0:
+        width=8
+        if offset+width>end:return None,offset
+        value=int.from_bytes(data[offset:offset+width],"little")
+        offset+=width
+    else:return None,offset
+    if value is None:return None,offset
+    application=encoding&0x70
+    if relative and application==0x10:value+=section_va+start
+    elif relative and application not in (0,0x10):return None,offset
+    if encoding&0x80:return None,offset
+    return value,offset
+
+def eh_frame_ranges(data,sections):
+    section=next((s for s in sections if s["name"]==".eh_frame"),None)
+    stats=dict(entries=0,cie_records=0,fde_records=0,decoded_fdes=0,
+        unsupported_cies=0,unsupported_fdes=0,malformed_entries=0)
+    if section is None:return [],stats
+    payload=data[section["offset"]:section["offset"]+section["size"]]
+    cies={};ranges=[];offset=0
+    while offset+4<=len(payload):
+        entry_start=offset
+        length=struct.unpack_from("<I",payload,offset)[0]
+        if length==0:
+            offset+=4
+            continue
+        if length==0xffffffff:
+            if offset+12>len(payload):
+                stats["malformed_entries"]+=1;break
+            length=struct.unpack_from("<Q",payload,offset+4)[0]
+            header_size=12;id_size=8
+        else:
+            header_size=4;id_size=4
+        end=entry_start+header_size+length
+        id_offset=entry_start+header_size
+        if end>len(payload) or id_offset+id_size>end:
+            stats["malformed_entries"]+=1;break
+        stats["entries"]+=1
+        identifier=int.from_bytes(payload[id_offset:id_offset+id_size],"little")
+        if identifier==0:
+            stats["cie_records"]+=1
+            cursor=id_offset+id_size
+            try:
+                version=payload[cursor];cursor+=1
+                aug_end=payload.index(b"\0",cursor,end)
+                augmentation=payload[cursor:aug_end].decode("ascii",errors="strict")
+                cursor=aug_end+1
+                if version==4:
+                    if cursor+2>end:raise ValueError("short version-4 CIE")
+                    address_size,segment_size=payload[cursor:cursor+2]
+                    cursor+=2
+                    if address_size!=8 or segment_size!=0:raise ValueError("unsupported CIE address size")
+                code_align,cursor=read_uleb(payload,cursor,end)
+                data_align,cursor=read_sleb(payload,cursor,end)
+                if code_align is None or data_align is None:raise ValueError("invalid CIE alignment")
+                if version==1:
+                    if cursor>=end:raise ValueError("short CIE return register")
+                    cursor+=1
+                else:
+                    return_register,cursor=read_uleb(payload,cursor,end)
+                    if return_register is None:raise ValueError("invalid CIE return register")
+                encoding=0
+                if augmentation.startswith("z"):
+                    aug_length,cursor=read_uleb(payload,cursor,end)
+                    if aug_length is None or cursor+aug_length>end:raise ValueError("invalid CIE augmentation length")
+                    aug_end=cursor+aug_length
+                    for marker in augmentation[1:]:
+                        if marker=="R":
+                            if cursor>=aug_end:raise ValueError("missing FDE pointer encoding")
+                            encoding=payload[cursor];cursor+=1
+                        elif marker=="L":
+                            if cursor>=aug_end:raise ValueError("missing LSDA encoding")
+                            cursor+=1
+                        elif marker=="P":
+                            if cursor>=aug_end:raise ValueError("missing personality encoding")
+                            personality_encoding=payload[cursor];cursor+=1
+                            personality,cursor=read_eh_value(payload,cursor,aug_end,personality_encoding,section["addr"],True)
+                        elif marker=="S":
+                            pass
+                        else:raise ValueError("unsupported CIE augmentation")
+                    cursor=aug_end
+                elif augmentation.startswith("eh"):
+                    cursor+=8
+                elif augmentation:
+                    raise ValueError("unsupported legacy CIE augmentation")
+                cies[entry_start]=dict(encoding=encoding,augmentation=augmentation)
+            except (IndexError,UnicodeError,ValueError,struct.error):
+                stats["unsupported_cies"]+=1
+        else:
+            stats["fde_records"]+=1
+            cie_offset=id_offset-identifier
+            cie=cies.get(cie_offset)
+            if cie is None:
+                stats["unsupported_fdes"]+=1
+            else:
+                cursor=id_offset+id_size
+                start,cursor=read_eh_value(payload,cursor,end,cie["encoding"],section["addr"],True)
+                size,cursor=read_eh_value(payload,cursor,end,cie["encoding"]&15,section["addr"],False)
+                if start is None or size is None or size<=0:
+                    stats["unsupported_fdes"]+=1
+                else:
+                    if cie["augmentation"].startswith("z"):
+                        aug_length,cursor=read_uleb(payload,cursor,end)
+                        if aug_length is None or cursor+aug_length>end:
+                            stats["unsupported_fdes"]+=1
+                            offset=end
+                            continue
+                    ranges.append(dict(start_va=start,size=size,cie_offset=cie_offset,
+                        pointer_encoding=cie["encoding"],augmentation=cie["augmentation"]))
+                    stats["decoded_fdes"]+=1
+        offset=end
+    return ranges,stats
+
+def plt_context(image,sections,target):
+    for section in sections:
+        if section["name"] not in (".plt",".plt.sec") or not (
+            section["addr"]<=target and target+16<=section["addr"]+section["size"]):
+            continue
+        off=section["offset"]+target-section["addr"]
+        words=list(struct.unpack_from("<IIII",image.data,off))
+        result=dict(section=section["name"],entry_offset=target-section["addr"],
+            words=[f"{word:08x}" for word in words],recognized_stub=False)
+        if words[3]!=0xd61f0220:return result
+        a,b,c=(lift.decode(word) for word in words[:3])
+        if not (a and b and c and a[:3]==("pcaddr",16,0) and a[4:]==(64,True)
+                and b[:3]==("load",17,16) and b[4:]==(64,)
+                and c==("add",16,16,b[3],64)):
+            return result
+        slot=(target&~4095)+a[3]+b[3]
+        relocs=image.reloc_by_offset.get(slot,[])
+        result.update(recognized_stub=True,got_slot=slot,relocation_count=len(relocs),
+            relocations=[])
+        for rel in relocs:
+            symbol=image.symbols[rel.symbol] if rel.symbol<len(image.symbols) else None
+            result["relocations"].append(dict(kind=rel.kind,addend=rel.addend,encoding=rel.encoding,
+                symbol_index=rel.symbol,symbol_name=symbol["name"] if symbol else None,
+                symbol_info=symbol["info"] if symbol else None,
+                symbol_binding=(symbol["info"]>>4) if symbol else None,
+                symbol_type=(symbol["info"]&15) if symbol else None,
+                symbol_section=symbol["section"] if symbol else None,
+                symbol_value=symbol["va"] if symbol else None,
+                symbol_size=symbol["size"] if symbol else None,
+                symbol_defined=bool(symbol and symbol["section"] not in (0,0xfff1,0xfff2))))
+        return result
+    return None
+
+def target_context(data,text,symbols,target,sections,image,fde_ranges):
     containing=[]
     for start,entries in symbols.items():
         for size,name in entries:
@@ -81,9 +258,16 @@ def target_context(data,text,symbols,target,sections):
         if not first_words:
             first_words=[f"{word:08x}" for word in words]
             first_classes=classes
+    matching_fdes=[dict(start_va=fde["start_va"],size=fde["size"],offset=target-fde["start_va"],
+        exact_start=target==fde["start_va"],augmentation=fde["augmentation"],
+        pointer_encoding=fde["pointer_encoding"]) for fde in fde_ranges
+        if fde["start_va"]<=target<fde["start_va"]+fde["size"]]
     return dict(target_in_text_section=in_text,
         target_executable_sections=section_context,
         target_containing_symbols=sorted(containing,key=lambda x:(x["start_va"],x["size"],x["name"])),
+        target_eh_frame_ranges=matching_fdes,
+        target_eh_frame_exact_start=any(fde["exact_start"] for fde in matching_fdes),
+        target_plt_binding=plt_context(image,sections,target),
         target_first_words=first_words,target_first_classes=first_classes)
 
 def decode_root(va,words,slots,available,diagnostic=None):
@@ -278,7 +462,8 @@ def generate(elf,leaf,previous,virtual,out):
     section_inventory=[{k:section[k] for k in ("name","type","flags","addr","offset","size","entsize")}
         for section in sections if section["flags"]&4 or section["name"] in
         (".eh_frame",".eh_frame_hdr",".ARM.exidx",".symtab",".dynsym")]
-    available,_,_=calls.collect(data,leaf,previous)
+    fde_ranges,fde_stats=eh_frame_ranges(data,sections)
+    available,_,call_report=calls.collect(data,leaf,previous)
     slots=slots_for(image,set(symbols))
     prior=set()
     for artifact in (leaf,previous,virtual):
@@ -307,7 +492,7 @@ def generate(elf,leaf,previous,virtual,out):
             if target_va is None and isinstance(binding,dict):
                 target_va=binding.get("target_va")
             if target_va is not None:
-                diagnostic.update(target_context(data,text,symbols,target_va,executable_sections))
+                diagnostic.update(target_context(data,text,symbols,target_va,executable_sections,image,fde_ranges))
                 diagnostic["target_is_exact_symbol_start"]=target_va in symbols
                 diagnostic["target_symbols"]=[dict(size=symbol_size,name=name)
                     for symbol_size,name in sorted(symbols.get(target_va,[]))]
@@ -341,7 +526,8 @@ def generate(elf,leaf,previous,virtual,out):
     if not accepted:
         (out/"empty-candidate-report.json").write_text(json.dumps(dict(elf_sha256=lift.SHA,
             exact_relocation_slots=len(slots),indirect_roots=indirect_roots,structurally_closed_roots=len(pending),
-            rejected=dict(rejected),skipped=dict(skips),section_inventory=section_inventory),indent=2))
+            rejected=dict(rejected),skipped=dict(skips),section_inventory=section_inventory,
+            eh_frame_stats=fde_stats,plt_resolution=call_report.get("plt_resolution",{})),indent=2))
         print("No complete relocation-backed indirect roots; diagnostic artifact only.")
         return
     needed=calls.write_cpp(out,available,accepted)
@@ -358,12 +544,28 @@ def generate(elf,leaf,previous,virtual,out):
 
 def self_test():
     sample=struct.pack("<II",0xd503201f,lift.RET)
+    test_sections=[dict(name=".text",type=1,flags=4,addr=0x2000,offset=0,size=8)]
+    test_fdes=[dict(start_va=0x2000,size=8,cie_offset=0,pointer_encoding=0x1b,augmentation="zR")]
     context=target_context(sample,(0,0,0,0x2000,0,8),{0x1ffc:[(12,"owner")]},0x2004,
-        [dict(name=".text",type=1,flags=4,addr=0x2000,offset=0,size=8)])
+        test_sections,None,test_fdes)
     assert context["target_in_text_section"]
     assert context["target_containing_symbols"]==[dict(start_va=0x1ffc,size=12,offset=8,name="owner")]
+    assert context["target_eh_frame_ranges"][0]["offset"]==4
+    assert not context["target_eh_frame_exact_start"]
     assert context["target_first_words"]==[f"{lift.RET:08x}"]
     assert context["target_first_classes"]==["return"]
+    cie_body=struct.pack("<I",0)+bytes((1,))+b"zR\\0"+bytes((1,0x78,30,1,0x1b))
+    cie=struct.pack("<I",len(cie_body))+cie_body
+    fde_offset=len(cie);id_offset=fde_offset+4
+    initial_offset=id_offset+4;section_va=0x1000
+    displacement=0x2000-(section_va+initial_offset)
+    fde_body=struct.pack("<IiiB",id_offset,displacement,0x20,0)
+    fde=struct.pack("<I",len(fde_body))+fde_body
+    eh_data=cie+fde
+    eh_section=[dict(name=".eh_frame",type=1,flags=2,addr=section_va,offset=0,size=len(eh_data))]
+    parsed,stats=eh_frame_ranges(eh_data,eh_section)
+    assert parsed==[dict(start_va=0x2000,size=0x20,cie_offset=0,pointer_encoding=0x1b,augmentation="zR")]
+    assert stats["decoded_fdes"]==1
     slots={0x1008:dict(slot_va=0x1008,target_va=0x2000)}
     target=dict(depth=0,expanded_instruction_bound=1,contains_internal_loop=False,contains_fp=False)
     # adrp x8, 0x1000; ldr x8,[x8,#8]; br x8
