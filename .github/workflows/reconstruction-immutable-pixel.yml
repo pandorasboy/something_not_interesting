@@ -1,0 +1,79 @@
+name: Immutable pixel named semantic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/immutable_fp_methods.py'
+      - 'decomp/reconstruction/include/gt403/immutable_fp_methods.hpp'
+      - 'decomp/reconstruction/include/gt403/pixel_unpack.hpp'
+      - 'decomp/reconstruction/tests/immutable_fp_methods.cpp'
+      - 'decomp/reconstruction/catalog/semantic-addresses.tsv'
+      - '.github/workflows/reconstruction-immutable-pixel.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  calls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire exact authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/fp-data-input"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/fp-data-input/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/fp-data-input/libgrowtopia.so" | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16300419281'
+          run-id: '48334428893'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fp-data-input/calls
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16300994304'
+          run-id: '48340380777'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fp-data-input/evidence
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16302912367'
+          run-id: '48340862263'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fp-data-input/catalog
+          merge-multiple: true
+      - name: Capture reviewed original immutable methods
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/fp-data-venv"
+          "$RUNNER_TEMP/fp-data-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/fp-data-venv/bin/python" decomp/reconstruction/semantic/immutable_fp_methods.py \
+            --elf "$RUNNER_TEMP/fp-data-input/libgrowtopia.so" \
+            --artifact "$RUNNER_TEMP/fp-data-input/calls" \
+            --data "$RUNNER_TEMP/fp-data-input/evidence" \
+            --catalog "$RUNNER_TEMP/fp-data-input/catalog" \
+            --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --group pixel --out "$RUNNER_TEMP/fp-data-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile named C++ contracts and compare native fixtures
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -frounding-math -ffp-contract=off -fno-fast-math -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include decomp/reconstruction/tests/immutable_fp_methods.cpp -o "$RUNNER_TEMP/immutable-test"
+          "$RUNNER_TEMP/immutable-test" "$RUNNER_TEMP/fp-data-source/semantic-fixtures.txt" pixel \
+            | tee "$RUNNER_TEMP/fp-data-source/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-immutable-pixel-candidates
+          path: ${{ runner.temp }}/fp-data-source/
+          if-no-files-found: error
+          retention-days: 30
