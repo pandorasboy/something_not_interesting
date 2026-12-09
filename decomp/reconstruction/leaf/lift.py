@@ -132,9 +132,17 @@ def decode(word):
             return ("divide", rd, rn, rm, width, key == 0x1ac00c00)
         if key in (0x1ac02000, 0x1ac02400, 0x1ac02800, 0x1ac02c00):
             return ("varshift", rd, rn, rm, width, (key - 0x1ac02000) >> 10)
-    # Acquire loads are modeled as ordinary loads only in single-threaded
-    # fixtures. LDAXR's exclusive monitor is not represented; store-exclusive
-    # instructions remain unsupported, so no monitor-dependent chain is admitted.
+    # Acquire loads preserve transfer width. Exclusive loads establish a local
+    # reservation consumed by STXR/STLXR.
+    # STXR/STLXR, including byte, halfword, word and doubleword variants.
+    exclusive_store_key=word & 0x3fe0fc00
+    if exclusive_store_key in (0x08007c00,0x0800fc00):
+        status=(word>>16)&31
+        size=1<<((word>>30)&3)
+        if status!=rn: # constrained-unpredictable status/base overlap
+            return ("exclusive_store",status,32 if rn==31 else rn,rd,size*8)
+    if word & 0xfffff0ff == 0xd503305f:
+        return ("clear_exclusive",0,0,0,64)
     acquire_loads={
         0x08dffc00:(8,32,False),0x48dffc00:(16,32,False),
         0x88dffc00:(32,32,False),0xc8dffc00:(64,64,False),
@@ -393,6 +401,7 @@ def emit_op(op,index=0):
     kind, rd, rn, imm, width, *extra = op
     if kind.startswith("v_"):return simd.emit(op)
     if kind=="sysread":return f"read_tpidr(r,{rd});"
+    if kind=="clear_exclusive":return "m.clear_exclusive();"
     if kind=="pcaddr":
         if rd==31:return ";"
         origin=f"(r.code_base+{4*index}ULL)"
@@ -421,15 +430,15 @@ def emit_op(op,index=0):
             stmts.append(f"{dst}=first;")
             if rt2 is not None:stmts.append(f"r.x[{rt2}]=second;")
         else:
-            stmts.append(f"m.store(a,{width//8},{expr_reg(rd)});")
-            if rt2 is not None:stmts.append(f"m.store(a+{width//8},{width//8},{expr_reg(rt2)});")
+            stmts.append(f"m.write(a,{width//8},{expr_reg(rd)});")
+            if rt2 is not None:stmts.append(f"m.write(a+{width//8},{width//8},{expr_reg(rt2)});")
         stmts.append(f"r.x[{rn}]=base+{imm}ULL;")
         return "{ "+" ".join(stmts)+" }"
     if kind == "indexed":
         name,bits,option,shift = extra
         address=f"({src}+extended({expr_reg(imm)},{option},{shift}))"
         if name=="store":
-            return f"m.store({address},{bits//8},{expr_reg(rd)});"
+            return f"m.write({address},{bits//8},{expr_reg(rd)});"
         value=f"m.load({address},{bits//8})"
         if name=="loads":
             value=f"sext({value},{bits})"
@@ -456,9 +465,14 @@ def emit_op(op,index=0):
     if kind == "nop":
         return ";"
     if kind == "store":
-        return f"m.store({src} + {imm}ULL, {width // 8}, {expr_reg(rd)});"
+        return f"m.write({src} + {imm}ULL, {width // 8}, {expr_reg(rd)});"
+    if kind == "exclusive_store":
+        result=f"m.store_exclusive({src},{width // 8},{expr_reg(imm)})"
+        return f"{dst} = {result};" if rd!=31 else f"(void){result};"
     if kind == "acquireload":
-        return f"{dst} = m.load({src} + {imm}ULL, {extra[0] // 8}) & bitmask({width});"
+        load=f"m.load({src} + {imm}ULL,{extra[1] // 8})"
+        if extra[2]:load=f"m.load_exclusive({src} + {imm}ULL,{extra[1] // 8})"
+        return f"{dst} = ({load}) & bitmask({width});"
     if kind == "load":
         return f"{dst} = m.load({src} + {imm}ULL, {width // 8}) & bitmask({width});"
     if kind == "loads":
@@ -469,7 +483,7 @@ def emit_op(op,index=0):
                 f"const auto second=m.load(a+{width // 8},{width // 8}) & bitmask({width}); "
                 f"{dst}=first; r.x[{extra[0]}]=second; }}")
     if kind == "storepair":
-        return (f"{{ const auto a={src}+{imm}ULL; m.store(a,{width // 8},{expr_reg(rd)}); "
+        return (f"{{ const auto a={src}+{imm}ULL; m.write(a,{width // 8},{expr_reg(rd)}); "
                 f"m.store(a+{width // 8},{width // 8},{expr_reg(extra[0])}); }}")
     if kind == "regop":
         name, sk, amount = extra
@@ -629,6 +643,7 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None, code_bas
     mem = {}
     def reg(i):
         return 0 if i == 31 else r[i]
+    reservation=None
     pc = 0
     remaining=EXECUTION_BUDGET if has_back_edge(ops) else len(ops)
     def state():
@@ -665,7 +680,12 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None, code_bas
         x = reg(rn)
         address = (x + imm) & MASK
         def store_value(a, bits, value):
-            for j in range(bits // 8):
+            nonlocal reservation
+            size=bits//8
+            if reservation is not None:
+                granule=reservation[0]&~15
+                if a<granule+16 and a+size>granule:reservation=None
+            for j in range(size):
                 mem[(a + j) & MASK] = (value >> (8 * j)) & 255
         def load_value(a, bits):
             v = 0
@@ -685,6 +705,9 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None, code_bas
             continue
         if kind=="sysread":
             if rd!=31:r[rd]=r[33]
+            continue
+        if kind=="clear_exclusive":
+            reservation=None
             continue
         if kind.startswith("v_"):
             simd.execute(op,r,vector_regs,load_value,store_value,extended)
@@ -734,7 +757,13 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None, code_bas
             r[rd], r[extra[0]] = a, b
             continue
         if kind == "acquireload":
-            v = load_value(address,extra[0])
+            v = load_value(address,extra[1])
+            if extra[2]:reservation=(address,extra[1]//8)
+        elif kind == "exclusive_store":
+            success=reservation==(address,width//8)
+            reservation=None
+            if success:store_value(address,width,reg(imm))
+            v=0 if success else 1
         elif kind == "load":
             v = load_value(address,width)
         elif kind == "loads":
@@ -803,7 +832,7 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None, code_bas
         elif kind == "keep": v = (x & ~(65535 << extra[0])) | imm
         else: raise AssertionError(op)
         if rd != 31:
-            r[rd] = v & ((1 << width) - 1)
+            r[rd] = v & ((1 << (32 if kind=="exclusive_store" else width)) - 1)
     return state()
 
 HEADER = """#pragma once
@@ -815,9 +844,31 @@ using V128=std::array<std::uint64_t,2>;
 struct Registers { std::array<std::uint64_t,34> x{}; std::uint32_t nzcv{}; std::array<V128,32> v{}; std::uint64_t code_base{}; };
 inline void read_tpidr(Registers& r,unsigned rd) { if(rd!=31) r.x[rd]=r.x[33]; }
 struct Memory {
+    bool exclusive_valid{};
+    std::uint64_t exclusive_address{};
+    unsigned exclusive_bytes{};
     virtual ~Memory() = default;
     virtual std::uint64_t load(std::uint64_t address, unsigned bytes) = 0;
     virtual void store(std::uint64_t address, unsigned bytes, std::uint64_t value) = 0;
+    std::uint64_t load_exclusive(std::uint64_t address,unsigned bytes) {
+        const auto value=load(address,bytes);
+        exclusive_address=address;exclusive_bytes=bytes;exclusive_valid=true;
+        return value;
+    }
+    std::uint32_t store_exclusive(std::uint64_t address,unsigned bytes,std::uint64_t value) {
+        const bool success=exclusive_valid&&exclusive_address==address&&exclusive_bytes==bytes;
+        exclusive_valid=false;
+        if(success)store(address,bytes,value);
+        return success?0U:1U;
+    }
+    void clear_exclusive() { exclusive_valid=false; }
+    void write(std::uint64_t address,unsigned bytes,std::uint64_t value) {
+        if(exclusive_valid) {
+            const auto first=exclusive_address&~15ULL;
+            if(address<first+16&&address+bytes>first)exclusive_valid=false;
+        }
+        store(address,bytes,value);
+    }
 };
 inline std::uint64_t bitmask(unsigned width) {
     return width==64 ? ~0ULL : (1ULL<<width)-1;
@@ -1084,7 +1135,16 @@ def self_test():
     assert decode(0xd51bd048) is None  # MSR TPIDR_EL0 remains unsupported
     assert decode(0xc85ffd00) == ("acquireload",0,8,0,64,64,True)
     assert decode(0x08dffc00) == ("acquireload",0,0,0,32,8,False)
-    assert decode(0xc8007c00) is None  # STXR: exclusive monitor semantics unsupported
+    assert decode(0xc8007c00) == ("exclusive_store",0,0,0,64)
+    assert decode(0xc809fd1f) == ("exclusive_store",9,8,31,64)
+    assert decode(0x880bfd0a) == ("exclusive_store",11,8,10,32)
+    assert decode(0xd5033f5f) == ("clear_exclusive",0,0,0,64)
+    assert emit_op(decode(0x880bfd0a)) == "r.x[11] = m.store_exclusive(r.x[8],4,r.x[10]);"
+    initial=[0]*34;initial[8]=0x1000;initial[10]=0x12345678
+    success=simulate([decode(0x885ffd09),decode(0x880bfd0a),decode(RET)],0,initial)
+    assert success[0][11]==0 and success[2]>0
+    failed=simulate([decode(0x885ffd09),decode(0xb900010a),decode(0x880bfd0a),decode(RET)],0,initial)
+    assert failed[0][11]==1
     assert decode(0xd53bd05f) == ("sysread",31,33,0,64)
     tls=[0]*34;tls[33]=0x60000000
     assert simulate([decode(0xd53bd048)],0,tls)[0][8]==0x60000000
