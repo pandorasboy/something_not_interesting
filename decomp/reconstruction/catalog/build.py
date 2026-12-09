@@ -210,6 +210,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
     library_models={a for a,r in semantic_rows.items() if r["model"].startswith(library_prefixes)}
     avatar_models={a for a,r in semantic_rows.items() if r["model"].startswith("AvatarPropertyModel::")}
     assert avatar_models<=set(leaf_rows) and all(oracle[a]==2 for a in avatar_models)
+    matrix_models={a for a,r in semantic_rows.items() if r["model"].startswith("MatrixModel<")}
+    assert matrix_models<=set(leaf_rows) and all(oracle[a]==2 for a in matrix_models)
     native_cpp_result=leaf/"native-cpp-result.txt"
     native_cpp_verified=False
     if native_cpp_result.is_file():
@@ -291,7 +293,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
             "closed_call_local_binding":int(call_local_binding[a]) if a in call_rows else "",
             "guarded_fp_domain":int(call_guarded_fp[a]) if a in call_rows else "",
             "semantic_model":sem.get("model",""),
-            "semantic_kind":"standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "other_named_semantic_model" if sem else "",
+            "semantic_kind":"standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
             "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
             "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
@@ -363,6 +365,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
         "semantic_models":len(semantic_rows),"standard_library_helper_models":len(library_models),
         "other_named_semantic_models":len(semantic_rows)-len(library_models),
         "avatar_render_property_models":len(avatar_models),
+        "typed_matrix_models":len(matrix_models),
         "model_overlap":len(set(machine_rows)&set(semantic_rows)),
         "unique_modeled_entries":len(unique_modeled),
         "unique_modeled_dynamic_starts":sum(native[a]["defined_symbol"]=="1" for a in unique_modeled),
