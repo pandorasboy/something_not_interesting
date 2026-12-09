@@ -8,6 +8,7 @@ Native execution checks the domain before and after each FP instruction.
 The generated C++ enforces the same contract and checks exact FPSR.IXC.
 """
 BIN=("mul","div","add","sub","max","min","maxnm","minnm","nmul")
+ROUND=("zero","minus","plus","nearest","away")
 
 def decode(w):
     rd,rn,rm=w&31,(w>>5)&31,(w>>16)&31
@@ -40,6 +41,28 @@ def decode(w):
         to_int=key in (0x1e380000,0x1e390000)
         unsigned=key in (0x1e230000,0x1e390000)
         return ("fp_to_int" if to_int else "fp_from_int",rd,rn,0,width,64 if w>>31 else 32,unsigned)
+    # Explicit FP-to-GPR integer rounding modes. Keep the existing
+    # truncation tuple unchanged so previously verified decodings survive.
+    mode={0x1e200000:"nearest",0x1e240000:"away",
+          0x1e280000:"plus",0x1e300000:"minus"}.get(key&~0x10000)
+    if mode is not None:
+        return ("fp_to_int_round",rd,rn,0,width,64 if w>>31 else 32,bool(key&0x10000),mode)
+    # Scalar floating round-to-integral; FRINTX alone records inexact.
+    scalar_round={0x1e244000:("nearest",False),0x1e24c000:("plus",False),
+                  0x1e254000:("minus",False),0x1e25c000:("zero",False),
+                  0x1e264000:("away",False),0x1e274000:("nearest",True),
+                  0x1e27c000:("nearest",False)}
+    rounding=scalar_round.get(w&0xffbffc00)
+    if rounding is not None:return ("fp_round",rd,rn,0,width,*rounding,width)
+    vector_round={0x0e218800:("nearest",False),0x0ea18800:("plus",False),
+                  0x0e219800:("minus",False),0x0ea19800:("zero",False),
+                  0x2e218800:("away",False),0x2e219800:("nearest",True),
+                  0x2ea19800:("nearest",False)}
+    rounding=vector_round.get(w&0xbfbffc00)
+    if rounding is not None:
+        total=128 if w&(1<<30) else 64
+        if width==64 and total!=128:return None
+        return ("fp_round",rd,rn,0,width,*rounding,total)
     # Scalar/vector conversions between integer lanes and FP lanes.
     # Bit 29 selects unsigned. Scalar form has fixed bit 30; the vector
     # form permits 64/128 bits, but not a single 64-bit lane.
@@ -49,6 +72,13 @@ def decode(w):
         if scalar and not q or not scalar and width==64 and not q:return None
         total=width if scalar else 128 if q else 64
         return ("fp_lane_to_int" if key&0x00800000 else "fp_lane_from_int",rd,rn,0,width,bool(w&(1<<29)),total)
+    mode={0x0e21a800:"nearest",0x0e21c800:"away",
+          0x0ea1a800:"plus",0x0e21b800:"minus"}.get(key&~0x10000000)
+    if mode is not None:
+        scalar=bool(w&(1<<28));q=bool(w&(1<<30))
+        if scalar and not q or not scalar and width==64 and not q:return None
+        total=width if scalar else 128 if q else 64
+        return ("fp_lane_to_int_round",rd,rn,0,width,bool(w&(1<<29)),mode,total)
     # Binary32/binary64 widening and narrowing, including upper halves.
     key=w&0xbffffc00
     if key in (0x0e617800,0x0e616800):
@@ -83,7 +113,7 @@ def check_input(op,vread,nzcv,condition):
         if width==64:return all(finite_normal_or_zero(x,32) for x in lanes(vread(rn)>>(64 if high else 0),32,64))
         return all(finite_normal_or_zero(x,64) for x in lanes(vread(rn),64,128))
     if kind=="fp_ccmp" and not condition(nzcv,extra[0]):return True
-    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt","fp_lane_to_int","fp_lane_from_int") else width
+    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt","fp_lane_to_int","fp_lane_from_int","fp_lane_to_int_round","fp_round") else width
     source_width=extra[0] if kind=="fp_convert" else width
     regs=[rn]
     if kind in ("fp_bin","fp_fma","fp_ccmp") or kind=="fp_cmp" and not extra[0]:regs.append(rm)
@@ -94,11 +124,11 @@ def check_input(op,vread,nzcv,condition):
 def check_output(op,vread,fpsr):
     if fpsr&~16:return False
     kind,rd,rn,rm,width,*extra=op
-    if kind in ("fp_cmp","fp_ccmp","fp_select","fp_to_int","fp_lane_to_int"):return True
+    if kind in ("fp_cmp","fp_ccmp","fp_select","fp_to_int","fp_lane_to_int","fp_to_int_round","fp_lane_to_int_round"):return True
     if kind=="fp_resize":
         if width==64:return all(finite_normal_or_zero(x,64) for x in lanes(vread(rd),64,128))
         return all(finite_normal_or_zero(x,32) for x in lanes(vread(rd)>>(64 if extra[0] else 0),32,64))
-    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt","fp_lane_from_int") else width
+    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt","fp_lane_from_int","fp_round") else width
     return all(finite_normal_or_zero(x,width) for x in lanes(vread(rd),width,total))
 
 def vectors(seed):
@@ -120,6 +150,9 @@ def emit(op):
     if kind=="fp_convert":return f"fp_convert(r,{rd},{rn},{width});"
     if kind in ("fp_lane_to_int","fp_lane_from_int"):return f"{kind}(r,{rd},{rn},{width},{boolean(extra[0])},{extra[1]});"
     if kind=="fp_resize":return f"fp_resize(r,{rd},{rn},{width},{boolean(extra[0])});"
+    if kind=="fp_round":return f"fp_round(r,{rd},{rn},{width},{ROUND.index(extra[0])},{boolean(extra[1])},{extra[2]});"
+    if kind=="fp_to_int_round":return f"fp_to_int(r,{rd},{rn},{width},{extra[0]},{boolean(extra[1])},{ROUND.index(extra[2])});"
+    if kind=="fp_lane_to_int_round":return f"fp_lane_to_int(r,{rd},{rn},{width},{boolean(extra[0])},{extra[2]},{ROUND.index(extra[1])});"
     if kind in ("fp_to_int","fp_from_int"):return f"{kind}(r,{rd},{rn},{width},{extra[0]},{boolean(extra[1])});"
     raise AssertionError(op)
 
@@ -229,16 +262,43 @@ inline void fp_from_int(Registers& r,unsigned d,unsigned n,unsigned fpwidth,unsi
     const auto x=vgp(r,n);
     r.v[d]={fpwidth==32?fp_int_lane<float>(r,x,intwidth,uns):fp_int_lane<double>(r,x,intwidth,uns),0};
 }
-inline std::uint64_t fp_to_int_lane(Registers& r,std::uint64_t word,unsigned fpwidth,unsigned intwidth,bool uns) {
+inline long double fp_round_value(long double x,unsigned mode) {
+    if(std::fegetround()!=FE_TONEAREST)throw std::runtime_error("unsupported host FP rounding");
+    long double t;
+    switch(mode) {
+        case 0:t=std::trunc(x);break;
+        case 1:t=std::floor(x);break;
+        case 2:t=std::ceil(x);break;
+        case 3:t=std::nearbyint(x);break;
+        case 4:t=std::round(x);break;
+        default:throw std::runtime_error("unsupported explicit FP rounding");
+    }
+    return t==0?std::copysign(0.0L,x):t;
+}
+template<class T> inline std::uint64_t fp_round_lane(Registers& r,std::uint64_t word,unsigned mode,bool exact) {
+    const auto x=static_cast<long double>(fp_value<T>(word));
+    const auto rounded=fp_round_value(x,mode);
+    if(exact&&rounded!=x)r.fpsr|=16;
+    return fp_bits<T>(static_cast<T>(rounded));
+}
+inline void fp_round(Registers& r,unsigned d,unsigned n,unsigned bits,unsigned mode,bool exact,unsigned total) {
+    V128 out{};
+    for(unsigned i=0;i<total/bits;++i) {
+        const auto word=vlane(r.v[n],bits,i);
+        vputlane(out,bits,i,bits==32?fp_round_lane<float>(r,word,mode,exact):fp_round_lane<double>(r,word,mode,exact));
+    }
+    r.v[d]=out;
+}
+inline std::uint64_t fp_to_int_lane(Registers& r,std::uint64_t word,unsigned fpwidth,unsigned intwidth,bool uns,unsigned mode=0) {
     const long double x=fpwidth==32?static_cast<long double>(fp_value<float>(word)):static_cast<long double>(fp_value<double>(word));
-    const long double t=std::trunc(x),upper=std::ldexp(1.0L,uns?intwidth:intwidth-1);
+    const long double t=fp_round_value(x,mode),upper=std::ldexp(1.0L,uns?intwidth:intwidth-1);
     if(t>=upper||t<(uns?0.0L:-upper))throw std::runtime_error("FP integer conversion out of range");
     if(t!=x)r.fpsr|=16;
     const auto value=uns?static_cast<std::uint64_t>(t):static_cast<std::uint64_t>(static_cast<std::int64_t>(t));
     return value&bitmask(intwidth);
 }
-inline void fp_to_int(Registers& r,unsigned d,unsigned n,unsigned fpwidth,unsigned intwidth,bool uns) {
-    const auto value=fp_to_int_lane(r,r.v[n][0],fpwidth,intwidth,uns);
+inline void fp_to_int(Registers& r,unsigned d,unsigned n,unsigned fpwidth,unsigned intwidth,bool uns,unsigned mode=0) {
+    const auto value=fp_to_int_lane(r,r.v[n][0],fpwidth,intwidth,uns,mode);
     if(d!=31)r.x[d]=value;
 }
 inline void fp_lane_from_int(Registers& r,unsigned d,unsigned n,unsigned bits,bool uns,unsigned total) {
@@ -249,10 +309,10 @@ inline void fp_lane_from_int(Registers& r,unsigned d,unsigned n,unsigned bits,bo
     }
     r.v[d]=out;
 }
-inline void fp_lane_to_int(Registers& r,unsigned d,unsigned n,unsigned bits,bool uns,unsigned total) {
+inline void fp_lane_to_int(Registers& r,unsigned d,unsigned n,unsigned bits,bool uns,unsigned total,unsigned mode=0) {
     V128 out{};
     for(unsigned i=0;i<total/bits;++i)
-        vputlane(out,bits,i,fp_to_int_lane(r,vlane(r.v[n],bits,i),bits,bits,uns));
+        vputlane(out,bits,i,fp_to_int_lane(r,vlane(r.v[n],bits,i),bits,bits,uns,mode));
     r.v[d]=out;
 }
 inline void fp_resize(Registers& r,unsigned d,unsigned n,unsigned bits,bool high) {
@@ -306,3 +366,38 @@ def self_test():
     assert decode(0x0e61d820) is None
     assert decode(0x1e21d820) is None
     assert decode(0x5ea1d820) is None
+    # Locally assembled/disassembled AArch64 instruction fixtures.
+    assert decode(0x1e300008)==("fp_to_int_round",8,0,0,32,32,False,"minus")
+    assert decode(0x9e710062)==("fp_to_int_round",2,3,0,64,64,True,"minus")
+    assert decode(0x1e680020)==("fp_to_int_round",0,1,0,64,32,False,"plus")
+    assert decode(0x9e290020)==("fp_to_int_round",0,1,0,32,64,True,"plus")
+    assert decode(0x1e200062)==("fp_to_int_round",2,3,0,32,32,False,"nearest")
+    assert decode(0x9e6100a4)==("fp_to_int_round",4,5,0,64,64,True,"nearest")
+    assert decode(0x1e6400e6)==("fp_to_int_round",6,7,0,64,32,False,"away")
+    assert decode(0x9e250128)==("fp_to_int_round",8,9,0,32,64,True,"away")
+    assert decode(0x1e244020)==("fp_round",0,1,0,32,"nearest",False,32)
+    assert decode(0x1e64c020)==("fp_round",0,1,0,64,"plus",False,64)
+    assert decode(0x1e254020)==("fp_round",0,1,0,32,"minus",False,32)
+    assert decode(0x1e65c020)==("fp_round",0,1,0,64,"zero",False,64)
+    assert decode(0x1e264020)==("fp_round",0,1,0,32,"away",False,32)
+    assert decode(0x1e674020)==("fp_round",0,1,0,64,"nearest",True,64)
+    assert decode(0x1e27c020)==("fp_round",0,1,0,32,"nearest",False,32)
+    assert decode(0x0e218820)==("fp_round",0,1,0,32,"nearest",False,64)
+    assert decode(0x4ea18862)==("fp_round",2,3,0,32,"plus",False,128)
+    assert decode(0x4e6198a4)==("fp_round",4,5,0,64,"minus",False,128)
+    assert decode(0x0ea198e6)==("fp_round",6,7,0,32,"zero",False,64)
+    assert decode(0x6e218928)==("fp_round",8,9,0,32,"away",False,128)
+    assert decode(0x6e61996a)==("fp_round",10,11,0,64,"nearest",True,128)
+    assert decode(0x2ea199ac)==("fp_round",12,13,0,32,"nearest",False,64)
+    assert decode(0x0e21b820)==("fp_lane_to_int_round",0,1,0,32,False,"minus",64)
+    assert decode(0x6e21b862)==("fp_lane_to_int_round",2,3,0,32,True,"minus",128)
+    assert decode(0x4ee1a8a4)==("fp_lane_to_int_round",4,5,0,64,False,"plus",128)
+    assert decode(0x2ea1a8e6)==("fp_lane_to_int_round",6,7,0,32,True,"plus",64)
+    assert decode(0x4e21a928)==("fp_lane_to_int_round",8,9,0,32,False,"nearest",128)
+    assert decode(0x6e61a96a)==("fp_lane_to_int_round",10,11,0,64,True,"nearest",128)
+    assert decode(0x0e21c9ac)==("fp_lane_to_int_round",12,13,0,32,False,"away",64)
+    assert decode(0x6e21c9ee)==("fp_lane_to_int_round",14,15,0,32,True,"away",128)
+    assert decode(0x5e21b820)==("fp_lane_to_int_round",0,1,0,32,False,"minus",32)
+    assert decode(0x7e61b862)==("fp_lane_to_int_round",2,3,0,64,True,"minus",64)
+    assert decode(0x0e619820) is None # Reserved single D vector lane.
+    assert decode(0x1e21b820) is None # Reserved scalar without Q.

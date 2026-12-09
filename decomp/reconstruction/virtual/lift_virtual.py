@@ -212,7 +212,7 @@ def decode_root(va,words,table,available):
                 if mode in (1,3):setreg(rn,offset_value(known.get(rn),imm,64))
             elif kind in ("nop","return","flagimm","flagreg","ccmp"):pass
             elif kind.startswith("v_") or kind.startswith("fp_"):
-                if kind in ("v_extract","fp_to_int"):setreg(rd,None)
+                if kind in ("v_extract","fp_to_int","fp_to_int_round"):setreg(rd,None)
             else:
                 # Unsupported provenance transfer, not unsupported machine
                 # instruction. Discard its destination conservatively.

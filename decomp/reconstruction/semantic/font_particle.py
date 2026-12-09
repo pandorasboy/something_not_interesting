@@ -41,9 +41,11 @@ def capture(row,code,read_spec,write_spec,font):
                 initial=bytearray((a*97+seed*37+0xa5)&255 for a in range(SIZE))
                 initial[18:20]=(integer&65535).to_bytes(2,"little")
                 initial[44:48]=(integer&0xffffffff).to_bytes(4,"little")
-                args=[bits(fraction),bits(FLOATS[(j+3)%len(FLOATS)]),bits(fraction)]
+                # Vary raw stored parameters independently of the factor.
+                # This detects swapped arguments even in the three-float form.
+                args=[bits(FLOATS[(i+j+3)%len(FLOATS)]),bits(FLOATS[(i+2*j+5)%len(FLOATS)]),bits(fraction)]
                 if font:args[0]=bits(fraction)
-                else:args[1]=bits(fraction)
+                elif row["va"]!=0xb2b4a0:args[1]=bits(fraction)
                 u=Uc(UC_ARCH_ARM64,UC_MODE_ARM)
                 for address in (CODE,OBJECT&-4096,SP&-4096):u.mem_map(address,4096)
                 u.mem_write(CODE,code);u.mem_write(OBJECT,bytes(initial))
