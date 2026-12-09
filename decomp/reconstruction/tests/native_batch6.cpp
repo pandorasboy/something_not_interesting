@@ -15,7 +15,7 @@ struct Bridge:NativeAudioPlaybackBridge{
     void replace(const std::string& from,const std::string& to,std::string& s)override{events.push_back("replace");auto p=s.find(from);if(p!=std::string::npos)s.replace(p,from.size(),to);}
     bool file_exists(const std::string& s)override{events.push_back("exists:"+s);return exists;}
     bool has_java_env()override{events.push_back("env");return env;}
-    void prepare(const char* n,const char*)override{events.push_back(n);}
+    void prepare(const char* n,const char* signature)override{events.push_back(n);const std::string method=n;if(method=="sound_set_rate")C(std::string(signature)=="(IF)V");if(method=="sound_set_vol")C(std::string(signature)=="(IFF)V");}
     std::int32_t sound_load(const std::string& s)override{path=s;return load_result;}
     std::int32_t sound_play(std::uint32_t i,float l,float r,int priority,int loop,float rate)override{id=i;left=l;right=r;loops=loop;C(priority==0&&rate==1.f);return play_result;}
     void music_play(const std::string& s,bool)override{path=s;}
@@ -62,11 +62,15 @@ int main(){
     s.sound_enabled=false;b.events.clear();C(a.Play("a.wav",false,false,false,false)==0&&b.events.empty());
     b.env=true;a.SetFrequency(0,0);C(b.id==0&&b.left==.5f);
     a.SetFrequency(0x100000001ull,100000);C(b.id==1&&b.left==2.f);
-    a.SetFrequency(1,22050);C(b.left==1.f);
-    a.SetPan(1,.5f);C(b.left==.5f&&b.right==.75f);
+    a.SetFrequency(1,22050);C(b.left==1.f&&b.events.back()=="sound_set_rate");
+    a.SetPan(1,.5f);C(b.left==.5f&&b.right==.75f&&b.events.back()=="sound_set_vol");
     a.SetPan(1,-.5f);C(b.left==.75f&&b.right==.5f);
     a.SetPan(1,std::numeric_limits<float>::quiet_NaN());C(std::isnan(b.left)&&std::isnan(b.right));
     C(GetMaxZoom()==8.8f&&GetPunchRange(3)==160.f&&GetBuildRange(-2)==0.f&&GetArchitectRange(1)==288.f);
+    MapFields map{3,2,1000,1000+6*152};
+    C(GetTileAtWorldPos(map,{33.f,33.f})==1608);
+    C(GetTileAtWorldPos(map,{-1.f,0.f})==0&&GetTileAtWorldPos(map,{96.f,0.f})==0);
+    C(GetTileAtWorldPos(map,{std::numeric_limits<float>::quiet_NaN(),0.f})==1000);
     C(PickNoteFromY(0,0,false)==24&&PickNoteFromY(13,-3,false)==0&&PickNoteFromY(14,100,false)==25);
     C(PickNoteFromY(0,0,true)==0&&PickNoteFromY(13,0,true)==6);
     auto v=FetchCrabOnMountOffset(3452);C(v.x==-1.6f&&v.y==-4.8f);

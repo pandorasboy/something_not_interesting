@@ -99,14 +99,12 @@ void NativeAudioPlayback::SetFrequency(std::uint64_t handle,int frequency){
     float rate=static_cast<float>(frequency)/22050.f;
     rate=static_cast<float>(std::min(static_cast<double>(rate),2.0));
     rate=static_cast<float>(std::max(static_cast<double>(rate),.5));
-    // Method strings below are represented by their semantic operation.
-    // The platform adapter resolves the exact method from this operation.
-    bridge.prepare("sound_frequency","(IF)V");
+    bridge.prepare("sound_set_rate","(IF)V");
     bridge.sound_frequency(static_cast<std::uint32_t>(handle),rate);
 }
 void NativeAudioPlayback::SetPan(std::uint64_t handle,float pan){
     if(!handle||!bridge.has_java_env())return;
-    bridge.prepare("sound_pan","(IFF)V");
+    bridge.prepare("sound_set_vol","(IFF)V");
     const float master=state.master;
     bridge.sound_pan(static_cast<std::uint32_t>(handle),max_one(1.f-pan)*master,max_one(pan+1.f)*master);
 }
