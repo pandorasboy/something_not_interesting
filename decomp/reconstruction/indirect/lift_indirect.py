@@ -16,6 +16,10 @@ import lift
 import fp_lift as fp
 from elf_image import Image
 
+# FDE-bounded dependency roots use the same 2,048-instruction execution budget.
+# Their exact unwind extent may exceed the dynamic-symbol scanner's 1,024-byte cap.
+FDE_MAX_EXTENT=calls.BUDGET*4
+
 CALLS={"call","tail","indirect_call","indirect_tail"}
 TERMINALS={"return","tail","indirect_tail"}
 
@@ -526,7 +530,7 @@ def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,ba
             rejected[record["reason"]]+=1;records.append(record);continue
         size,encoding,augmentation=next(iter(extents))
         record.update(size=size,pointer_encoding=encoding,augmentation=augmentation,fde_records=len(matches))
-        if size<=0 or size>calls.MAX_EXTENT:
+        if size<=0 or size>FDE_MAX_EXTENT:
             record["reason"]="fde_extent_over_limit"
             rejected[record["reason"]]+=1;records.append(record);continue
         if va%4 or size%4 or not(text[3]<=va and va+size<=text[3]+text[5]):
