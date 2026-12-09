@@ -42,7 +42,7 @@ jobs:
             --leaf "$RUNNER_TEMP/containers-input/leaf" \
             --catalog "$RUNNER_TEMP/containers-input/catalog" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
-            --out "$RUNNER_TEMP/containers-output" | tee -a "$GITHUB_STEP_SUMMARY"
+            --out "$RUNNER_TEMP/containers-output" --verify-promoted | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compile named semantic models and compare with native fixtures
         run: |
           set -euo pipefail

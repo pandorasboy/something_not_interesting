@@ -148,8 +148,16 @@ def make_catalog(elf,base,control,leaf,semantic,out):
     oracle={r["va"]+IMAGE_BASE:r["native_cases_passed"] for r in json.loads((leaf/"native-oracle-functions.json").read_text())}
     assert set(leaf_rows)==set(oracle) and len(leaf_rows)==leaf_report["lifted"]
     assert set(leaf_rows)<=set(native)
-    semantic_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in disk_tsv(semantic)}
-    assert set(semantic_rows)<=set(native)
+    sem_records=disk_tsv(semantic)
+    semantic_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in sem_records}
+    assert len(sem_records)==len(semantic_rows) and set(semantic_rows)<=set(native)
+    library_prefixes=("PointerIteratorModel::","NodeLinksModel::","TreeHeaderModel::","VectorSpanModel::")
+    library_models={a for a,r in semantic_rows.items() if r["model"].startswith(library_prefixes)}
+    native_cpp_result=leaf/"native-cpp-result.txt"
+    native_cpp_verified=False
+    if native_cpp_result.is_file():
+        assert native_cpp_result.read_text().strip()==f"{sum(oracle.values())} direct native/compiled C++ fixture cases passed"
+        native_cpp_verified=True
     ranges=collections.defaultdict(list)
     for r in tsv(meta["function-ranges.tsv"]):
         a=int(r["entry"],16)
@@ -195,7 +203,7 @@ def make_catalog(elf,base,control,leaf,semantic,out):
     fields=["ghidra_address","elf_va","name","scope","defined_symbol","symbol_extent_bytes",
             "baseline_body_bytes","baseline_status","baseline_warning","baseline_path",
             "range_status","range_candidate_path","control_status","control_candidate_path",
-            "machine_lift","native_oracle_cases","semantic_model","direct_native_callees",
+            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","semantic_model","semantic_kind","direct_native_callees",
             "direct_native_callers","direct_reference_sites","unknown_direct_sites",
             "scc_size","dependency_depth","next_review"]
     rows=[]
@@ -218,7 +226,9 @@ def make_catalog(elf,base,control,leaf,semantic,out):
             "control_status":control_status,
             "control_candidate_path":f"functions/{k[:-3]}/{k}/candidate.c" if control_status in ("candidate_c_exported","verified_target_set_c_candidate") else "",
             "machine_lift":"generated" if a in leaf_rows else "",
-            "native_oracle_cases":oracle.get(a,""),"semantic_model":sem.get("model",""),
+            "native_oracle_cases":oracle.get(a,""),"compiled_native_oracle_cases":oracle.get(a,"") if native_cpp_verified else "",
+            "semantic_model":sem.get("model",""),
+            "semantic_kind":"standard_library_helper" if a in library_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
             "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
             "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
@@ -270,7 +280,11 @@ def make_catalog(elf,base,control,leaf,semantic,out):
         "baseline_text_failures":sum(r["status"]!="exported" for r in native.values()),
         "machine_lifts":len(leaf_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"],
         "machine_oracle_both_cases":sum(x==2 for x in oracle.values()),
-        "semantic_models":len(semantic_rows),"model_overlap":len(set(leaf_rows)&set(semantic_rows)),
+        "compiled_native_oracle_cases":sum(oracle.values()) if native_cpp_verified else None,
+        "compiled_native_oracle_both_cases":sum(x==2 for x in oracle.values()) if native_cpp_verified else None,
+        "semantic_models":len(semantic_rows),"standard_library_helper_models":len(library_models),
+        "other_named_semantic_models":len(semantic_rows)-len(library_models),
+        "model_overlap":len(set(leaf_rows)&set(semantic_rows)),
         "unique_modeled_entries":len(unique_modeled),
         "unique_modeled_dynamic_starts":sum(native[a]["defined_symbol"]=="1" for a in unique_modeled),
         "native_direct_edges":sum(len(v) for v in graph.values()),
