@@ -426,7 +426,7 @@ inline V128 vload(Memory& m,std::uint64_t address,unsigned bits) {
 }
 inline void vstore(Memory& m,std::uint64_t address,unsigned bits,const V128& v) {
     m.write(address,bits==128?8:bits/8,v[0]);
-    if(bits==128)m.store(address+8,8,v[1]);
+    if(bits==128)m.write(address+8,8,v[1]);
 }
 inline void vmem(Registers& r,Memory& m,unsigned rd,unsigned rn,std::uint64_t imm,
                  unsigned bits,bool load,unsigned mode,int rt2,unsigned option,unsigned shift) {
