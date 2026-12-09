@@ -184,7 +184,7 @@ def decode_root(va,words,slots,available,diagnostic=None):
                         if rt2>=0:store(base,offset+width//8,width)
                 if mode in (1,3):setreg(rn,shift(base,imm,64))
             elif kind in GP_WRITES or kind=="regop":setreg(rd,None)
-            elif kind in SIMD_ONLY or kind in ("nop","return","ccmp"):pass
+            elif kind in SIMD_ONLY or kind in ("nop","return","ccmp") or kind in lift.BRANCHES:pass
             else:
                 # Unknown future decoder class: no preserved proof.
                 known.clear();known[31]=("number",0);spills.clear();slots_valid=False
