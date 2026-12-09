@@ -260,8 +260,8 @@ def target_context(data,text,symbols,target,sections,image,fde_ranges):
             first_classes=classes
     matching_fdes=[dict(start_va=fde["start_va"],size=fde["size"],offset=target-fde["start_va"],
         exact_start=target==fde["start_va"],augmentation=fde["augmentation"],
-        pointer_encoding=fde["pointer_encoding"]) for fde in fde_ranges
-        if fde["start_va"]<=target<fde["start_va"]+fde["size"]]
+        pointer_encoding=fde["pointer_encoding"]) for fde in fde_ranges if in_text
+        and fde["start_va"]<=target<fde["start_va"]+fde["size"]]
     return dict(target_in_text_section=in_text,
         target_executable_sections=section_context,
         target_containing_symbols=sorted(containing,key=lambda x:(x["start_va"],x["size"],x["name"])),
@@ -554,7 +554,7 @@ def self_test():
     assert not context["target_eh_frame_exact_start"]
     assert context["target_first_words"]==[f"{lift.RET:08x}"]
     assert context["target_first_classes"]==["return"]
-    cie_body=struct.pack("<I",0)+bytes((1,))+b"zR\\0"+bytes((1,0x78,30,1,0x1b))
+    cie_body=struct.pack("<I",0)+bytes((1,))+b"zR\0"+bytes((1,0x78,30,1,0x1b))
     cie=struct.pack("<I",len(cie_body))+cie_body
     fde_offset=len(cie);id_offset=fde_offset+4
     initial_offset=id_offset+4;section_va=0x1000
