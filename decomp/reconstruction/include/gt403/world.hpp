@@ -26,7 +26,7 @@ struct TileExtraFields {
     std::uint32_t timer_28=0;
     std::int32_t growth_2c=0;
     std::vector<std::int32_t> access_ids; // vector +0x50
-    std::int32_t food_78_0=0,water_78_4=0;
+    std::int32_t food_78_0=0,water_78_4=0,sick_78_c=0;
 };
 using FinalizeGrowth = std::function<void(TileExtraFields&,std::uint32_t)>;
 std::int32_t GetIDOfPersonWithAccessToLock(const TileExtraFields&,int);

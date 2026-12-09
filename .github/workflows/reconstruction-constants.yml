@@ -1,0 +1,36 @@
+name: Native reconstruction constant evidence
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/catalog/constants.py'
+      - '.github/workflows/reconstruction-constants.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  constants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire exact authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/constants-input"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/constants-input/libgrowtopia.so"
+      - name: Read audited constants from original ELF
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/catalog/constants.py "$RUNNER_TEMP/constants-input/libgrowtopia.so" "$RUNNER_TEMP/gt403-constants.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gt403-native-constants
+          path: ${{ runner.temp }}/gt403-constants.json
+          if-no-files-found: error
+          retention-days: 30
