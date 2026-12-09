@@ -454,6 +454,7 @@ def decode_root(va,words,slots,available,diagnostic=None):
 
 def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_sections,image,fde_ranges):
     rejected=collections.Counter();pending={};diagnostics=[];indirect_roots=0
+    direct_refs=collections.defaultdict(lambda:dict(references=0,control_flow={},sites=[]))
     ordered=sorted(symbols)
     for i,va in enumerate(ordered):
         if va in prior or va in available:continue
@@ -464,6 +465,17 @@ def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_secti
         if i+1<len(ordered) and ordered[i+1]<va+size:continue
         off=text[4]+va-text[3]
         words=struct.unpack_from("<"+"I"*(size//4),data,off)
+        for index,word in enumerate(words):
+            if word&0xfc000000 not in (0x94000000,0x14000000):continue
+            target=va+index*4+4*lift.sign_value(word&0x3ffffff,26)
+            if va<=target<va+size:continue
+            flow="bl" if word&0xfc000000==0x94000000 else "b"
+            item=direct_refs[target]
+            item["references"]+=1
+            item["control_flow"][flow]=item["control_flow"].get(flow,0)+1
+            if len(item["sites"])<8:
+                item["sites"].append(dict(root_va=va,instruction_va=va+index*4,
+                    control_flow=flow,word=f"{word:08x}"))
         if not any(w&0xfffffc1f in (0xd61f0000,0xd63f0000) for w in words):continue
         indirect_roots+=1
         diagnostic={}
@@ -485,19 +497,22 @@ def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_secti
         row.update(va=va,size=size,words=[f"{w:08x}" for w in words],
             aliases=sorted({n for _,n in symbols[va]}),kind="text")
         pending[va]=row
+    direct_target_inventory=[dict(target_va=va,**item) for va,item in sorted(direct_refs.items())]
     return dict(indirect_roots=indirect_roots,pending=pending,
-        rejected=dict(rejected),diagnostics=diagnostics)
+        rejected=dict(rejected),diagnostics=diagnostics,direct_target_inventory=direct_target_inventory)
 
-def discover_fde_targets(data,text,symbols,fde_ranges,diagnostics,base_available,prior):
-    targets=sorted({record["target_va"] for record in diagnostics
-        if record.get("reason")=="direct_target_not_closed" and record.get("target_in_text_section")})
+def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,base_available,prior):
+    targets=sorted({record["target_va"] for record in direct_target_inventory
+        if text[3]<=record["target_va"]<text[3]+text[5]})
+    target_references={record["target_va"]:record for record in direct_target_inventory}
     by_start=collections.defaultdict(list)
     for fde in fde_ranges:by_start[fde["start_va"]].append(fde)
     symbol_ranges=[(start,start+size,name) for start,entries in symbols.items()
         for size,name in entries if size>0]
     records=[];pending={};rejected=collections.Counter()
     for va in targets:
-        record=dict(va=va,status="rejected")
+        record=dict(va=va,status="rejected",references=target_references[va]["references"],
+            control_flow=target_references[va]["control_flow"],sites=target_references[va]["sites"])
         if va in prior or va in base_available:
             record["reason"]="already_modeled"
             rejected[record["reason"]]+=1;records.append(record);continue
@@ -630,18 +645,20 @@ def generate(elf,leaf,previous,virtual,out):
         prior.update(r["va"] for r in rows)
     pre=scan_indirect_roots(data,text,symbols,slots,base_available,prior,executable_sections,image,fde_ranges)
     fde_available,fde_fixtures,fde_report,fde_records=discover_fde_targets(
-        data,text,symbols,fde_ranges,pre["diagnostics"],base_available,prior)
+        data,text,symbols,fde_ranges,pre["direct_target_inventory"],base_available,prior)
     available.update(fde_available)
     assert all(available[va]==row for va,row in base_available.items())
     post=scan_indirect_roots(data,text,symbols,slots,available,prior,executable_sections,image,fde_ranges)
     rejected=collections.Counter(post["rejected"])
     pending=post["pending"];diagnostics=post["diagnostics"];indirect_roots=post["indirect_roots"]
     print(json.dumps(dict(exact_relocation_slots=len(slots),indirect_roots=indirect_roots,
-        structurally_closed_roots=len(pending),fde_targets=fde_report,rejected=dict(rejected)),indent=2),flush=True)
+        structurally_closed_roots=len(pending),unique_external_direct_targets=len(pre["direct_target_inventory"]),
+        fde_targets=fde_report,rejected=dict(rejected)),indent=2),flush=True)
     out.mkdir(parents=True,exist_ok=False)
     assert len(diagnostics)==sum(rejected.values())
     (out/"pre-fde-rejection-sites.json").write_text(json.dumps(pre["diagnostics"],indent=2)+"\n")
     (out/"rejection-sites.json").write_text(json.dumps(diagnostics,indent=2)+"\n")
+    (out/"direct-target-inventory.json").write_text(json.dumps(pre["direct_target_inventory"],indent=2)+"\n")
     (out/"fde-direct-target-report.json").write_text(json.dumps(
         dict(report=fde_report,records=fde_records),indent=2)+"\n")
     accepted_fde=sorted(fde_fixtures)
