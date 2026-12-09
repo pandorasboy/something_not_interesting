@@ -6,7 +6,7 @@ vtable slot. Data cases are an additional evidence dimension of existing leaf
 addresses. Conditional virtual roots require two completed native/C++ cases,
 exact original words, exact relocation-backed primary header and full closure.
 """
-import hashlib,json,pathlib,sys
+import hashlib,json,pathlib,re,sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/"elf_data"),str(ROOT/"leaf"),str(ROOT/"virtual"),str(ROOT/"calls")]
 from elf_image import Image
@@ -163,6 +163,13 @@ def verify_fp_immutable(image,artifact,call_rows,guarded_fp,image_base):
                 byte_data[target+j]=b
         assert byte_data and sorted(byte_data)==row["immutable_read_vas"]
         exact[va]=byte_data
+    header=(artifact/"leaf.hpp").read_text()
+    match=re.search(r"std::array<std::uint64_t,\s*(\d+)>\s+x",header)
+    assert match is not None
+    integer_registers=int(match.group(1))
+    # Fixture register layout follows the exact generated Registers type.
+    # TPIDR support extended x[33] to x[34], shifting the trailing records.
+    fpsr_position=70+integer_registers
     seen=set()
     with (artifact/"fp-data-fixtures.txt").open() as f:
         assert f.readline().strip()=="gt403-call-immutable-fixtures-v1"
@@ -179,10 +186,10 @@ def verify_fp_immutable(image,artifact,call_rows,guarded_fp,image_base):
             assert va in rows and seed in (0,1) and not exhausted and (va,seed) not in seen
             seen.add((va,seed))
             bias=CODE_BIAS+(0x100000000 if seed else 0)
-            assert base==bias+va and values[103]&~16==0
+            assert base==bias+va and values[fpsr_position]&~16==0
             def in_image(address):
                 return any(p[0]<=address-bias<p[2] for p in image.loads)
-            pos=201
+            pos=135+2*integer_registers
             count=values[pos];pos+=1
             written={values[pos+2*j]:values[pos+2*j+1] for j in range(count)}
             assert len(written)==count and all(b<256 for b in written.values())
