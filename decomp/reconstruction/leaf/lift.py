@@ -12,6 +12,7 @@ import hashlib
 import json
 import pathlib
 import struct
+import simd_lift as simd
 
 SHA = "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52"
 MASK = (1 << 64) - 1
@@ -248,7 +249,7 @@ def decode(word):
         return ("branch", 0, 0, sign_value(word & 0x3ffffff,26), 64)
     if word == RET:
         return ("return", 0, 0, 0, 64)
-    return None
+    return simd.decode(word)
 
 BRANCHES = {"branch", "comparebranch", "testbranch", "flagbranch"}
 
@@ -356,6 +357,7 @@ def expr_reg(r):
 
 def emit_op(op):
     kind, rd, rn, imm, width, *extra = op
+    if kind.startswith("v_"):return simd.emit(op)
     src = expr_reg(rn)
     dst = f"r.x[{rd}]"
     mask = " & 0xffffffffULL" if width == 32 else ""
@@ -562,7 +564,7 @@ class ExecutionBudgetExceeded(Exception):
         super().__init__("bounded instruction budget exhausted")
         self.state=state
 
-def simulate(ops, seed, initial=None, nzcv=0, trace=None):
+def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None):
     r = list(initial) if initial is not None else [
         (seed * 0x9e3779b97f4a7c15 + i * 0x100000007) & MASK for i in range(33)]
     if len(r)==18: # historical decoder unit fixtures
@@ -572,6 +574,8 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None):
         r[31]=0
         r[32]=0x70000000
     assert len(r)==33 and r[31]==0
+    v=list(vectors) if vectors is not None else simd.seed_vectors(seed)
+    assert len(v)==32 and all(0<=x<=simd.VMASK for x in v)
     mem = {}
     def reg(i):
         return 0 if i == 31 else r[i]
@@ -582,7 +586,7 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None):
         for a,b in sorted(mem.items()):
             h=((h^a)*1099511628211)&MASK
             h=((h^b)*1099511628211)&MASK
-        return r,h,len(mem),nzcv
+        return r,h,len(mem),nzcv,v
     while pc < len(ops):
         if not remaining:raise ExecutionBudgetExceeded(state())
         remaining-=1
@@ -619,6 +623,9 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None):
                 addr = (a + j) & MASK
                 v |= mem.get(addr, (addr ^ (addr >> 8) ^ 0x5a) & 255) << (8 * j)
             return v
+        if kind.startswith("v_"):
+            simd.execute(op,r,v,load_value,store_value,extended)
+            continue
         if kind in ("writeback","pairwriteback"):
             if kind=="writeback":
                 name,pre=extra
@@ -739,7 +746,8 @@ HEADER = """#pragma once
 #include <cstdint>
 #include <map>
 namespace gt403::leaf {
-struct Registers { std::array<std::uint64_t,33> x{}; std::uint32_t nzcv{}; };
+using V128=std::array<std::uint64_t,2>;
+struct Registers { std::array<std::uint64_t,33> x{}; std::uint32_t nzcv{}; std::array<V128,32> v{}; };
 struct Memory {
     virtual ~Memory() = default;
     virtual std::uint64_t load(std::uint64_t address, unsigned bytes) = 0;
@@ -850,6 +858,7 @@ inline std::uint64_t divide(std::uint64_t a,std::uint64_t b,unsigned width,bool 
     auto q=a/b;
     return (na!=nb?0ULL-q:q)&mask;
 }
+""" + simd.CPP + """
 inline constexpr unsigned execution_budget=512;
 struct ExecutionBudgetExceeded {};
 using Function = void(*)(Registers&,Memory&);
@@ -862,6 +871,7 @@ struct Fixture {
     unsigned written_bytes;
     std::uint32_t expected_nzcv;
     bool expected_budget_exhaustion;
+    std::uint64_t expected_vector_digest;
 };
 """
 TEST = """#include "leaf.hpp"
@@ -896,11 +906,12 @@ int main() {
             r.x[i]=f.seed*0x9e3779b97f4a7c15ULL+i*0x100000007ULL;
         r.x[31]=0; r.x[32]=0x70000000ULL;
         r.nzcv=static_cast<std::uint32_t>(f.seed&15);
+        seed_vectors(r,f.seed);
         TestMemory m;
         bool exhausted=false;
         try { f.function(r,m); }
         catch(const ExecutionBudgetExceeded&) { exhausted=true; }
-        if(exhausted!=f.expected_budget_exhaustion || r.x!=f.expected || r.nzcv!=f.expected_nzcv || m.digest()!=f.write_digest || m.data.size()!=f.written_bytes) {
+        if(exhausted!=f.expected_budget_exhaustion || r.x!=f.expected || r.nzcv!=f.expected_nzcv || digest_vectors(r)!=f.expected_vector_digest || m.digest()!=f.write_digest || m.data.size()!=f.written_bytes) {
             std::cerr<<"fixture failure at "<<std::hex<<f.va<<" seed "<<f.seed<<"\\n";
             return 1;
         }
@@ -922,6 +933,7 @@ def generate(data, out):
     report["lifted_instruction_bytes"] = sum(row["size"] for row in rows)
     report["fixtures"] = 2 * len(rows)
     report["cyclic_models"]=sum(has_back_edge(row["ops"]) for row in rows)
+    report["simd_models"]=sum(any(op[0].startswith("v_") for op in row["ops"]) for row in rows)
     report["execution_budget"]=EXECUTION_BUDGET
     report["generated_budget_exhaustions"]=0
     report["classification"] = "machine_effect_model_not_native_cpp_ABI_or_differential_validation"
@@ -950,13 +962,13 @@ def generate(data, out):
             for seed in (1, 0xffffffffffffffff):
                 exhausted=False
                 try:
-                    expected, digest, count, nzcv = simulate(row["ops"], seed, nzcv=seed&15)
+                    expected, digest, count, nzcv, vectors = simulate(row["ops"], seed, nzcv=seed&15)
                 except ExecutionBudgetExceeded as e:
-                    expected,digest,count,nzcv=e.state
+                    expected,digest,count,nzcv,vectors=e.state
                     exhausted=True
                     report["generated_budget_exhaustions"]+=1
                 regs = ",".join(str(v)+"ULL" for v in expected)
-                f.write(f"    {{0x{va:x}ULL,fn_{va:08x},{seed}ULL,{{{regs}}},{digest}ULL,{count},{nzcv},{str(exhausted).lower()}}},\n")
+                f.write(f"    {{0x{va:x}ULL,fn_{va:08x},{seed}ULL,{{{regs}}},{digest}ULL,{count},{nzcv},{str(exhausted).lower()},{simd.digest_vectors(vectors)}ULL}},\n")
         f.write("}};\n}\n")
     (out/"test.cpp").write_text(TEST)
     (out/"CMakeLists.txt").write_text(
@@ -971,6 +983,7 @@ def generate(data, out):
     print(json.dumps(report, indent=2))
 
 def self_test():
+    simd.self_test()
     assert decode(0x320003e0) == ("const",0,0,1,32)
     assert decode(0x2a1f03e0) == ("move",0,31,0,32)
     assert decode(0xf9401000) == ("load",0,0,32,64)
@@ -1040,11 +1053,11 @@ def self_test():
     ops,reason=decode_body([0xa9bf7bfd,0x910003fd,0xa8c17bfd,RET])
     assert reason is None
     init=list(range(31))+[0,0x70000000]
-    final,_,written,_=simulate(ops,0,init)
+    final,_,written,_,_=simulate(ops,0,init)
     assert final==init and written==16
     ops,reason=decode_body([0xf81f0fe0,0xf84107e1,RET])
     assert reason is None
-    final,_,written,_=simulate(ops,0,init)
+    final,_,written,_,_=simulate(ops,0,init)
     assert final[1]==init[0] and final[32]==init[32] and written==8
     # subs w0,w0,#1; b.ne back; ret
     ops,reason=decode_body([0x71000400,0x54ffffe1,RET])

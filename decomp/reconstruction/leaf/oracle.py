@@ -8,12 +8,16 @@ from unicorn import Uc, UcError, UC_ARCH_ARM64, UC_MODE_ARM, UC_HOOK_MEM_INVALID
 from unicorn.arm64_const import UC_ARM64_REG_X0, UC_ARM64_REG_X29, UC_ARM64_REG_X30, UC_ARM64_REG_SP, UC_ARM64_REG_PC, UC_ARM64_REG_NZCV
 from lift import simulate, MASK, BRANCHES, has_back_edge, EXECUTION_BUDGET, ExecutionBudgetExceeded
 from native_fixtures import write_runner, FixtureWriter
+from unicorn import arm64_const
+from simd_lift import seed_vectors
 
 CODE = 0x10000
 PAGE = 4096
 REGISTER_IDS = [UC_ARM64_REG_X0+i for i in range(29)] + [UC_ARM64_REG_X29,UC_ARM64_REG_X30,None,UC_ARM64_REG_SP]
 
-def run_case(row, initial, nzcv):
+VECTOR_IDS=[getattr(arm64_const,f"UC_ARM64_REG_Q{i}") for i in range(32)]
+
+def run_case(row, initial, nzcv, vectors):
     code = bytes.fromhex("".join(bytes.fromhex(w)[::-1].hex() for w in row["words"]))
     u = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
     u.mem_map(CODE,PAGE)
@@ -22,6 +26,9 @@ def run_case(row, initial, nzcv):
         if reg is not None:u.reg_write(reg,value)
     u.reg_write(UC_ARM64_REG_X30,CODE+len(code))
     u.reg_write(UC_ARM64_REG_NZCV,(nzcv&15)<<28)
+    u.reg_write(arm64_const.UC_ARM64_REG_FPCR,0)
+    u.reg_write(arm64_const.UC_ARM64_REG_FPSR,0)
+    for reg,value in zip(VECTOR_IDS,vectors):u.reg_write(reg,value)
     written = set()
     trace = []
     has_branches = any(op[0] in BRANCHES for op in row['ops'])
@@ -78,18 +85,21 @@ def run_case(row, initial, nzcv):
     model_trace=[]
     model_exhausted=False
     try:
-        expected=simulate(row["ops"],0,initial,nzcv,model_trace if has_branches else None)
+        expected=simulate(row["ops"],0,initial,nzcv,model_trace if has_branches else None,vectors)
     except ExecutionBudgetExceeded as e:
         expected=e.state
         model_exhausted=True
     if exhausted!=model_exhausted:
         raise AssertionError(f"native/model budget status mismatch at {row['va']:x}")
     actual_flags=(u.reg_read(UC_ARM64_REG_NZCV)>>28)&15
-    observed=(actual,digest,len(written),actual_flags)
+    actual_vectors=[u.reg_read(reg) for reg in VECTOR_IDS]
+    if u.reg_read(arm64_const.UC_ARM64_REG_FPCR) or u.reg_read(arm64_const.UC_ARM64_REG_FPSR):
+        raise AssertionError(f"FP control/status changed at {row['va']:x}")
+    observed=(actual,digest,len(written),actual_flags,actual_vectors)
     if observed!=expected or (has_branches and trace!=model_trace):
         raise AssertionError(f"native/model mismatch at {row['va']:x}: {row['words']}; actual={observed}; expected={expected}; native trace={trace}; model trace={model_trace}")
     exact_writes=[(a,u.mem_read(a,1)[0]) for a in sorted(written)]
-    return True,{"trace":trace,"registers":actual,"nzcv":actual_flags,"writes":exact_writes,"exhausted":exhausted}
+    return True,{"trace":trace,"registers":actual,"vectors":actual_vectors,"nzcv":actual_flags,"writes":exact_writes,"exhausted":exhausted}
 
 def main():
     p=argparse.ArgumentParser()
@@ -116,7 +126,8 @@ def main():
             initial[30]=CODE+len(row["words"])*4
             initial[31]=0
             initial[32]=0x70000000
-            result,reason=run_case(row,initial,15 if seed else 0)
+            vectors=seed_vectors(seed)
+            result,reason=run_case(row,initial,15 if seed else 0,vectors)
             if result:
                 if reason["exhausted"]:
                     prefixes+=1
@@ -126,7 +137,7 @@ def main():
                     passed+=1
                 native_trace=reason["trace"]
                 seen_edges.update(zip(native_trace,native_trace[1:]))
-                fixture_writer.add(row["va"],seed,initial,15 if seed else 0,reason)
+                fixture_writer.add(row["va"],seed,initial,15 if seed else 0,vectors,reason)
             else:
                 skipped[reason]+=1
         verified+=successes==2
