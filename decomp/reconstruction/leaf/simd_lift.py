@@ -127,6 +127,26 @@ def decode(word):
         size=8<<((word>>22)&3)
         if size!=64 or q:
             return ("v_lane",rd,rn,rm,total,size,key==0x2e208400)
+    # Three-same integer MUL/MLA/MLS. Size=11 is reserved, even with Q.
+    key=word&0xbf20fc00
+    multiply={0x0e209c00:"mul",0x0e209400:"mla",0x2e209400:"mls"}
+    if key in multiply:
+        size=8<<((word>>22)&3)
+        if size!=64:return ("v_multiply",rd,rn,rm,total,size,multiply[key])
+        return None
+    # SSHLL/USHLL and their upper-half variants: immh:immb encodes
+    # source width plus shift. The entire result is 128 bits.
+    if word&0x9f80fc00==0x0f00a400:
+        immediate=(word>>16)&127
+        if not 8<=immediate<64:return None
+        size=1<<(immediate.bit_length()-1)
+        return ("v_widen",rd,rn,immediate-size,128,size,not bool(word&(1<<29)),q)
+    # XTN/XTN2 discard the upper half of each source lane. XTN2 preserves
+    # the original destination's lower 64 bits, including rd==rn.
+    if word&0xbf3ffc00==0x0e212800:
+        size=8<<((word>>22)&3)
+        if size!=64:return ("v_narrow",rd,rn,0,total,size,q)
+        return None
     key=word&0xbfe0fc00
     l=lane((word>>16)&31)
     if l:
@@ -210,6 +230,27 @@ def execute(op,r,v,load,store,extended):
         lm=(1<<bits)-1
         value=sum(((getlane(v[rn],bits,i)+(-1 if sub else 1)*getlane(v[imm],bits,i))&lm)<<(i*bits)
                   for i in range(width//bits))
+    elif kind=="v_multiply":
+        bits,mode=extra
+        lm=(1<<bits)-1
+        value=0
+        for i in range(width//bits):
+            product=getlane(v[rn],bits,i)*getlane(v[imm],bits,i)
+            if mode=="mla":product=getlane(v[rd],bits,i)+product
+            elif mode=="mls":product=getlane(v[rd],bits,i)-product
+            value|=(product&lm)<<(i*bits)
+    elif kind=="v_widen":
+        bits,sign,high=extra
+        value=0
+        for i in range(64//bits):
+            x=getlane(v[rn],bits,i+(64//bits if high else 0))
+            if sign:x=signed(x,bits)
+            value|=((x<<imm)&((1<<(2*bits))-1))<<(2*bits*i)
+    elif kind=="v_narrow":
+        bits,high=extra
+        low=sum((getlane(v[rn],2*bits,i)&((1<<bits)-1))<<(bits*i)
+                for i in range(64//bits))
+        value=(v[rd]&MASK)|(low<<64) if high else low
     elif kind in ("v_dup_gp","v_dup_lane"):
         bits=extra[0]
         val=(gp(rn)&((1<<bits)-1)) if kind=="v_dup_gp" else getlane(v[rn],bits,imm)
@@ -239,6 +280,12 @@ def emit(op):
         return f"r.v[{rd}]=vtruncate(V128{{~r.v[{rn}][0],~r.v[{rn}][1]}},{width});"
     if kind=="v_lane":
         return f"vlane_arithmetic(r,{rd},{rn},{imm},{width},{extra[0]},{b(extra[1])});"
+    if kind=="v_multiply":
+        return f"vlane_multiply(r,{rd},{rn},{imm},{width},{extra[0]},{('mul','mla','mls').index(extra[1])});"
+    if kind=="v_widen":
+        return f"vwiden(r,{rd},{rn},{imm},{extra[0]},{b(extra[1])},{b(extra[2])});"
+    if kind=="v_narrow":
+        return f"vnarrow(r,{rd},{rn},{extra[0]},{b(extra[1])});"
     if kind=="v_dup_gp":
         return f"r.v[{rd}]=vreplicate(vgp(r,{rn}),{extra[0]},{width});"
     if kind=="v_dup_lane":
@@ -316,6 +363,29 @@ inline void vlane_arithmetic(Registers& r,unsigned rd,unsigned rn,unsigned rm,un
     }
     r.v[rd]=out;
 }
+inline void vlane_multiply(Registers& r,unsigned rd,unsigned rn,unsigned rm,unsigned width,unsigned bits,unsigned mode) {
+    V128 out{};
+    for(unsigned i=0;i<width/bits;++i) {
+        const auto product=vlane(r.v[rn],bits,i)*vlane(r.v[rm],bits,i);
+        const auto old=vlane(r.v[rd],bits,i);
+        vputlane(out,bits,i,mode==1?old+product:mode==2?old-product:product);
+    }
+    r.v[rd]=out;
+}
+inline void vwiden(Registers& r,unsigned rd,unsigned rn,unsigned shift,unsigned bits,bool sign,bool high) {
+    V128 out{};
+    for(unsigned i=0;i<64/bits;++i) {
+        const auto x=vlane(r.v[rn],bits,i+(high?64/bits:0));
+        vputlane(out,2*bits,i,(sign?sext(x,bits):x)<<shift);
+    }
+    r.v[rd]=out;
+}
+inline void vnarrow(Registers& r,unsigned rd,unsigned rn,unsigned bits,bool high) {
+    V128 out{high?r.v[rd][0]:0,0};
+    for(unsigned i=0;i<64/bits;++i)
+        vputlane(out,bits,i+(high?64/bits:0),vlane(r.v[rn],2*bits,i));
+    r.v[rd]=out;
+}
 inline V128 vload(Memory& m,std::uint64_t address,unsigned bits) {
     return {m.load(address,bits==128?8:bits/8),bits==128?m.load(address+8,8):0};
 }
@@ -372,4 +442,32 @@ def self_test():
     assert decode(0x0e143e30)==("v_extract",16,17,2,32,32,False)
     assert decode(0x4e181ef6)==("v_gp",22,23,1,64,True)
     assert decode(0x6e142672)==("v_insert",18,19,2,32,1)
+    # Independently assembled and disassembled instruction encodings.
+    assert decode(0x0ea09c20)==("v_multiply",0,1,0,64,32,"mul")
+    assert decode(0x4e229c20)==("v_multiply",0,1,2,128,8,"mul")
+    assert decode(0x0e659c83)==("v_multiply",3,4,5,64,16,"mul")
+    assert decode(0x4ea894e6)==("v_multiply",6,7,8,128,32,"mla")
+    assert decode(0x6e6b9549)==("v_multiply",9,10,11,128,16,"mls")
+    assert decode(0x4ee09c20) is None
+    assert decode(0x0f10a400)==("v_widen",0,0,0,128,16,True,False)
+    assert decode(0x4f3fa441)==("v_widen",1,2,31,128,32,True,True)
+    assert decode(0x2f0fa483)==("v_widen",3,4,7,128,8,False,False)
+    assert decode(0x6f1fa4c5)==("v_widen",5,6,15,128,16,False,True)
+    assert decode(0x0f40a400) is None
+    assert decode(0x0e612820)==("v_narrow",0,1,0,64,16,False)
+    assert decode(0x4ea12820)==("v_narrow",0,1,0,128,32,True)
+    assert decode(0x4ee12820) is None
+    def no_memory(*args):raise AssertionError("unexpected memory access")
+    v=[0]*32
+    r=[0]*33
+    v[0]=(0xffffffff<<32)|0x80000000|(MASK<<64)
+    v[1]=(2<<32)|3
+    execute(decode(0x0ea09c20),r,v,no_memory,no_memory,no_memory)
+    assert v[0]==0xfffffffe80000000
+    v[0]=0xffff80007fff0001|(MASK<<64)
+    execute(decode(0x0f10a400),r,v,no_memory,no_memory,no_memory)
+    assert v[0]==0xffffffffffff800000007fff00000001
+    v[0]=0x123456789abcdef0|(0xfedcba9876543210<<64)
+    execute(decode(0x4ea12800),r,v,no_memory,no_memory,no_memory)
+    assert v[0]==0x765432109abcdef0123456789abcdef0
     assert decode(0x1e222820) is None # FADD deliberately excluded
