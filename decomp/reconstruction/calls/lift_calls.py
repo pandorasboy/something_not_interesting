@@ -303,6 +303,16 @@ def native_case(va,available,seed):
                 raise AssertionError("overlapping virtual and PLT bindings")
             virtual_bytes.update(span)
             got[address]=value
+    # Explicit original relocation-backed indirect bindings are distinct
+    # from synthetic object vptrs. Both are protected during native replay.
+    for slot in available[va].get("indirect_bindings",[]):
+        address=bias+slot["slot_va"]
+        value=bias+slot["target_va"]
+        span=set(range(address,address+8))
+        if virtual_bytes&span or any(address<a+8 and address+8>a and (address!=a or got[a]!=value) for a in got):
+            raise AssertionError("overlapping or conflicting indirect binding")
+        virtual_bytes.update(span)
+        got[address]=value
     for address,value in got.items():
         for page in range(address&-PAGE,((address+7)&-PAGE)+PAGE,PAGE):map_page(page)
         u.mem_write(address,value.to_bytes(8,"little"))
@@ -357,14 +367,14 @@ def native_case(va,available,seed):
                 blocked.append("outside_guarded_fp_input_domain")
                 uc.emu_stop();return
             last_fp=op
-        if kind in ("virtual_call","virtual_tail"):
+        if kind in ("virtual_call","virtual_tail","indirect_call","indirect_tail"):
             if uc.reg_read(ids[op[1]])!=bias+op[3]:
                 blocked.append("unexpected_virtual_binding")
                 uc.emu_stop();return
-        if kind in ("call","virtual_call"):
+        if kind in ("call","virtual_call","indirect_call"):
             links.append(addr+4)
             expected={bias+op[3]}
-        elif kind in ("tail","plt_jump","virtual_tail"):
+        elif kind in ("tail","plt_jump","virtual_tail","indirect_tail"):
             if kind=="plt_jump" and uc.reg_read(ac.UC_ARM64_REG_X17)!=bias+op[3]:
                 blocked.append("unexpected_plt_binding")
                 uc.emu_stop();return
@@ -416,10 +426,10 @@ def emit(row):
         if kind=="return":
             yield '    if(r.x[30]!=entry_return)throw std::runtime_error("unexpected native return");'
             yield "    return;"
-        elif kind in ("call","tail","plt_jump","virtual_call","virtual_tail"):
-            if kind in ("virtual_call","virtual_tail"):
-                yield f'    if(r.x[{rd}]!=base+{(imm-va)&MASK}ULL)throw std::runtime_error("unexpected virtual target");'
-            if kind in ("call","virtual_call"):
+        elif kind in ("call","tail","plt_jump","virtual_call","virtual_tail","indirect_call","indirect_tail"):
+            if kind in ("virtual_call","virtual_tail","indirect_call","indirect_tail"):
+                yield f'    if(r.x[{rd}]!=base+{(imm-va)&MASK}ULL)throw std::runtime_error("unexpected conditional indirect target");'
+            if kind in ("call","virtual_call","indirect_call"):
                 yield f"    r.x[30]=base+{(i+1)*4}ULL;"
             else:
                 yield '    if(r.x[30]!=entry_return)throw std::runtime_error("unexpected native tail link");'
@@ -427,7 +437,7 @@ def emit(row):
             yield f"    r.code_base=base+{(imm-va)&MASK}ULL;"
             yield f"    fn_{imm:08x}(r,m);"
             yield "    r.code_base=base;"
-            if kind not in ("call","virtual_call"):yield "    return;"
+            if kind not in ("call","virtual_call","indirect_call"):yield "    return;"
         elif kind=="branch":yield f"    goto L{i+imm};"
         elif kind=="flagbranch":yield f"    if(condition(r.nzcv,{extra[0]}))goto L{i+imm};"
         elif kind in ("comparebranch","testbranch"):
