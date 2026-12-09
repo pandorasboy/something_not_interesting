@@ -36,6 +36,23 @@ def main():
         ("music_note_table",0x17fe6f0,"<14B"),("music_overlay_scale",0x17fe290,"<2f"),
         ("crab_offset_248",0x1818248,"<2f"),("crab_offset_250",0x1818250,"<2f"),
         ("crab_offset_258",0x1818258,"<2f"),("crab_switch_offsets",0x1818260,"<11i"),
+        ("song_prefix_drum",0x17f5607,"string"),
+        ("song_prefix_bass",0x17f55b5,"string"),
+        ("song_prefix_spooky",0x17fe5a5,"string"),
+        ("song_prefix_sax",0x17f55c7,"string"),
+        ("song_prefix_festive",0x17fe5b9,"string"),
+        ("song_prefix_flute",0x17fe545,"string"),
+        ("song_prefix_spanish_guitar",0x17fe558,"string"),
+        ("song_prefix_violin",0x17fe574,"string"),
+        ("song_prefix_lyre",0x17f55d8,"string"),
+        ("song_prefix_electric_guitar",0x17f55ea,"string"),
+        ("song_prefix_mexican_trumpet",0x17fe588,"string"),
+        ("song_prefix_piano",0x17f55a2,"string"),
+        ("song_suffix",0x1802048,"string"),
+        ("song_background_switch",0x17fdf14,"<13i"),
+        ("variant_subtract_switch",0x17e4004,"<9i"),
+        ("variant_equal_switch",0x17e4028,"<10i"),
+        ("growth_type_switch",0x17f3894,"<35i"),
         ("memory_warning",0x17e48d6,"string"),("manual_rotation_log",0x17e48ba,"string")
     ]
     report={}
@@ -46,6 +63,15 @@ def main():
             raw=read(va,struct.calcsize(fmt));values=struct.unpack(fmt,raw)
             v=values[0] if len(values)==1 else list(values)
         report[name]={"elf_va":f"{va:08x}","bytes":raw.hex(),"value":v}
+    # Verify the exact prefix bytes and early song table, not a guessed mapping.
+    names=["drum","bass","spooky","sax","festive","flute","spanish_guitar","violin","lyre","electric_guitar","mexican_trumpet","piano"]
+    for name in names:
+        assert report["song_prefix_"+name]["value"]=="audio/notes/"+name+"_", name
+    assert report["song_suffix"]["value"]==".wav"
+    song_targets=[0x17fdf14+x for x in report["song_background_switch"]["value"]]
+    expected=[0xd69d08,0xd69e04,0xd69dc4,0xd69e04,0xd69d7c,0xd69e04,0xd69d08,0xd69e04,0xd69dc4,0xd69e04,0xd69d7c,0xd69e04,0xd69b80]
+    assert song_targets==expected, (list(map(hex,song_targets)),list(map(hex,expected)))
+    # These three independently extracted tables are retained for review.
     result={"elf_sha256":SHA,"constants":report}
     a.out.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
     print(json.dumps(result,indent=2,allow_nan=False))

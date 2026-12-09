@@ -251,3 +251,4 @@ elf_va	model
 00bcf6d8	OnHideMissionTimer
 009ee110	InitAndroidAudioState
 009ee76c	DeleteSoundObjectByFileName
+00d699e4	AdvanceSong
