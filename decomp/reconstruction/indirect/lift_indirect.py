@@ -274,7 +274,7 @@ def target_context(data,text,symbols,target,sections,image,fde_ranges):
         target_plt_binding=plt_context(image,sections,target),
         target_first_words=first_words,target_first_classes=first_classes)
 
-def decode_root(va,words,slots,available,diagnostic=None):
+def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False):
     known={31:("number",0),32:("stack",0)}
     spills={}
     ops=[];used={};targets=set();sites=0
@@ -383,7 +383,8 @@ def decode_root(va,words,slots,available,diagnostic=None):
             value=known.get(reg)
             if reg>=30 or value is None or value[0]!="slot":return fail("unproven_indirect_register",register=reg)
             slot=slots[value[1]];target=slot["target_va"]
-            if target not in available:return fail("indirect_target_not_closed",register=reg,binding=slot)
+            if target not in available and not allow_unclosed:
+                return fail("indirect_target_not_closed",register=reg,binding=slot)
             op=("indirect_call" if key==0xd63f0000 else "indirect_tail",reg,0,target,64)
             used[value[1]]=slot;targets.add(target);sites+=1;after_call()
         elif w&0xfc000000 in (0x94000000,0x14000000):
@@ -394,7 +395,7 @@ def decode_root(va,words,slots,available,diagnostic=None):
                 if op is None:return fail("unsupported_word")
             else:
                 if w&0xfc000000==0x94000000 and inside:return fail("internal_branch_or_call",target_va=target)
-                if target not in available:
+                if target not in available and not allow_unclosed:
                     return fail("direct_target_not_closed",target_va=target,
                         control_flow="bl" if w&0xfc000000==0x94000000 else "b")
                 op=("call" if w&0xfc000000==0x94000000 else "tail",0,0,target,64)
@@ -429,7 +430,7 @@ def decode_root(va,words,slots,available,diagnostic=None):
                             call_target=va+j*4+4*lift.sign_value(skipped&0x3ffffff,26)
                             if va<=call_target<va+len(words)*4:
                                 return fail("branch_skips_internal_call",skip_index=j,skip_target_va=call_target)
-                            if call_target not in available:
+                            if call_target not in available and not allow_unclosed:
                                 return fail("branch_skips_unclosed_call",skip_index=j,skip_target_va=call_target)
                             after_call()
                             continue
@@ -440,7 +441,8 @@ def decode_root(va,words,slots,available,diagnostic=None):
                             if call_register>=30 or call_value is None or call_value[0]!="slot":
                                 return fail("branch_skips_unproven_indirect_call",skip_index=j,register=call_register)
                             call_binding=slots.get(call_value[1])
-                            if call_binding is None or call_binding["target_va"] not in available:
+                            if call_binding is None or (
+                                call_binding["target_va"] not in available and not allow_unclosed):
                                 return fail("branch_skips_unclosed_indirect_call",skip_index=j,register=call_register,
                                     binding=call_binding)
                             after_call()
@@ -466,12 +468,20 @@ def decode_root(va,words,slots,available,diagnostic=None):
         if op[0] in TERMINALS and i!=len(words)-1:return fail("early_terminal")
     if not sites:return fail("no_indirect_site")
     if ops[-1][0] not in TERMINALS:return fail("nonterminal_body")
-    depth=1+max(available[t]["depth"] for t in targets)
-    cyclic=any(available[t]["contains_internal_loop"] for t in targets)
-    bound=calls.BUDGET if cyclic else len(ops)+sum(available[o[3]]["expanded_instruction_bound"] for o in ops if o[0] in CALLS)
-    if depth>calls.DEPTH or bound>calls.BUDGET:return fail("expanded_depth_or_budget")
+    if any(target not in available for target in targets):
+        if not allow_unclosed:return fail("target_not_closed")
+        depth=0;cyclic=lift.has_back_edge(ops);bound=calls.BUDGET if cyclic else len(ops)
+        contains_fp=any(o[0].startswith("fp_") for o in ops)
+    else:
+        depth=1+max(available[t]["depth"] for t in targets)
+        cyclic=any(available[t]["contains_internal_loop"] for t in targets)
+        bound=calls.BUDGET if cyclic else len(ops)+sum(
+            available[o[3]]["expanded_instruction_bound"] for o in ops if o[0] in CALLS)
+        if depth>calls.DEPTH or bound>calls.BUDGET:return fail("expanded_depth_or_budget")
+        contains_fp=any(o[0].startswith("fp_") for o in ops) or any(
+            available[t]["contains_fp"] for t in targets)
     return dict(ops=ops,targets=sorted(targets),depth=depth,expanded_instruction_bound=bound,
-        contains_internal_loop=cyclic,contains_fp=any(o[0].startswith("fp_") for o in ops) or any(available[t]["contains_fp"] for t in targets),
+        contains_internal_loop=cyclic,contains_fp=contains_fp,
         indirect_bindings=[used[a] for a in sorted(used)],indirect_sites=sites),None
 
 def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_sections,image,fde_ranges):
@@ -655,7 +665,7 @@ def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,ba
         native_cases_passed=2*len(fixtures),rejected=dict(rejected),native_rejected=dict(native_rejected))
     return verified,fixtures,report,records
 
-def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejections,base_available,prior):
+def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejections,base_available,prior,image,slots):
     focus_values=sorted({relocation["symbol_value"] for record in first_rejections
         if record.get("reason")=="direct_target_not_closed"
         for relocation in (record.get("target_plt_binding") or {}).get("relocations",[])
@@ -714,6 +724,18 @@ def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejectio
         off=text[4]+va-text[3]
         words=struct.unpack_from("<"+"I"*(size//4),data,off)
         decoded,reason=calls.decode_extent(va,words)
+        indirect_row=None
+        if reason=="unsupported_word" and any(word&0xfffffc1f in (0xd61f0000,0xd63f0000) for word in words):
+            indirect_diagnostic={}
+            indirect_row,indirect_reason=decode_root(va,words,slots,base_available,
+                indirect_diagnostic,allow_unclosed=True)
+            if indirect_reason is None:
+                decoded=(indirect_row["ops"],set(indirect_row["targets"]))
+                reason=None
+                record["indirect_decode"]="relocation_provenance"
+                record["indirect_sites"]=indirect_row["indirect_sites"]
+            else:
+                record["indirect_decode_rejection"]=dict(reason=indirect_reason,**indirect_diagnostic)
         record["words_sha256"]=hashlib.sha256(data[off:off+size]).hexdigest()
         record["word_count"]=len(words)
         if reason:
@@ -730,6 +752,9 @@ def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejectio
         row=dict(va=va,size=size,words=[f"{word:08x}" for word in words],aliases=record["names"],
             ops=ops,targets=sorted(targets),kind="text",
             contains_fp=any(op[0].startswith("fp_") for op in ops))
+        if indirect_row is not None:
+            row.update(indirect_bindings=indirect_row["indirect_bindings"],
+                indirect_sites=indirect_row["indirect_sites"])
         candidate_rows[va]=row
         record.update(status="decoded",reason=None,targets=sorted(targets))
         records.append(record)
@@ -852,7 +877,7 @@ def generate(elf,leaf,previous,virtual,out):
     available.update(fde_available)
     assert all(available[va]==row for va,row in base_available.items())
     plt_available,plt_fixtures,plt_symbol_report,plt_symbol_records=discover_plt_symbol_dependencies(
-        data,text,symbols,fde_ranges,pre["diagnostics"],available,prior)
+        data,text,symbols,fde_ranges,pre["diagnostics"],available,prior,image,slots)
     available.update(plt_available)
     assert all(available[va]==row for va,row in base_available.items())
     post=scan_indirect_roots(data,text,symbols,slots,available,prior,executable_sections,image,fde_ranges)
