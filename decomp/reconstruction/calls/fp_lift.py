@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Guarded finite IEEE binary32/binary64 AArch64 floating operations.
+
+Default FPCR, zero or normal finite operands/results, and only cumulative
+inexact status (FPSR.IXC) are admitted. No NaN, infinity, subnormal,
+invalid, divide-by-zero, overflow, or underflow arithmetic is claimed.
+Native execution checks the domain before and after each FP instruction.
+The generated C++ enforces the same contract and checks exact FPSR.IXC.
+"""
+BIN=("mul","div","add","sub","max","min","maxnm","minnm","nmul")
+
+def decode(w):
+    rd,rn,rm=w&31,(w>>5)&31,(w>>16)&31
+    width=64 if w&(1<<22) else 32
+    key=w&0xffa0fc00
+    keys={0x1e200800:"mul",0x1e201800:"div",0x1e202800:"add",
+          0x1e203800:"sub",0x1e204800:"max",0x1e205800:"min",
+          0x1e206800:"maxnm",0x1e207800:"minnm",0x1e208800:"nmul"}
+    if key in keys:return ("fp_bin",rd,rn,rm,width,keys[key],width)
+    key=w&0xffbffc00
+    if key==0x1e21c000:return ("fp_sqrt",rd,rn,0,width,width)
+    if w&0xfffffc00==0x1e22c000:return ("fp_convert",rd,rn,0,64,32)
+    if w&0xfffffc00==0x1e624000:return ("fp_convert",rd,rn,0,32,64)
+    key=w&0xffa0fc0f
+    if key==0x1e202000:return ("fp_cmp",0,rn,rm,width,False)
+    if key==0x1e202008 and rm==0:return ("fp_cmp",0,rn,0,width,True)
+    if w&0xffa00c00==0x1e200c00:
+        cond=(w>>12)&15
+        return ("fp_select",rd,rn,rm,width,cond)
+    if w&0xffa00c00==0x1e200400:
+        cond=(w>>12)&15
+        return ("fp_ccmp",0,rn,rm,width,cond,w&15)
+    if w&0xff800000==0x1f000000:
+        ra=(w>>10)&31
+        negate=bool(w&(1<<21))
+        subtract=bool(w&(1<<15))
+        return ("fp_fma",rd,rn,rm,width,ra,negate!=subtract,negate,width)
+    key=w&0x7fbffc00
+    if key in (0x1e220000,0x1e230000,0x1e380000,0x1e390000):
+        to_int=key in (0x1e380000,0x1e390000)
+        unsigned=key in (0x1e230000,0x1e390000)
+        return ("fp_to_int" if to_int else "fp_from_int",rd,rn,0,width,64 if w>>31 else 32,unsigned)
+    # Advanced SIMD three-same floating instructions. The size bit selects
+    # FP32/64; U and the other size bit select the operation.
+    key=w&0xbfa0fc00
+    vk={0x0e20d400:"add",0x0ea0d400:"sub",0x2e20dc00:"mul",
+        0x2e20fc00:"div",0x0e20f400:"max",0x0ea0f400:"min",
+        0x0e20c400:"maxnm",0x0ea0c400:"minnm"}
+    total=128 if w&(1<<30) else 64
+    if width==64 and total!=128:return None
+    if key in vk:return ("fp_bin",rd,rn,rm,width,vk[key],total)
+    if key in (0x0e20cc00,0x0ea0cc00):
+        return ("fp_fma",rd,rn,rm,width,rd,key==0x0ea0cc00,False,total)
+    if w&0xbfbffc00==0x2ea1f800:return ("fp_sqrt",rd,rn,0,width,total)
+    return None
+
+def finite_normal_or_zero(x,width):
+    frac=23 if width==32 else 52
+    exp=(x>>frac)&(255 if width==32 else 2047)
+    return (0<exp<(255 if width==32 else 2047)) or (exp==0 and (x&((1<<frac)-1))==0)
+
+def lanes(value,width,total):
+    return [(value>>i)&((1<<width)-1) for i in range(0,total,width)]
+
+def check_input(op,vread,nzcv,condition):
+    kind,rd,rn,rm,width,*extra=op
+    if kind in ("fp_select","fp_from_int"):return True
+    if kind=="fp_ccmp" and not condition(nzcv,extra[0]):return True
+    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt") else width
+    source_width=extra[0] if kind=="fp_convert" else width
+    regs=[rn]
+    if kind in ("fp_bin","fp_fma","fp_ccmp") or kind=="fp_cmp" and not extra[0]:regs.append(rm)
+    if kind=="fp_fma":regs.append(extra[0])
+    if not all(finite_normal_or_zero(x,source_width) for reg in regs for x in lanes(vread(reg),source_width,total if kind!="fp_convert" else source_width)):return False
+    return True
+
+def check_output(op,vread,fpsr):
+    if fpsr&~16:return False
+    kind,rd,rn,rm,width,*extra=op
+    if kind in ("fp_cmp","fp_ccmp","fp_select","fp_to_int"):return True
+    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt") else width
+    return all(finite_normal_or_zero(x,width) for x in lanes(vread(rd),width,total))
+
+def vectors(seed):
+    # Both binary32 lanes and binary64 halves have ordinary finite values.
+    return [sum((0x3f000000+((i*0x12521+j*0x17a31+seed*0x480000)&0x7fffff)
+        | (0x80000000 if (i+j+seed)%3==0 else 0))<<(j*32)
+        for j in range(4)) for i in range(32)]
+
+def emit(op):
+    kind,rd,rn,rm,width,*extra=op
+    boolean=lambda x:str(bool(x)).lower()
+    if kind=="fp_bin":
+        return f"fp_binary(r,{rd},{rn},{rm},{width},{extra[1]},{BIN.index(extra[0])});"
+    if kind=="fp_sqrt":return f"fp_square_root(r,{rd},{rn},{width},{extra[0]});"
+    if kind=="fp_fma":return f"fp_fused(r,{rd},{rn},{rm},{extra[0]},{width},{extra[3]},{boolean(extra[1])},{boolean(extra[2])});"
+    if kind=="fp_cmp":return f"fp_compare(r,{rn},{rm},{width},{boolean(extra[0])});"
+    if kind=="fp_ccmp":return f"if(condition(r.nzcv,{extra[0]})) fp_compare(r,{rn},{rm},{width},false); else r.nzcv={extra[1]};"
+    if kind=="fp_select":return f"r.v[{rd}]=V128{{(condition(r.nzcv,{extra[0]})?r.v[{rn}][0]:r.v[{rm}][0])&bitmask({width}),0}};"
+    if kind=="fp_convert":return f"fp_convert(r,{rd},{rn},{width});"
+    if kind in ("fp_to_int","fp_from_int"):return f"{kind}(r,{rd},{rn},{width},{extra[0]},{boolean(extra[1])});"
+    raise AssertionError(op)
+
+CPP=r"""
+// Guarded ordinary IEEE operations. Host status is local to each operation;
+// only AArch64 cumulative IXC is modeled, and every other exception rejects.
+template<class T> using FPBits=typename std::conditional<sizeof(T)==4,std::uint32_t,std::uint64_t>::type;
+template<class T> inline T fp_value(std::uint64_t word) {
+    FPBits<T> bits=static_cast<FPBits<T>>(word);
+    T x;
+    std::memcpy(&x,&bits,sizeof(x));
+    if(!(std::isnormal(x)||x==T(0)))throw std::runtime_error("non-normal FP input");
+    return x;
+}
+template<class T> inline std::uint64_t fp_bits(T x) {
+    if(!(std::isnormal(x)||x==T(0)))throw std::runtime_error("non-normal FP output");
+    FPBits<T> bits{};
+    std::memcpy(&bits,&x,sizeof(x));
+    return bits;
+}
+inline void fp_begin() {
+    if(std::fegetround()!=FE_TONEAREST||std::feclearexcept(FE_ALL_EXCEPT))
+        throw std::runtime_error("unsupported host FP environment");
+}
+inline void fp_end(Registers& r) {
+    const auto flags=std::fetestexcept(FE_ALL_EXCEPT);
+    if(flags&~FE_INEXACT)throw std::runtime_error("unsupported FP exception");
+    if(flags&FE_INEXACT)r.fpsr|=16;
+}
+template<class T> inline std::uint64_t fp_binary_lane(Registers& r,std::uint64_t a,std::uint64_t b,unsigned mode) {
+    volatile T x=fp_value<T>(a),y=fp_value<T>(b);
+    fp_begin();
+    volatile T z=T(0);
+    switch(mode) {
+        case 0:z=x*y;break;
+        case 1:z=x/y;break;
+        case 2:z=x+y;break;
+        case 3:z=x-y;break;
+        case 4:case 6:z=x==y?(std::signbit(x)?y:x):(x>y?x:y);break;
+        case 5:case 7:z=x==y?(std::signbit(x)?x:y):(x<y?x:y);break;
+        case 8:z=-(x*y);break;
+        default:throw std::runtime_error("invalid FP binary operation");
+    }
+    fp_end(r);
+    return fp_bits<T>(z);
+}
+inline void fp_binary(Registers& r,unsigned d,unsigned n,unsigned m,unsigned bits,unsigned total,unsigned mode) {
+    V128 out{};
+    for(unsigned i=0;i<total/bits;++i) {
+        const auto a=vlane(r.v[n],bits,i),b=vlane(r.v[m],bits,i);
+        vputlane(out,bits,i,bits==32?fp_binary_lane<float>(r,a,b,mode):fp_binary_lane<double>(r,a,b,mode));
+    }
+    r.v[d]=out;
+}
+template<class T> inline std::uint64_t fp_sqrt_lane(Registers& r,std::uint64_t a) {
+    volatile T x=fp_value<T>(a);
+    fp_begin();volatile T z=std::sqrt(x);fp_end(r);
+    return fp_bits<T>(z);
+}
+inline void fp_square_root(Registers& r,unsigned d,unsigned n,unsigned bits,unsigned total) {
+    V128 out{};
+    for(unsigned i=0;i<total/bits;++i) {
+        auto a=vlane(r.v[n],bits,i);
+        vputlane(out,bits,i,bits==32?fp_sqrt_lane<float>(r,a):fp_sqrt_lane<double>(r,a));
+    }
+    r.v[d]=out;
+}
+template<class T> inline std::uint64_t fp_fused_lane(Registers& r,std::uint64_t a,std::uint64_t b,std::uint64_t c,bool neg_prod,bool neg_add) {
+    volatile T x=fp_value<T>(a),y=fp_value<T>(b),z=fp_value<T>(c);
+    fp_begin();
+    volatile T result=std::fma(neg_prod?-x:x,y,neg_add?-z:z);
+    fp_end(r);return fp_bits<T>(result);
+}
+inline void fp_fused(Registers& r,unsigned d,unsigned n,unsigned m,unsigned a,unsigned bits,unsigned total,bool neg_prod,bool neg_add) {
+    V128 out{};
+    for(unsigned i=0;i<total/bits;++i) {
+        auto x=vlane(r.v[n],bits,i),y=vlane(r.v[m],bits,i),z=vlane(r.v[a],bits,i);
+        vputlane(out,bits,i,bits==32?fp_fused_lane<float>(r,x,y,z,neg_prod,neg_add):fp_fused_lane<double>(r,x,y,z,neg_prod,neg_add));
+    }
+    r.v[d]=out;
+}
+inline void fp_compare(Registers& r,unsigned n,unsigned m,unsigned bits,bool zero) {
+    const double a=bits==32?static_cast<double>(fp_value<float>(r.v[n][0])):fp_value<double>(r.v[n][0]);
+    const double b=zero?0.0:bits==32?static_cast<double>(fp_value<float>(r.v[m][0])):fp_value<double>(r.v[m][0]);
+    r.nzcv=a<b?8:a==b?6:2;
+}
+inline void fp_convert(Registers& r,unsigned d,unsigned n,unsigned bits) {
+    if(bits==32) {
+        volatile double x=fp_value<double>(r.v[n][0]);
+        fp_begin();volatile float y=static_cast<float>(x);fp_end(r);
+        r.v[d]={fp_bits<float>(y),0};
+    } else {
+        const auto x=fp_value<float>(r.v[n][0]);
+        r.v[d]={fp_bits<double>(static_cast<double>(x)),0};
+    }
+}
+template<class T> inline std::uint64_t fp_int_lane(Registers& r,std::uint64_t word,unsigned bits,bool uns) {
+    volatile std::uint64_t u=word&bitmask(bits);
+    std::int64_t signed_word=0;
+    const auto sx=sext(u,bits);
+    std::memcpy(&signed_word,&sx,sizeof(signed_word));
+    volatile std::int64_t s=signed_word;
+    fp_begin();volatile T result=uns?static_cast<T>(u):static_cast<T>(s);
+    fp_end(r);return fp_bits<T>(result);
+}
+inline void fp_from_int(Registers& r,unsigned d,unsigned n,unsigned fpwidth,unsigned intwidth,bool uns) {
+    const auto x=vgp(r,n);
+    r.v[d]={fpwidth==32?fp_int_lane<float>(r,x,intwidth,uns):fp_int_lane<double>(r,x,intwidth,uns),0};
+}
+inline void fp_to_int(Registers& r,unsigned d,unsigned n,unsigned fpwidth,unsigned intwidth,bool uns) {
+    const long double x=fpwidth==32?static_cast<long double>(fp_value<float>(r.v[n][0])):static_cast<long double>(fp_value<double>(r.v[n][0]));
+    const long double t=std::trunc(x),upper=std::ldexp(1.0L,uns?intwidth:intwidth-1);
+    if(t>=upper||t<(uns?0.0L:-upper))throw std::runtime_error("FP integer conversion out of range");
+    if(t!=x)r.fpsr|=16;
+    const auto value=uns?static_cast<std::uint64_t>(t):static_cast<std::uint64_t>(static_cast<std::int64_t>(t));
+    if(d!=31)r.x[d]=value&bitmask(intwidth);
+}
+static_assert(std::numeric_limits<float>::is_iec559&&sizeof(float)==4,"IEEE binary32 required");
+static_assert(std::numeric_limits<double>::is_iec559&&sizeof(double)==8,"IEEE binary64 required");
+"""
+def self_test():
+    assert decode(0x1e222820)==("fp_bin",0,1,2,32,"add",32)
+    assert decode(0x1e653883)==("fp_bin",3,4,5,64,"sub",64)
+    assert decode(0x1e212000)==("fp_cmp",0,0,1,32,False)
+    assert decode(0x1e602058)==("fp_cmp",0,2,0,64,True)
+    assert decode(0x1e210403)==("fp_ccmp",0,0,1,32,0,3)
+    assert decode(0x1e220c20)==("fp_select",0,1,2,32,0)
+    assert decode(0x1f028c20)==("fp_fma",0,1,2,32,3,True,False,32)
+    assert decode(0x1f620c20)==("fp_fma",0,1,2,64,3,True,True,64)
+    assert decode(0x1e21c020)==("fp_sqrt",0,1,0,32,32)
+    assert decode(0x1e22c020)==("fp_convert",0,1,0,64,32)
+    assert decode(0x9e620020)==("fp_from_int",0,1,0,64,64,False)
+    assert decode(0x9e790020)==("fp_to_int",0,1,0,64,64,True)
+    assert decode(0x4e22d420)==("fp_bin",0,1,2,32,"add",128)
+    assert decode(0x4ee2d420)==("fp_bin",0,1,2,64,"sub",128)
+    assert decode(0x6e62dc20)==("fp_bin",0,1,2,64,"mul",128)
+    assert decode(0x4e22cc20)==("fp_fma",0,1,2,32,0,False,False,128)
+    assert decode(0x6ea1f820)==("fp_sqrt",0,1,0,32,128)
+    assert decode(0x5ea1d820) is None

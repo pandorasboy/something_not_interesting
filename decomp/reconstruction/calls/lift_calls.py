@@ -23,6 +23,7 @@ import sys
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"leaf"))
 import lift
 import native_fixtures
+import fp_lift as fp
 from simd_lift import seed_vectors
 
 BUDGET=2048
@@ -47,6 +48,7 @@ def decode_extent(va,words):
                 targets.add(target)
             else:op=lift.decode(w)
         else:op=lift.decode(w)
+        if op is None:op=fp.decode(w)
         if op is None:return None,"unsupported_word"
         if op[0] in lift.BRANCHES and not 0<=i+op[3]<len(words):
             return None,"external_internal_branch"
@@ -131,7 +133,7 @@ def resolved_plt(data):
             target,symbol,index=slots[slot]
             stubs[va]=dict(va=va,size=16,words=[f"{x:08x}" for x in w],
                 aliases=[symbol+"@plt"],ops=[a,b,c,("plt_jump",17,0,target,64)],
-                targets=[target],kind="plt",got_slot=slot,relocation_symbol_index=index)
+                targets=[target],kind="plt",got_slot=slot,relocation_symbol_index=index,contains_fp=False)
     stats["resolved_exact_plt_stubs"]=len(stubs)
     return stubs,dict(stats)
 
@@ -174,7 +176,7 @@ def collect(data,leaf,previous):
             if va not in original:rejected[reason]+=1
             continue
         ops,targets=result
-        row=dict(va=va,size=size,words=[f"{w:08x}" for w in words],
+        row=dict(va=va,size=size,words=[f"{w:08x}" for w in words],contains_fp=any(op[0].startswith("fp_") for op in ops),
                  aliases=sorted({n for _,n in symbols[va]}),ops=ops,targets=sorted(targets),kind="text")
         if va in original:
             if targets or [list(o) for o in ops]!=prior["ops"]:
@@ -214,10 +216,11 @@ def collect(data,leaf,previous):
             if depth>DEPTH or bound>BUDGET:
                 rejected["expanded_depth_or_budget"]+=1
                 continue
-            row.update(expanded_instruction_bound=bound,depth=depth,contains_internal_loop=cyclic)
+            row.update(expanded_instruction_bound=bound,depth=depth,contains_internal_loop=cyclic,
+                       contains_fp=row["contains_fp"] or any(available[t]["contains_fp"] for t in row["targets"]))
             available[va]=row
     rejected["unresolved_or_recursive_dependency"]+=len(pending)
-    candidates=sorted(va for va,row in available.items() if row["kind"]=="text" and row["targets"] and va not in original)
+    candidates=sorted(va for va,row in available.items() if row["kind"]=="text" and (row["targets"] or row["contains_fp"]) and va not in original)
     assert set(previous_roots)<=set(candidates), "previous closed-call roots lost structural eligibility"
     for va,old in previous_roots.items():
         assert available[va]["words"]==old["words"] and available[va]["targets"]==old["targets"]
@@ -284,7 +287,7 @@ def native_case(va,available,seed):
     initial[30]=STOP
     initial[31]=0
     initial[32]=0x70000000
-    vectors=seed_vectors(seed)
+    vectors=fp.vectors(seed) if available[va]["contains_fp"] else seed_vectors(seed)
     vids=[getattr(ac,f"UC_ARM64_REG_Q{i}") for i in range(32)]
     flags=15 if seed else 0
     for reg,value in zip(ids,initial):
@@ -295,6 +298,9 @@ def native_case(va,available,seed):
     u.reg_write(ac.UC_ARM64_REG_FPSR,0)
     expected={root}
     links=[STOP]
+    last_fp=None
+    def vread(reg):return u.reg_read(vids[reg])
+    def fpsr():return u.reg_read(ac.UC_ARM64_REG_FPSR)
     def overlap(addr,size):
         i=bisect.bisect_left(starts,addr+size)-1
         return i>=0 and intervals[i][1]>addr
@@ -311,13 +317,22 @@ def native_case(va,available,seed):
         elif kind==UC_MEM_WRITE:
             written.update(range(addr,addr+size))
     def step(uc,addr,size,_):
-        nonlocal expected
+        nonlocal expected,last_fp
+        if last_fp is not None and not fp.check_output(last_fp,vread,fpsr()):
+            blocked.append("outside_guarded_fp_output_domain")
+            uc.emu_stop();return
+        last_fp=None
         if size!=4 or addr not in expected or addr not in words or len(trace)>=BUDGET:
             blocked.append("outside_closed_control_flow")
             uc.emu_stop();return
         trace.append(addr)
         op=words[addr]
         kind=op[0]
+        if kind.startswith("fp_"):
+            if not fp.check_input(op,vread,(u.reg_read(ac.UC_ARM64_REG_NZCV)>>28)&15,lift.condition):
+                blocked.append("outside_guarded_fp_input_domain")
+                uc.emu_stop();return
+            last_fp=op
         if kind=="call":
             links.append(addr+4)
             expected={bias+op[3]}
@@ -343,17 +358,18 @@ def native_case(va,available,seed):
     except UcError:
         if not blocked:raise
     if blocked:return None,blocked[0]
+    if last_fp is not None and not fp.check_output(last_fp,vread,fpsr()):return None,"outside_guarded_fp_output_domain"
     if u.reg_read(ac.UC_ARM64_REG_PC)!=STOP or links or expected!={STOP}:
         return None,"no_complete_return"
     if len(trace)>available[va]["expanded_instruction_bound"]:
         raise AssertionError("exceeded static expanded instruction bound")
-    if u.reg_read(ac.UC_ARM64_REG_FPCR) or u.reg_read(ac.UC_ARM64_REG_FPSR):
+    if u.reg_read(ac.UC_ARM64_REG_FPCR) or fpsr()&~16 or (fpsr() and not available[va]["contains_fp"]):
         raise AssertionError("unexpected FP state modification")
     actual=[0 if reg is None else u.reg_read(reg) for reg in ids]
     native=dict(registers=actual,vectors=[u.reg_read(reg) for reg in vids],
         nzcv=(u.reg_read(ac.UC_ARM64_REG_NZCV)>>28)&15,
         writes=[(a,u.mem_read(a,1)[0]) for a in sorted(written)],
-        trace=trace,got=sorted(got.items()),exhausted=False)
+        trace=trace,got=sorted(got.items()),fpsr=fpsr(),exhausted=False)
     return (initial,flags,vectors,native,root),None
 
 def emit(row):
@@ -386,6 +402,7 @@ def emit(row):
             val=f"({lift.expr_reg(rd)} & bitmask({width}))"
             if kind=="testbranch":val=f"({val} & (1ULL << {extra[1]}))"
             yield f"    if({val} {'!=' if extra[0] else '=='} 0)goto L{i+imm};"
+        elif kind.startswith("fp_"):yield "    "+fp.emit(op)
         else:yield "    "+lift.emit_op(op,i)
     yield "}"
 
@@ -393,7 +410,7 @@ def write_fixture(f,va,seed,fixture):
     initial,flags,vectors,native,root=fixture
     def halves(values):return [part for x in values for part in (x&MASK,x>>64)]
     values=[va,seed,0,root,flags,*initial,*halves(vectors),
-            native["nzcv"],*native["registers"],*halves(native["vectors"]),len(native["writes"])]
+            native["nzcv"],native["fpsr"],*native["registers"],*halves(native["vectors"]),len(native["writes"])]
     for addr,b in native["writes"]:values.extend((addr,b))
     values.append(len(native["got"]))
     for address,value in native["got"]:values.extend((address,value))
@@ -404,7 +421,9 @@ def write_cpp(out,available,accepted):
     all_needed=set()
     for va in accepted:all_needed.update(closure(va,available))
     all_needed=sorted(all_needed)
-    header=lift.HEADER.replace("#include <map>","#include <map>\n#include <stdexcept>")
+    header=lift.HEADER.replace("#include <map>","#include <map>\n#include <stdexcept>\n#include <cmath>\n#include <cfenv>\n#include <cstring>\n#include <limits>\n#include <type_traits>")
+    header=header.replace("std::uint64_t code_base{};","std::uint64_t code_base{}; std::uint32_t fpsr{};")
+    header+=fp.CPP
     header=header.replace("virtual ~Memory() = default;","virtual ~Memory() = default;\n    virtual void instruction(std::uint64_t address) = 0;")
     header+="".join(f"void fn_{a:08x}(Registers&,Memory&);\n" for a in all_needed)+"}\n"
     (out/"leaf.hpp").write_text(header)
@@ -421,7 +440,9 @@ def write_cpp(out,available,accepted):
     old='const auto value=it==data.end()?static_cast<std::uint8_t>(a^(a>>8)^0x5a):it->second;'
     assert old in cpp
     cpp=cpp.replace(old,'const auto init=initial.find(a); const auto value=it!=data.end()?it->second:init!=initial.end()?init->second:static_cast<std::uint8_t>(a^(a>>8)^0x5a);')
-    tail=native_fixtures.TAIL.replace("gt403-native-fixtures-v4","gt403-call-fixtures-v2")
+    tail=native_fixtures.TAIL.replace("gt403-native-fixtures-v4","gt403-call-fixtures-v3")
+    tail=tail.replace("read(f,expected.nzcv);","read(f,expected.nzcv);read(f,expected.fpsr);")
+    tail=tail.replace("state.nzcv!=expected.nzcv","state.nzcv!=expected.nzcv||state.fpsr!=expected.fpsr")
     anchor="            const auto it=std::lower_bound"
     if anchor not in tail:raise ValueError("fixture runner anchor changed")
     tail=tail.replace(anchor,'''            Word got_count=0;read(f,got_count);
@@ -446,7 +467,7 @@ def write_cpp(out,available,accepted):
         f.write(cpp)
         for a in accepted:f.write(f"    {{0x{a:x}ULL,fn_{a:08x}}},\n")
         f.write(tail)
-    (out/"CMakeLists.txt").write_text("cmake_minimum_required(VERSION 3.16)\nproject(gt403_calls LANGUAGES CXX)\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nadd_executable(call_tests call-runner.cpp "+" ".join(chunks)+")\ntarget_compile_options(call_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)\n")
+    (out/"CMakeLists.txt").write_text("cmake_minimum_required(VERSION 3.16)\nproject(gt403_calls LANGUAGES CXX)\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nadd_executable(call_tests call-runner.cpp "+" ".join(chunks)+")\ntarget_compile_options(call_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -frounding-math -ffp-contract=off -fno-fast-math)\n")
     (out/"closure-manifest.json").write_text(json.dumps([available[a] for a in all_needed],indent=2)+"\n")
     return len(all_needed)
 
@@ -459,7 +480,7 @@ def generate(elf,leaf,previous,out):
     accepted=[]
     skipped=collections.Counter()
     with (out/"call-fixtures.txt").open("w") as f:
-        f.write("gt403-call-fixtures-v2\n")
+        f.write("gt403-call-fixtures-v3\n")
         for va in candidates:
             fixtures=[]
             for seed in (0,1):
@@ -484,7 +505,8 @@ def generate(elf,leaf,previous,out):
     report.update(elf_sha256=lift.SHA,lifted=len(rows),lifted_instruction_bytes=sum(r["size"] for r in rows),
                   closure_functions=needed,native_cases_passed=2*len(rows),
                   max_depth=max(r["depth"] for r in rows),skipped_candidates=dict(skipped),
-                  new_roots=len(accepted)-len(prior),loop_containing_roots=sum(r["contains_internal_loop"] for r in rows),
+                  new_roots=len(accepted)-len(prior),guarded_fp_roots=sum(r["contains_fp"] for r in rows),
+                  guarded_fp_standalone_roots=sum(r["contains_fp"] and not r["targets"] for r in rows),loop_containing_roots=sum(r["contains_internal_loop"] for r in rows),
                   roots_over_256_bytes=sum(r["size"]>256 for r in rows),
                   classification="candidate_until_compiled_native_trace_and_state_replay_pass")
     (out/"coverage.json").write_text(json.dumps(report,indent=2)+"\n")
@@ -499,6 +521,7 @@ def self_test():
 
 if __name__=="__main__":
     self_test()
+    fp.self_test()
     p=argparse.ArgumentParser()
     p.add_argument("--elf",required=True,type=pathlib.Path)
     p.add_argument("--leaf",required=True,type=pathlib.Path)
