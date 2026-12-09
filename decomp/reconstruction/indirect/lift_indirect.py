@@ -876,7 +876,8 @@ def self_test():
     direct_bl=0x94000000|((0x2000-0x100c)//4)
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,direct_bl,
         0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
-    assert reason is None and any(op[0]=="call" for op in row["ops"])
+    assert reason is None, reason
+    assert any(op[0]=="call" for op in row["ops"]), row["ops"]
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,direct_bl,
         0x90000008,0xf9400508,0xd61f0100],slots,{})
     assert reason=="branch_skips_unclosed_call"
