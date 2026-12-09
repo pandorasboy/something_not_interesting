@@ -251,7 +251,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
     fields=["ghidra_address","elf_va","name","scope","defined_symbol","symbol_extent_bytes",
             "baseline_body_bytes","baseline_status","baseline_warning","baseline_path",
             "range_status","range_candidate_path","control_status","control_candidate_path",
-            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","closed_call_depth","closed_call_instruction_bound","closed_call_local_binding","semantic_model","semantic_kind","direct_native_callees",
+            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","closed_call_depth","closed_call_instruction_bound","closed_call_bound_kind","closed_call_local_binding","semantic_model","semantic_kind","direct_native_callees",
             "direct_native_callers","direct_reference_sites","unknown_direct_sites",
             "scc_size","dependency_depth","next_review"]
     rows=[]
@@ -278,6 +278,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
             "native_budget_prefix_cases":prefixes.get(a,""),
             "closed_call_depth":call_rows.get(a,{}).get("depth",""),
             "closed_call_instruction_bound":call_rows.get(a,{}).get("expanded_instruction_bound",""),
+            "closed_call_bound_kind":("dynamic_execution_cap" if call_rows[a].get("contains_internal_loop") else "static_expanded_upper_bound") if a in call_rows else "",
             "closed_call_local_binding":int(call_local_binding[a]) if a in call_rows else "",
             "semantic_model":sem.get("model",""),
             "semantic_kind":"standard_library_helper" if a in library_models else "other_named_semantic_model" if sem else "",
@@ -334,6 +335,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
         "leaf_machine_lifts":len(leaf_rows),"leaf_machine_oracle_both_cases":leaf_both_cases,
         "closed_call_machine_lifts":len(call_rows),"closed_call_local_binding_models":sum(call_local_binding.values()),
         "closed_call_native_cases":2*len(call_rows),"closed_call_closure_functions":call_report.get("closure_functions",0),
+        "closed_call_loop_containing_models":sum(bool(row.get("contains_internal_loop")) for row in call_rows.values()),
+        "closed_call_roots_over_256_bytes":sum(row["size"]>256 for row in call_rows.values()),
         "machine_oracle_both_cases":sum(x==2 for x in oracle.values()),
         "machine_native_budget_prefix_cases":sum(prefixes.values()),
         "cyclic_machine_models":leaf_report.get("cyclic_models",0),
