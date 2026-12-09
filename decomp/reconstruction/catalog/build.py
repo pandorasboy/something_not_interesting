@@ -251,6 +251,10 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     world_state_models={a for a,r in semantic_rows.items() if r["model"].startswith("WorldStateModel::")}
     avatar_state_models={a for a,r in semantic_rows.items() if r["model"].startswith("AvatarStateModel::")}
     assert (world_state_models|avatar_state_models)<=set(leaf_rows) and all(oracle[a]==2 for a in world_state_models|avatar_state_models)
+    immutable_math_models={a for a,r in semantic_rows.items() if r["model"].startswith("ImmutableMathModel::")}
+    pixel_unpack_models={a for a,r in semantic_rows.items() if r["model"].startswith("PixelUnpackModel::")}
+    assert (immutable_math_models|pixel_unpack_models)<=set(fp_immutable_data)
+    assert all(oracle[a]==2 and call_guarded_fp[a] for a in immutable_math_models|pixel_unpack_models)
     indexed_fp_models={a for a,r in semantic_rows.items() if r["model"].startswith("IndexedFPModel::")}
     assert indexed_fp_models<=set(call_rows) and all(oracle[a]==2 and call_guarded_fp[a] for a in indexed_fp_models)
     vector_query_models={a for a,r in semantic_rows.items() if r["model"].startswith("VectorQueryModel::")}
@@ -343,7 +347,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "guarded_fp_immutable_data_verified":int(a in fp_immutable_data) if a in call_rows and call_guarded_fp[a] else "",
             "guarded_fp_immutable_data_read_bytes":fp_immutable_data.get(a,""),
             "semantic_model":sem.get("model",""),
-            "semantic_kind":"standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "other_named_semantic_model" if sem else "",
+            "semantic_kind":"standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "immutable_guarded_math" if a in immutable_math_models else "immutable_pixel_unpack" if a in pixel_unpack_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
             "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
             "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
@@ -434,6 +438,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "avatar_camera_field_models":len(avatar_camera_models),
         "world_state_models":len(world_state_models),
         "avatar_state_models":len(avatar_state_models),
+        "immutable_math_models":len(immutable_math_models),
+        "pixel_unpack_models":len(pixel_unpack_models),
         "guarded_indexed_fp_method_models":len(indexed_fp_models),
         "avatar_render_property_models":len(avatar_models),
         "typed_matrix_models":len(matrix_models),

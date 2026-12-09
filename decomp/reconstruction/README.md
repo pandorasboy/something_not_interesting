@@ -208,3 +208,7 @@ The independent `semantic/core_fields.py` read/write passes generate named `core
 ## World and Avatar state models
 
 `gt403/world_state.hpp` and `gt403/avatar_state.hpp` recover sixteen reviewed methods with exact conditional field updates, signed count boundaries, raw flag predicates and clothing copy semantics. Independent native fixtures exercise signed overflow boundaries and raw aliasing, every original instruction, ordered byte accesses and output fixture bytes. Exact promoted-address replay gates preserve their evidence. No object lifetime, complete layout or ABI claim.
+
+## Immutable angle, movement and pixel-unpack models
+
+`gt403/immutable_fp_methods.hpp` recovers ten reviewed angle, movement, tile, particle and related contracts using exact original ELF constant bits. `gt403/pixel_unpack.hpp` recovers 21 bx pixel-format unpackers, including signed/unsigned integer and normalized channels, selected packed formats and original source-read/overlapping-destination behavior. `semantic/immutable_fp_methods.py` validates exact original code and immutable data against the pinned verified ELF and actual-data manifests at two load biases, then compares named compiled models on targeted cases. The guarded FP domain, successful-memory-access contract and no-ABI/no-lifetime limitations remain explicit.

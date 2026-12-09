@@ -62,7 +62,7 @@ jobs:
             --data "$RUNNER_TEMP/fp-data-input/evidence" \
             --catalog "$RUNNER_TEMP/fp-data-input/catalog" \
             --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
-            --group math --out "$RUNNER_TEMP/fp-data-source" | tee -a "$GITHUB_STEP_SUMMARY"
+            --group math --verify-promoted --out "$RUNNER_TEMP/fp-data-source" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compile named C++ contracts and compare native fixtures
         run: |
           set -euo pipefail
