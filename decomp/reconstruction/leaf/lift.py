@@ -34,12 +34,12 @@ def logical_immediate(word, width):
 
 def decode(word):
     # Tuple: opcode, destination/source register, base/source, immediate, width.
-    # x0..x17 only; x31 allowed solely where ISA encodes the zero register.
+    # X0..X30, ZR=31, SP=32. Register 31 interpretation is instruction-specific.
     rd = word & 31
     rn = (word >> 5) & 31
     width = 64 if word >> 31 else 32
     if word & 0x7f800000 in (0x12800000, 0x52800000, 0x72800000):
-        if rd > 17:
+        if rd > 30:
             return None
         shift = ((word >> 21) & 3) * 16
         if shift >= width:
@@ -54,29 +54,29 @@ def decode(word):
     if word & 0x7fe0ffe0 == 0x2a0003e0:
         # ORR Rd, ZR, Rm, LSL #0 (MOV alias).
         rm = (word >> 16) & 31
-        if rd <= 17 and (rm <= 17 or rm == 31):
+        if rd <= 30 and (rm <= 30 or rm == 31):
             return ("move", rd, rm, 0, width)
-    if word & 0x7f800000 == 0x32000000 and rn == 31 and rd <= 17:
+    if word & 0x7f800000 == 0x32000000 and rn == 31 and rd <= 30:
         # ORR immediate with zero register (MOV bitmask immediate alias).
         value = logical_immediate(word, width)
         if value is not None:
             return ("const", rd, 0, value, width)
-    if word & 0x7f800000 in (0x11000000, 0x51000000) and rd <= 17 and rn <= 17:
+    if word & 0x7f800000 in (0x11000000, 0x51000000):
         imm = ((word >> 10) & 4095) << (12 if word & (1 << 22) else 0)
-        return ("sub" if word & (1 << 30) else "add", rd, rn, imm, width)
+        return ("sub" if word & (1 << 30) else "add", 32 if rd==31 else rd, 32 if rn==31 else rn, imm, width)
     mem = {
         0x39400000: ("load", 1), 0x79400000: ("load", 2),
         0xb9400000: ("load", 4), 0xf9400000: ("load", 8),
         0x39000000: ("store", 1), 0x79000000: ("store", 2),
         0xb9000000: ("store", 4), 0xf9000000: ("store", 8),
     }.get(word & 0xffc00000)
-    if mem and rn <= 17 and (rd <= 17 or (rd == 31 and mem[0] == "store")):
+    if mem and (rd <= 30 or (rd == 31 and mem[0] == "store")):
         op, size = mem
-        return (op, rd, rn, ((word >> 10) & 4095) * size, size * 8)
+        return (op, rd, 32 if rn==31 else rn, ((word >> 10) & 4095) * size, size * 8)
     # Non-flag-setting register arithmetic and logical operations.
     rm = (word >> 16) & 31
     def reg_ok(r):
-        return r <= 17 or r == 31
+        return r <= 30 or r == 31
     shift_kind = (word >> 22) & 3
     amount = (word >> 10) & 63
     arithmetic = {0x0b000000: "add", 0x4b000000: "sub"}
@@ -84,20 +84,20 @@ def decode(word):
                0x0a200000: "bic", 0x2a200000: "orn", 0x4a200000: "eon"}
     key = word & 0x7f200000
     if key in arithmetic or key in logical:
-        if rd <= 17 and reg_ok(rn) and reg_ok(rm) and amount < width and (
+        if rd <= 30 and reg_ok(rn) and reg_ok(rm) and amount < width and (
                 key in logical or shift_kind != 3):
             return ("regop", rd, rn, rm, width,
                     (arithmetic | logical)[key], shift_kind, amount)
     immediate = {0x12000000: "and", 0x32000000: "or", 0x52000000: "xor"}
     key = word & 0x7f800000
-    if key in immediate and rd <= 17 and reg_ok(rn):
+    if key in immediate and rd <= 30 and reg_ok(rn):
         value = logical_immediate(word, width)
         if value is not None:
             return ("logicimm", rd, rn, value, width, immediate[key])
-    # Flag-setting add/sub immediate (SP as source is not modeled).
-    if key in (0x31000000, 0x71000000) and reg_ok(rd) and rn <= 17:
+    # Flag-setting immediate interprets Rn=31 as SP, Rd=31 as ZR.
+    if key in (0x31000000, 0x71000000) and reg_ok(rd):
         value = ((word >> 10) & 4095) << (12 if word & (1 << 22) else 0)
-        return ("flagimm", rd, rn, value, width, "sub" if word & (1 << 30) else "add")
+        return ("flagimm", rd, 32 if rn==31 else rn, value, width, "sub" if word & (1 << 30) else "add")
     if key == 0x72000000 and reg_ok(rd) and reg_ok(rn):
         value = logical_immediate(word, width)
         if value is not None:
@@ -116,17 +116,17 @@ def decode(word):
             mode = ((word >> 30) & 1)*2 + ((word >> 10) & 1)
             return ("select", rd, rn, rm, width, cond, mode)
     # UBFM/SBFM aliases: extraction, sign extension and immediate shifts.
-    if key in (0x53000000, 0x13000000) and rd <= 17 and reg_ok(rn):
+    if key in (0x53000000, 0x13000000) and rd <= 30 and reg_ok(rn):
         r = (word >> 16) & 63
         s = (word >> 10) & 63
         if ((word >> 22) & 1) == (width == 64) and r < width and s < width:
             return ("bitfield", rd, rn, r, width, s, key == 0x13000000)
     if word & 0x7fe00000 == 0x1b000000:
         ra = (word >> 10) & 31
-        if rd <= 17 and reg_ok(rn) and reg_ok(rm) and reg_ok(ra):
+        if rd <= 30 and reg_ok(rn) and reg_ok(rm) and reg_ok(ra):
             return ("madd", rd, rn, rm, width, ra, bool(word & 0x8000))
     key = word & 0x7fe0fc00
-    if rd <= 17 and reg_ok(rn) and reg_ok(rm):
+    if rd <= 30 and reg_ok(rn) and reg_ok(rm):
         if key in (0x1ac00800, 0x1ac00c00):
             return ("divide", rd, rn, rm, width, key == 0x1ac00c00)
         if key in (0x1ac02000, 0x1ac02400, 0x1ac02800, 0x1ac02c00):
@@ -135,34 +135,50 @@ def decode(word):
     signed_mem = {0x39800000: (8,64), 0x39c00000: (8,32),
                   0x79800000: (16,64), 0x79c00000: (16,32),
                   0xb9800000: (32,64)}.get(word & 0xffc00000)
-    if signed_mem and rd <= 17 and rn <= 17:
+    if signed_mem and rd <= 30:
         bits, dest = signed_mem
-        return ("loads", rd, rn, ((word >> 10) & 4095) * (bits // 8), dest, bits)
-    # LDUR/STUR: signed unscaled offset, no writeback or SP.
+        return ("loads", rd, 32 if rn==31 else rn, ((word >> 10) & 4095) * (bits // 8), dest, bits)
+    # LDUR/STUR and immediate pre/post-index forms.
     unscaled = {
         0x38400000: ("load", 8), 0x78400000: ("load", 16),
         0xb8400000: ("load", 32), 0xf8400000: ("load", 64),
         0x38000000: ("store", 8), 0x78000000: ("store", 16),
         0xb8000000: ("store", 32), 0xf8000000: ("store", 64),
-    }.get(word & 0xffe00c00)
-    if unscaled and rn <= 17 and (rd <= 17 or (rd == 31 and unscaled[0] == "store")):
+    }.get(word & 0xffe00000)
+    mode=(word>>10)&3
+    if unscaled and mode in (0,1,3) and (rd <= 30 or (rd == 31 and unscaled[0] == "store")):
         offset = (word >> 12) & 511
         if offset & 256:
             offset -= 512
-        return (unscaled[0], rd, rn, offset, unscaled[1])
-    pair = {0x29000000: ("storepair", 32), 0x29400000: ("loadpair", 32),
-            0xa9000000: ("storepair", 64), 0xa9400000: ("loadpair", 64)
+        base=32 if rn==31 else rn
+        if mode==0:
+            return (unscaled[0],rd,base,offset,unscaled[1])
+        if rn==rd and rn!=31:
+            return None # constrained-unpredictable writeback overlap
+        return ("writeback",rd,base,offset,unscaled[1],unscaled[0],mode==3)
+    pair = {0x29000000: ("storepair", 32,0), 0x29400000: ("loadpair",32,0),
+            0xa9000000: ("storepair", 64,0), 0xa9400000: ("loadpair",64,0),
+            0x28800000: ("storepair",32,1), 0x28c00000: ("loadpair",32,1),
+            0xa8800000: ("storepair",64,1), 0xa8c00000: ("loadpair",64,1),
+            0x29800000: ("storepair",32,3), 0x29c00000: ("loadpair",32,3),
+            0xa9800000: ("storepair",64,3), 0xa9c00000: ("loadpair",64,3),
             }.get(word & 0xffc00000)
-    if pair and rn <= 17:
+    if pair:
         rt2 = (word >> 10) & 31
         if ((pair[0] == "storepair" and reg_ok(rd) and reg_ok(rt2)) or
-                (pair[0] == "loadpair" and rd <= 17 and rt2 <= 17 and rd != rt2)):
+                (pair[0] == "loadpair" and rd <= 30 and rt2 <= 30 and rd != rt2)):
             offset = (word >> 15) & 127
             if offset & 64:
                 offset -= 128
-            return (pair[0], rd, rn, offset * (pair[1] // 8), pair[1], rt2)
+            base=32 if rn==31 else rn
+            offset*=pair[1]//8
+            if pair[2]==0:
+                return (pair[0],rd,base,offset,pair[1],rt2)
+            if rn!=31 and rn in (rd,rt2):
+                return None # constrained-unpredictable writeback overlap
+            return ("pairwriteback",rd,base,offset,pair[1],rt2,pair[0],pair[2]==3)
     # Register-offset integer memory access: UXTW, LSL/UXTX, SXTW, SXTX.
-    # No SP, SIMD, writeback, or constrained-unpredictable encodings.
+    # No SIMD, writeback, or constrained-unpredictable encodings.
     reg_mem = {
         0x38200800: ("store",8,8), 0x38600800: ("load",8,8),
         0x78200800: ("store",16,16), 0x78600800: ("load",16,16),
@@ -172,33 +188,33 @@ def decode(word):
         0x78a00800: ("loads",16,64), 0x78e00800: ("loads",16,32),
         0xb8a00800: ("loads",32,64),
     }.get(word & 0xffe00c00)
-    if reg_mem and rn <= 17 and reg_ok(rm) and reg_ok(rd):
+    if reg_mem and reg_ok(rm) and reg_ok(rd):
         name, bits, dest = reg_mem
         option = (word >> 13) & 7
         if option in (2,3,6,7):
             shift = (bits//8).bit_length()-1 if word & (1<<12) else 0
-            return ("indexed",rd,rn,rm,dest,name,bits,option,shift)
+            return ("indexed",rd,32 if rn==31 else rn,rm,dest,name,bits,option,shift)
     # ADD/SUB (extended register), including flag-setting aliases.
-    # Rd/Rn SP interpretations are deliberately excluded here.
+    # Rn=31 is SP; Rd=31 is SP unless setting flags (then ZR).
     ext_key = word & 0x7fe00000
     if ext_key in (0x0b200000,0x4b200000,0x2b200000,0x6b200000):
         flags = bool(word & (1<<29))
         option, shift = (word>>13)&7, (word>>10)&7
-        if rn<=17 and reg_ok(rm) and (rd<=17 or (flags and rd==31)) and shift<=4:
+        if reg_ok(rm) and shift<=4:
             if width==64 or option not in (3,7):
-                return ("extended",rd,rn,rm,width,"sub" if word & (1<<30) else "add",flags,option,shift)
+                return ("extended",32 if rd==31 and not flags else rd,32 if rn==31 else rn,rm,width,"sub" if word & (1<<30) else "add",flags,option,shift)
     # Integer one-source bit operations (no pointer-authentication variants).
     one = {0x5ac00000:"rbit",0x5ac00400:"rev16",0x5ac00800:"rev32",
            0x5ac00c00:"rev64",0x5ac01000:"clz",0x5ac01400:"cls"}.get(word & 0x7ffffc00)
-    if one and rd<=17 and reg_ok(rn) and (one!="rev64" or width==64):
+    if one and rd<=30 and reg_ok(rn) and (one!="rev64" or width==64):
         return ("unary",rd,rn,0,width,one)
     # SMADDL/SMSUBL/UMADDL/UMSUBL. Both multiplicands are W registers.
     long_key = word & 0xffe00000
     if long_key in (0x9b200000,0x9ba00000):
         ra = (word>>10)&31
-        if rd<=17 and reg_ok(rn) and reg_ok(rm) and reg_ok(ra):
+        if rd<=30 and reg_ok(rn) and reg_ok(rm) and reg_ok(ra):
             return ("maddlong",rd,rn,rm,64,ra,bool(word&0x8000),long_key==0x9b200000)
-    if word & 0xffe0fc00 in (0x9b407c00,0x9bc07c00) and rd<=17 and reg_ok(rn) and reg_ok(rm):
+    if word & 0xffe0fc00 in (0x9b407c00,0x9bc07c00) and rd<=30 and reg_ok(rn) and reg_ok(rm):
         return ("mulhigh",rd,rn,rm,64,(word & 0xffe0fc00)==0x9b407c00)
     # Conditional compare immediate/register, retaining explicit fallback flags.
     cc_key = word & 0x3fe00c10
@@ -210,12 +226,12 @@ def decode(word):
     if word == 0xd503201f:
         return ("nop",0,0,0,64)
     # BFM preserves unaffected destination bits (BFI/BFXIL aliases).
-    if word & 0x7f800000 == 0x33000000 and rd <= 17 and reg_ok(rn):
+    if word & 0x7f800000 == 0x33000000 and rd <= 30 and reg_ok(rn):
         r, s = (word >> 16) & 63, (word >> 10) & 63
         if ((word >> 22) & 1) == (width == 64) and r < width and s < width:
             return ("insert", rd, rn, r, width, s)
     # EXTR (including ROR immediate alias). The immediate is not masked.
-    if word & 0x7fa00000 == 0x13800000 and rd <= 17 and reg_ok(rn) and reg_ok(rm):
+    if word & 0x7fa00000 == 0x13800000 and rd <= 30 and reg_ok(rn) and reg_ok(rm):
         if ((word >> 22) & 1) == (width == 64) and amount < width:
             return ("extract", rd, rn, rm, width, amount)
     # CBZ/CBNZ and TBZ/TBNZ: branches independent of NZCV.
@@ -318,6 +334,24 @@ def emit_op(op):
     src = expr_reg(rn)
     dst = f"r.x[{rd}]"
     mask = " & 0xffffffffULL" if width == 32 else ""
+    if kind in ("writeback","pairwriteback"):
+        if kind=="writeback":
+            name,pre=extra
+            rt2=None
+        else:
+            rt2,name,pre=extra
+        address=f"{src}+{imm}ULL" if pre else src
+        stmts=[f"const auto base={src};",f"const auto a={'base+'+str(imm)+'ULL' if pre else 'base'};"]
+        if name in ("load","loadpair"):
+            stmts.append(f"const auto first=m.load(a,{width//8}) & bitmask({width});")
+            if rt2 is not None:stmts.append(f"const auto second=m.load(a+{width//8},{width//8}) & bitmask({width});")
+            stmts.append(f"{dst}=first;")
+            if rt2 is not None:stmts.append(f"r.x[{rt2}]=second;")
+        else:
+            stmts.append(f"m.store(a,{width//8},{expr_reg(rd)});")
+            if rt2 is not None:stmts.append(f"m.store(a+{width//8},{width//8},{expr_reg(rt2)});")
+        stmts.append(f"r.x[{rn}]=base+{imm}ULL;")
+        return "{ "+" ".join(stmts)+" }"
     if kind == "indexed":
         name,bits,option,shift = extra
         address=f"({src}+extended({expr_reg(imm)},{option},{shift}))"
@@ -497,7 +531,14 @@ def unary(value,width,op):
 
 def simulate(ops, seed, initial=None, nzcv=0, trace=None):
     r = list(initial) if initial is not None else [
-        (seed * 0x9e3779b97f4a7c15 + i * 0x100000007) & MASK for i in range(18)]
+        (seed * 0x9e3779b97f4a7c15 + i * 0x100000007) & MASK for i in range(33)]
+    if len(r)==18: # historical decoder unit fixtures
+        r += [0]*15
+        r[32]=0x70000000
+    if initial is None:
+        r[31]=0
+        r[32]=0x70000000
+    assert len(r)==33 and r[31]==0
     mem = {}
     def reg(i):
         return 0 if i == 31 else r[i]
@@ -536,6 +577,23 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None):
                 addr = (a + j) & MASK
                 v |= mem.get(addr, (addr ^ (addr >> 8) ^ 0x5a) & 255) << (8 * j)
             return v
+        if kind in ("writeback","pairwriteback"):
+            if kind=="writeback":
+                name,pre=extra
+                rt2=None
+            else:
+                rt2,name,pre=extra
+            a=address if pre else x
+            if name in ("load","loadpair"):
+                first=load_value(a,width)
+                second=load_value(a+width//8,width) if rt2 is not None else None
+                r[rd]=first
+                if rt2 is not None:r[rt2]=second
+            else:
+                store_value(a,width,reg(rd))
+                if rt2 is not None:store_value(a+width//8,width,reg(rt2))
+            r[rn]=address
+            continue
         if kind=="nop":
             continue
         if kind=="indexed":
@@ -644,7 +702,7 @@ HEADER = """#pragma once
 #include <cstdint>
 #include <map>
 namespace gt403::leaf {
-struct Registers { std::array<std::uint64_t,18> x{}; std::uint32_t nzcv{}; };
+struct Registers { std::array<std::uint64_t,33> x{}; std::uint32_t nzcv{}; };
 struct Memory {
     virtual ~Memory() = default;
     virtual std::uint64_t load(std::uint64_t address, unsigned bytes) = 0;
@@ -760,7 +818,7 @@ struct Fixture {
     std::uint64_t va;
     Function function;
     std::uint64_t seed;
-    std::array<std::uint64_t,18> expected;
+    std::array<std::uint64_t,33> expected;
     std::uint64_t write_digest;
     unsigned written_bytes;
     std::uint32_t expected_nzcv;
@@ -796,6 +854,7 @@ int main() {
         Registers r;
         for(unsigned i=0;i<r.x.size();++i)
             r.x[i]=f.seed*0x9e3779b97f4a7c15ULL+i*0x100000007ULL;
+        r.x[31]=0; r.x[32]=0x70000000ULL;
         r.nzcv=static_cast<std::uint32_t>(f.seed&15);
         TestMemory m;
         f.function(r,m);
@@ -881,7 +940,7 @@ def self_test():
     assert simulate([decode(0xb3607d00)],0,init)[0][0] == 0xaabbccdd55667788
     assert decode(0x93c22020) == ("extract",0,1,2,64,8)
     assert simulate([decode(0x93c22020)],0,[0,0x11,0x2233]+[0]*15)[0][0] == 0x1100000000000022
-    assert decode(0x910003e0) is None  # ADD x0,SP,#0
+    assert decode(0x910003e0) == ("add",0,32,0,64) # ADD x0,SP,#0
     assert decode(0xaa0103e0) == ("move",0,1,0,64)
     assert decode(0xd2800020) == ("const",0,0,1,64)
     assert decode(0x12800000) == ("const",0,0,0xffffffff,32)
@@ -922,6 +981,20 @@ def self_test():
     assert unary(0x11223344,32,"rev16")==0x22114433
     assert unary(0xffffffff,32,"cls")==31
     assert simulate([decode(0x9bc17c00)],0,[MASK,MASK]+[0]*16)[0][0]==MASK-1
+    assert decode(0xd10083ff)==("sub",32,32,32,64)
+    assert decode(0xa9bf7bfd)==("pairwriteback",29,32,-16,64,30,"storepair",True)
+    assert decode(0xa8c17bfd)==("pairwriteback",29,32,16,64,30,"loadpair",False)
+    assert decode(0xf81f0fe0)==("writeback",0,32,-16,64,"store",True)
+    assert decode(0xf84107e1)==("writeback",1,32,16,64,"load",False)
+    ops,reason=decode_body([0xa9bf7bfd,0x910003fd,0xa8c17bfd,RET])
+    assert reason is None
+    init=list(range(31))+[0,0x70000000]
+    final,_,written,_=simulate(ops,0,init)
+    assert final==init and written==16
+    ops,reason=decode_body([0xf81f0fe0,0xf84107e1,RET])
+    assert reason is None
+    final,_,written,_=simulate(ops,0,init)
+    assert final[1]==init[0] and final[32]==init[32] and written==8
     print("decoder fixtures passed")
 
 if __name__ == "__main__":

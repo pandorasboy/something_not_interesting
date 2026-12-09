@@ -5,12 +5,12 @@ import collections
 import json
 import pathlib
 from unicorn import Uc, UcError, UC_ARCH_ARM64, UC_MODE_ARM, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE, UC_HOOK_CODE
-from unicorn.arm64_const import UC_ARM64_REG_X0, UC_ARM64_REG_X30, UC_ARM64_REG_PC, UC_ARM64_REG_NZCV
+from unicorn.arm64_const import UC_ARM64_REG_X0, UC_ARM64_REG_X29, UC_ARM64_REG_X30, UC_ARM64_REG_SP, UC_ARM64_REG_PC, UC_ARM64_REG_NZCV
 from lift import simulate, MASK, BRANCHES
 
 CODE = 0x10000
 PAGE = 4096
-REGISTER_IDS = [UC_ARM64_REG_X0+i for i in range(18)]
+REGISTER_IDS = [UC_ARM64_REG_X0+i for i in range(29)] + [UC_ARM64_REG_X29,UC_ARM64_REG_X30,None,UC_ARM64_REG_SP]
 
 def run_case(row, initial, nzcv):
     code = bytes.fromhex("".join(bytes.fromhex(w)[::-1].hex() for w in row["words"]))
@@ -18,7 +18,7 @@ def run_case(row, initial, nzcv):
     u.mem_map(CODE,PAGE)
     u.mem_write(CODE,code)
     for reg,value in zip(REGISTER_IDS,initial):
-        u.reg_write(reg,value)
+        if reg is not None:u.reg_write(reg,value)
     u.reg_write(UC_ARM64_REG_X30,CODE+len(code))
     u.reg_write(UC_ARM64_REG_NZCV,(nzcv&15)<<28)
     written = set()
@@ -63,7 +63,7 @@ def run_case(row, initial, nzcv):
         return None,blocked[0].split(":")[0]
     if u.reg_read(UC_ARM64_REG_PC)!=CODE+len(code):
         raise AssertionError("incorrect terminal PC")
-    actual=[u.reg_read(reg) for reg in REGISTER_IDS]
+    actual=[0 if reg is None else u.reg_read(reg) for reg in REGISTER_IDS]
     digest=14695981039346656037
     for a in sorted(written):
         b=u.mem_read(a,1)[0]
@@ -95,7 +95,10 @@ def main():
         # positive addresses; loads can derive other addresses and be skipped.
         for seed in (0,1):
             initial=[(0x200000+i*0x10000+(0x100000000 if seed else 0)+
-                      ((i*37+seed*127)&255)) for i in range(18)]
+                      ((i*37+seed*127)&255)) for i in range(33)]
+            initial[30]=CODE+len(row["words"])*4
+            initial[31]=0
+            initial[32]=0x70000000
             result,reason=run_case(row,initial,15 if seed else 0)
             if result:
                 successes+=1
