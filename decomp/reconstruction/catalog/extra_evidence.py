@@ -6,7 +6,7 @@ vtable slot. Data cases are an additional evidence dimension of existing leaf
 addresses. Conditional virtual roots require two completed native/C++ cases,
 exact original words, exact relocation-backed primary header and full closure.
 """
-import json,pathlib,sys
+import hashlib,json,pathlib,sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/"elf_data"),str(ROOT/"leaf"),str(ROOT/"virtual"),str(ROOT/"calls")]
 from elf_image import Image
@@ -124,3 +124,83 @@ def verify_virtual(data,image,artifact,text,symbols,prior,native,image_base):
         assert row==closure[row["va"]] and row["kind"]=="text"
     assert sum(guarded[a-image_base] for a in roots)==report["guarded_fp_roots"]
     return roots,binding,{a:guarded[a-image_base] for a in roots},report
+
+
+def verify_fp_immutable(image,artifact,call_rows,guarded_fp,image_base):
+    """Check actual immutable-byte evidence independently of replay producer.
+
+    Require identical prior standalone guarded root, exact original code,
+    full sequential trace at both biases, and original relocation-free byte
+    data observed at every admitted image address. Counts stay separate.
+    """
+    report=json.loads((artifact/"fp-data-summary.json").read_text())
+    assert report["elf_sha256"]==SHA
+    records=json.loads((artifact/"manifest.json").read_text())
+    rows={r["va"]:r for r in records}
+    closure_records=json.loads((artifact/"closure-manifest.json").read_text())
+    closure={r["va"]:r for r in closure_records}
+    assert len(rows)==len(records)==report["data_backed_models"]==len(closure)==len(closure_records)
+    assert set(rows)==set(closure) and report["complete_native_cases"]==2*len(rows)
+    assert (artifact/"native-cpp-result.txt").read_text().strip()==f"{2*len(rows)} direct native/compiled C++ fixture cases passed"
+    exact={}
+    for va,row in rows.items():
+        a=va+image_base
+        assert a in call_rows and guarded_fp[a]
+        root=call_rows[a]
+        assert root==closure[va] and not root["targets"] and root["kind"]=="text" and row["native_cases"]==2
+        code=b"".join(int(w,16).to_bytes(4,"little") for w in root["words"])
+        assert len(code)==root["size"] and image.file_bytes(va,len(code))==code
+        assert hashlib.sha256(code).hexdigest()==row["original_words_sha256"]
+        byte_data={}
+        for load in row["loads"]:
+            target,size=load["target_va"],load["size"]
+            assert va<=load["instruction_va"]<va+len(code) and (load["instruction_va"]-va)%4==0
+            assert load["classification"]==image.classify(target,size)=="immutable_file_data"
+            raw=image.immutable(target,size)
+            assert raw and raw.hex()==load["bytes_hex"]
+            for j,b in enumerate(raw):
+                assert target+j not in byte_data or byte_data[target+j]==b
+                byte_data[target+j]=b
+        assert byte_data and sorted(byte_data)==row["immutable_read_vas"]
+        exact[va]=byte_data
+    seen=set()
+    with (artifact/"fp-data-fixtures.txt").open() as f:
+        assert f.readline().strip()=="gt403-call-immutable-fixtures-v1"
+        ended=False
+        for line in f:
+            parts=line.split()
+            assert parts
+            if parts[0]=="end":
+                assert [int(x,16) for x in parts[1:]]==[2*len(rows),0] and not f.read().strip()
+                ended=True;break
+            assert parts[0]=="case"
+            values=[int(x,16) for x in parts[1:]]
+            va,seed,exhausted,base=values[:4]
+            assert va in rows and seed in (0,1) and not exhausted and (va,seed) not in seen
+            seen.add((va,seed))
+            bias=CODE_BIAS+(0x100000000 if seed else 0)
+            assert base==bias+va and values[103]&~16==0
+            def in_image(address):
+                return any(p[0]<=address-bias<p[2] for p in image.loads)
+            pos=201
+            count=values[pos];pos+=1
+            written={values[pos+2*j]:values[pos+2*j+1] for j in range(count)}
+            assert len(written)==count and all(b<256 for b in written.values())
+            assert not any(in_image(a) for a in written)
+            pos+=2*count
+            assert values[pos]==0 # standalone roots have no GOT/vptr bindings
+            pos+=1
+            trace_count=values[pos];pos+=1
+            trace=values[pos:pos+trace_count];pos+=trace_count
+            assert trace==list(range(base,base+closure[va]["size"],4))
+            count=values[pos];pos+=1
+            initial={values[pos+2*j]:values[pos+2*j+1] for j in range(count)}
+            assert len(initial)==count and initial=={bias+a:b for a,b in exact[va].items()}
+            pos+=2*count
+            read_count=values[pos];pos+=1
+            reads=set(values[pos:])
+            assert len(reads)==read_count==len(values)-pos
+            assert {a for a in reads if in_image(a)}==set(initial)
+        assert ended
+    assert seen=={(va,seed) for va in rows for seed in (0,1)}
+    return {va+image_base:len(raw) for va,raw in exact.items()}

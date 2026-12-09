@@ -68,6 +68,13 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/virtual
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16300994304'
+          run-id: '48340380777'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/fp-data
+          merge-multiple: true
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -92,6 +99,7 @@ jobs:
             --calls "$RUNNER_TEMP/catalog-input/calls" \
             --elf-data "$RUNNER_TEMP/catalog-input/elf-data" \
             --virtual "$RUNNER_TEMP/catalog-input/virtual" \
+            --fp-data "$RUNNER_TEMP/catalog-input/fp-data" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"

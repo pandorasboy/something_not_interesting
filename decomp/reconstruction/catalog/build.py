@@ -126,7 +126,7 @@ def components(graph):
     assert processed==len(groups)
     return ids,groups,depth,rev
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -198,16 +198,19 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         assert sum(call_guarded_fp.values())==call_report.get("guarded_fp_roots",0)
         assert sum(not row["targets"] for row in roots)==call_report.get("guarded_fp_standalone_roots",0)
     immutable_data={}
+    fp_immutable_data={}
     data_report={}
     virtual_rows={}
     virtual_bindings={}
     virtual_fp={}
     virtual_report={}
-    if elf_data is not None or virtual is not None:
-        from extra_evidence import Image,verify_immutable,verify_virtual
+    if elf_data is not None or virtual is not None or fp_data is not None:
+        from extra_evidence import Image,verify_immutable,verify_virtual,verify_fp_immutable
         image=Image(data)
         if elf_data is not None:
             immutable_data,data_report=verify_immutable(data,image,elf_data,leaf_rows,oracle,IMAGE_BASE)
+        if fp_data is not None:
+            fp_immutable_data=verify_fp_immutable(image,fp_data,call_rows,call_guarded_fp,IMAGE_BASE)
         if virtual is not None:
             virtual_rows,virtual_bindings,virtual_fp,virtual_report=verify_virtual(data,image,virtual,text,symbols,{**leaf_rows,**call_rows},native,IMAGE_BASE)
     leaf_addresses=set(leaf_rows)
@@ -303,7 +306,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     fields=["ghidra_address","elf_va","name","scope","defined_symbol","symbol_extent_bytes",
             "baseline_body_bytes","baseline_status","baseline_warning","baseline_path",
             "range_status","range_candidate_path","control_status","control_candidate_path",
-            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","closed_call_depth","closed_call_instruction_bound","closed_call_bound_kind","closed_call_local_binding","guarded_fp_domain","virtual_primary_vtable","virtual_dispatch_sites","immutable_elf_data_verified","immutable_elf_data_read_bytes","semantic_model","semantic_kind","direct_native_callees",
+            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","closed_call_depth","closed_call_instruction_bound","closed_call_bound_kind","closed_call_local_binding","guarded_fp_domain","virtual_primary_vtable","virtual_dispatch_sites","immutable_elf_data_verified","immutable_elf_data_read_bytes","guarded_fp_immutable_data_verified","guarded_fp_immutable_data_read_bytes","semantic_model","semantic_kind","direct_native_callees",
             "direct_native_callers","direct_reference_sites","unknown_direct_sites",
             "scc_size","dependency_depth","next_review"]
     rows=[]
@@ -337,6 +340,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "virtual_dispatch_sites":virtual_rows.get(a,{}).get("virtual_sites",""),
             "immutable_elf_data_verified":int(a in immutable_data) if a in leaf_rows else "",
             "immutable_elf_data_read_bytes":immutable_data.get(a,""),
+            "guarded_fp_immutable_data_verified":int(a in fp_immutable_data) if a in call_rows and call_guarded_fp[a] else "",
+            "guarded_fp_immutable_data_read_bytes":fp_immutable_data.get(a,""),
             "semantic_model":sem.get("model",""),
             "semantic_kind":"standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
@@ -400,6 +405,10 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "unique_modeled_without_virtual_binding":len(set(leaf_rows)|set(call_rows)|set(semantic_rows)),
         "immutable_elf_data_verified_models":len(immutable_data),
         "immutable_elf_data_extra_native_cases":2*len(immutable_data),
+        "guarded_fp_immutable_data_verified_models":len(fp_immutable_data),
+        "guarded_fp_immutable_data_extra_native_cases":2*len(fp_immutable_data),
+        "all_actual_immutable_data_verified_models":len(set(immutable_data)|set(fp_immutable_data)),
+        "all_actual_immutable_data_extra_native_cases":2*(len(immutable_data)+len(fp_immutable_data)),
         "exact_dynamic_relocation_records":data_report.get("dynamic_relocations"),
         "exact_function_relocation_slots":data_report.get("exact_function_relocation_slots"),
         "vtable_resolved_function_relocation_records":data_report.get("vtable_resolved_function_records"),
@@ -501,10 +510,11 @@ if __name__=="__main__":
     p.add_argument("--calls",type=pathlib.Path)
     p.add_argument("--elf-data",type=pathlib.Path)
     p.add_argument("--virtual",type=pathlib.Path)
+    p.add_argument("--fp-data",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")
