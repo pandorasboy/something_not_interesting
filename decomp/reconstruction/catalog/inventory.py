@@ -201,7 +201,7 @@ def run(catalog, out, elf=None):
                     direct_native_callees=r['direct_native_callees'],
                     dependency_depth=r['dependency_depth'], scc_size=r['scc_size'],
                     baseline_status=r['baseline_status'], machine_lift=r['machine_lift'],
-                    native_oracle_cases=r['native_oracle_cases'], native_budget_prefix_cases=r.get('native_budget_prefix_cases',''), semantic_model=r['semantic_model'],
+                    native_oracle_cases=r['native_oracle_cases'], native_budget_prefix_cases=r.get('native_budget_prefix_cases',''), closed_call_depth=r.get('closed_call_depth',''), closed_call_local_binding=r.get('closed_call_local_binding',''), semantic_model=r['semantic_model'],
                     instruction_families=json.dumps(families, sort_keys=True, separators=(',', ':')),
                     unsupported_families=json.dumps(unsupported, sort_keys=True, separators=(',', ':')),
                     backward_or_self_branches=backward, pc_relative_words=pc_relative_words, lifter_eligibility=eligible,

@@ -260,7 +260,7 @@ def generate(leaf,catalog,semantic,out,minimum,verify_promoted):
         raise ValueError("missing direct compiled native verification")
     rows=json.loads((leaf/"manifest.json").read_text())
     oracle={r["va"]:r["native_cases_passed"] for r in json.loads((leaf/"native-oracle-functions.json").read_text())}
-    assert len(rows)==len(oracle)==coverage["lifted"]==summary["machine_lifts"]
+    assert len(rows)==len(oracle)==coverage["lifted"]==summary.get("leaf_machine_lifts",summary["machine_lifts"])
     with (catalog/"native-functions.tsv").open() as f:
         names={int(r["elf_va"],16):r["name"] for r in csv.DictReader(f,delimiter="\t")}
     with semantic.open() as f:

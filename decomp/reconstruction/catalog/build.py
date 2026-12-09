@@ -126,7 +126,7 @@ def components(graph):
     assert processed==len(groups)
     return ids,groups,depth,rev
 
-def make_catalog(elf,base,control,leaf,semantic,out):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -155,6 +155,47 @@ def make_catalog(elf,base,control,leaf,semantic,out):
     assert sum(prefixes.values())==oracle_report.get("budget_prefix_cases",0)
     assert set(leaf_rows)==set(oracle) and len(leaf_rows)==leaf_report["lifted"]
     assert set(leaf_rows)<=set(native)
+    call_rows={}
+    call_report={}
+    call_local_binding={}
+    if calls is not None:
+        call_report=json.loads((calls/"coverage.json").read_text())
+        assert call_report["elf_sha256"]==SHA
+        roots=json.loads((calls/"manifest.json").read_text())
+        closure_records=json.loads((calls/"closure-manifest.json").read_text())
+        closure={row["va"]:row for row in closure_records}
+        assert len(closure)==len(closure_records)==call_report["closure_functions"]
+        assert len({row["va"] for row in roots})==len(roots)==call_report["lifted"]
+        call_rows={row["va"]+IMAGE_BASE:row for row in roots}
+        assert not set(call_rows)&set(leaf_rows)
+        assert set(call_rows)<=set(native)
+        assert call_report["native_cases_passed"]==2*len(roots)
+        assert (calls/"native-cpp-result.txt").read_text().strip()==f"{2*len(roots)} direct native/compiled C++ fixture cases passed"
+        call_oracle=json.loads((calls/"native-oracle-functions.json").read_text())
+        assert len(call_oracle)==len(roots)
+        assert {row["va"]:row["native_cases_passed"] for row in call_oracle}=={row["va"]:2 for row in roots}
+        # Verify exact original text words and all dependency edges in the
+        # preserved closure. PLT dependencies do not count as text addresses.
+        local={}
+        for row in sorted(closure_records,key=lambda r:r["depth"]):
+            va=row["va"]
+            assert all(t in local and closure[t]["depth"]<row["depth"] for t in row["targets"])
+            local[va]=row["kind"]=="plt" or any(local[t] for t in row["targets"])
+            if row["kind"]=="text":
+                assert va in symbols and {size for size,_ in symbols[va]}=={row["size"]}
+                off=text[4]+va-text[3]
+                assert data[off:off+row["size"]]==b"".join(int(w,16).to_bytes(4,"little") for w in row["words"])
+            else:
+                assert row["kind"]=="plt" and row["size"]==16 and "got_slot" in row
+        for row in roots:
+            assert row==closure[row["va"]] and row["kind"]=="text" and row["targets"]
+            call_local_binding[row["va"]+IMAGE_BASE]=local[row["va"]]
+    leaf_addresses=set(leaf_rows)
+    machine_rows={**leaf_rows,**call_rows}
+    leaf_native_cases=sum(oracle.values())
+    leaf_both_cases=sum(x==2 for x in oracle.values())
+    oracle.update({a:2 for a in call_rows})
+    prefixes.update({a:0 for a in call_rows})
     sem_records=disk_tsv(semantic)
     semantic_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in sem_records}
     assert len(sem_records)==len(semantic_rows) and set(semantic_rows)<=set(native)
@@ -163,7 +204,7 @@ def make_catalog(elf,base,control,leaf,semantic,out):
     native_cpp_result=leaf/"native-cpp-result.txt"
     native_cpp_verified=False
     if native_cpp_result.is_file():
-        assert native_cpp_result.read_text().strip()==f"{sum(oracle.values())} direct native/compiled C++ fixture cases passed"
+        assert native_cpp_result.read_text().strip()==f"{leaf_native_cases} direct native/compiled C++ fixture cases passed"
         native_cpp_verified=True
     ranges=collections.defaultdict(list)
     for r in tsv(meta["function-ranges.tsv"]):
@@ -210,7 +251,7 @@ def make_catalog(elf,base,control,leaf,semantic,out):
     fields=["ghidra_address","elf_va","name","scope","defined_symbol","symbol_extent_bytes",
             "baseline_body_bytes","baseline_status","baseline_warning","baseline_path",
             "range_status","range_candidate_path","control_status","control_candidate_path",
-            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","semantic_model","semantic_kind","direct_native_callees",
+            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","closed_call_depth","closed_call_instruction_bound","closed_call_local_binding","semantic_model","semantic_kind","direct_native_callees",
             "direct_native_callers","direct_reference_sites","unknown_direct_sites",
             "scc_size","dependency_depth","next_review"]
     rows=[]
@@ -232,15 +273,18 @@ def make_catalog(elf,base,control,leaf,semantic,out):
             "range_candidate_path":f"range-recovery/{k[:-3]}/{k}/candidate.c" if range_status=="candidate_c_exported" else "",
             "control_status":control_status,
             "control_candidate_path":f"functions/{k[:-3]}/{k}/candidate.c" if control_status in ("candidate_c_exported","verified_target_set_c_candidate") else "",
-            "machine_lift":"generated" if a in leaf_rows else "",
-            "native_oracle_cases":oracle.get(a,""),"compiled_native_oracle_cases":oracle.get(a,"") if native_cpp_verified else "",
+            "machine_lift":"closed_call_local_binding" if call_local_binding.get(a) else "closed_call" if a in call_rows else "generated" if a in leaf_rows else "",
+            "native_oracle_cases":oracle.get(a,""),"compiled_native_oracle_cases":oracle.get(a,"") if native_cpp_verified or a in call_rows else "",
             "native_budget_prefix_cases":prefixes.get(a,""),
+            "closed_call_depth":call_rows.get(a,{}).get("depth",""),
+            "closed_call_instruction_bound":call_rows.get(a,{}).get("expanded_instruction_bound",""),
+            "closed_call_local_binding":int(call_local_binding[a]) if a in call_rows else "",
             "semantic_model":sem.get("model",""),
             "semantic_kind":"standard_library_helper" if a in library_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
             "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
             "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
-            "next_review":"semantic_abi_validation" if sem else "type_and_named_source" if a in leaf_rows else "semantic_lift"})
+            "next_review":"semantic_abi_validation" if sem else "type_and_named_source" if a in machine_rows else "semantic_lift"})
     write_tsv(out/"native-functions.tsv",fields,rows)
     write_tsv(out/"direct-edges.tsv",["caller","target","instruction","target_section","sites"],
         (dict(caller=f"{a:08x}",target=f"{b:08x}",instruction=op,target_section=kind,sites=n)
@@ -279,14 +323,17 @@ def make_catalog(elf,base,control,leaf,semantic,out):
             if per_scope[name] and len(selected)<100:
                 selected.append(per_scope[name].popleft())
     write_tsv(out/"next-evidence-batch.tsv",fields,selected)
-    unique_modeled=set(leaf_rows)|set(semantic_rows)
+    unique_modeled=set(machine_rows)|set(semantic_rows)
     summary={
         "elf_sha256":SHA,"baseline_artifact":BASE,"native_text_entries":len(native),
         "defined_dynamic_starts":len(symbols),"plt_entries":sum(r["section"]=="plt" for r in index.values()),
         "external_placeholders":sum(r["section"]=="outside_executable_sections" for r in index.values()),
         "baseline_text_exports":sum(r["status"]=="exported" for r in native.values()),
         "baseline_text_failures":sum(r["status"]!="exported" for r in native.values()),
-        "machine_lifts":len(leaf_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"],
+        "machine_lifts":len(machine_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"]+call_report.get("lifted_instruction_bytes",0),
+        "leaf_machine_lifts":len(leaf_rows),"leaf_machine_oracle_both_cases":leaf_both_cases,
+        "closed_call_machine_lifts":len(call_rows),"closed_call_local_binding_models":sum(call_local_binding.values()),
+        "closed_call_native_cases":2*len(call_rows),"closed_call_closure_functions":call_report.get("closure_functions",0),
         "machine_oracle_both_cases":sum(x==2 for x in oracle.values()),
         "machine_native_budget_prefix_cases":sum(prefixes.values()),
         "cyclic_machine_models":leaf_report.get("cyclic_models",0),
@@ -296,7 +343,7 @@ def make_catalog(elf,base,control,leaf,semantic,out):
         "compiled_native_oracle_both_cases":sum(x==2 for x in oracle.values()) if native_cpp_verified else None,
         "semantic_models":len(semantic_rows),"standard_library_helper_models":len(library_models),
         "other_named_semantic_models":len(semantic_rows)-len(library_models),
-        "model_overlap":len(set(leaf_rows)&set(semantic_rows)),
+        "model_overlap":len(set(machine_rows)&set(semantic_rows)),
         "unique_modeled_entries":len(unique_modeled),
         "unique_modeled_dynamic_starts":sum(native[a]["defined_symbol"]=="1" for a in unique_modeled),
         "native_direct_edges":sum(len(v) for v in graph.values()),
@@ -360,10 +407,11 @@ if __name__=="__main__":
     p.add_argument("--baseline",required=True,type=pathlib.Path)
     p.add_argument("--control",required=True,type=pathlib.Path)
     p.add_argument("--leaf",required=True,type=pathlib.Path)
+    p.add_argument("--calls",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")
