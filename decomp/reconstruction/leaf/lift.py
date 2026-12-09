@@ -161,6 +161,54 @@ def decode(word):
             if offset & 64:
                 offset -= 128
             return (pair[0], rd, rn, offset * (pair[1] // 8), pair[1], rt2)
+    # Register-offset integer memory access: UXTW, LSL/UXTX, SXTW, SXTX.
+    # No SP, SIMD, writeback, or constrained-unpredictable encodings.
+    reg_mem = {
+        0x38200800: ("store",8,8), 0x38600800: ("load",8,8),
+        0x78200800: ("store",16,16), 0x78600800: ("load",16,16),
+        0xb8200800: ("store",32,32), 0xb8600800: ("load",32,32),
+        0xf8200800: ("store",64,64), 0xf8600800: ("load",64,64),
+        0x38a00800: ("loads",8,64), 0x38e00800: ("loads",8,32),
+        0x78a00800: ("loads",16,64), 0x78e00800: ("loads",16,32),
+        0xb8a00800: ("loads",32,64),
+    }.get(word & 0xffe00c00)
+    if reg_mem and rn <= 17 and reg_ok(rm) and reg_ok(rd):
+        name, bits, dest = reg_mem
+        option = (word >> 13) & 7
+        if option in (2,3,6,7):
+            shift = (bits//8).bit_length()-1 if word & (1<<12) else 0
+            return ("indexed",rd,rn,rm,dest,name,bits,option,shift)
+    # ADD/SUB (extended register), including flag-setting aliases.
+    # Rd/Rn SP interpretations are deliberately excluded here.
+    ext_key = word & 0x7fe00000
+    if ext_key in (0x0b200000,0x4b200000,0x2b200000,0x6b200000):
+        flags = bool(word & (1<<29))
+        option, shift = (word>>13)&7, (word>>10)&7
+        if rn<=17 and reg_ok(rm) and (rd<=17 or (flags and rd==31)) and shift<=4:
+            if width==64 or option not in (3,7):
+                return ("extended",rd,rn,rm,width,"sub" if word & (1<<30) else "add",flags,option,shift)
+    # Integer one-source bit operations (no pointer-authentication variants).
+    one = {0x5ac00000:"rbit",0x5ac00400:"rev16",0x5ac00800:"rev32",
+           0x5ac00c00:"rev64",0x5ac01000:"clz",0x5ac01400:"cls"}.get(word & 0x7ffffc00)
+    if one and rd<=17 and reg_ok(rn) and (one!="rev64" or width==64):
+        return ("unary",rd,rn,0,width,one)
+    # SMADDL/SMSUBL/UMADDL/UMSUBL. Both multiplicands are W registers.
+    long_key = word & 0xffe00000
+    if long_key in (0x9b200000,0x9ba00000):
+        ra = (word>>10)&31
+        if rd<=17 and reg_ok(rn) and reg_ok(rm) and reg_ok(ra):
+            return ("maddlong",rd,rn,rm,64,ra,bool(word&0x8000),long_key==0x9b200000)
+    if word & 0xffe0fc00 in (0x9b407c00,0x9bc07c00) and rd<=17 and reg_ok(rn) and reg_ok(rm):
+        return ("mulhigh",rd,rn,rm,64,(word & 0xffe0fc00)==0x9b407c00)
+    # Conditional compare immediate/register, retaining explicit fallback flags.
+    cc_key = word & 0x3fe00c10
+    if cc_key in (0x3a400000,0x3a400800) and reg_ok(rn):
+        cond = (word >> 12)&15
+        immediate = bool(word & 0x800)
+        if cond<15 and (immediate or reg_ok(rm)):
+            return ("ccmp",0,rn,rm,width,"sub" if word & (1<<30) else "add",immediate,cond,word&15)
+    if word == 0xd503201f:
+        return ("nop",0,0,0,64)
     # BFM preserves unaffected destination bits (BFI/BFXIL aliases).
     if word & 0x7f800000 == 0x33000000 and rd <= 17 and reg_ok(rn):
         r, s = (word >> 16) & 63, (word >> 10) & 63
@@ -270,6 +318,36 @@ def emit_op(op):
     src = expr_reg(rn)
     dst = f"r.x[{rd}]"
     mask = " & 0xffffffffULL" if width == 32 else ""
+    if kind == "indexed":
+        name,bits,option,shift = extra
+        address=f"({src}+extended({expr_reg(imm)},{option},{shift}))"
+        if name=="store":
+            return f"m.store({address},{bits//8},{expr_reg(rd)});"
+        value=f"m.load({address},{bits//8})"
+        if name=="loads":
+            value=f"sext({value},{bits})"
+        return f"(void){value};" if rd==31 else f"{dst} = ({value}) & bitmask({width});"
+    if kind == "extended":
+        name,flags,option,shift=extra
+        value=f"extended({expr_reg(imm)},{option},{shift})"
+        if flags:
+            call=f"flagged(r.nzcv,{src},{value},{width},{int(name=='sub')})"
+            return f"(void){call};" if rd==31 else f"{dst} = {call};"
+        operator="-" if name=="sub" else "+"
+        return f"{dst} = ({src} {operator} {value}) & bitmask({width});"
+    if kind == "unary":
+        return f"{dst} = unary({src},{width},{['rbit','rev16','rev32','rev64','clz','cls'].index(extra[0])});"
+    if kind == "maddlong":
+        ra,sub,sign=extra
+        return f"{dst} = {expr_reg(ra)} {'-' if sub else '+'} extend32({src},{str(sign).lower()}) * extend32({expr_reg(imm)},{str(sign).lower()});"
+    if kind == "mulhigh":
+        return f"{dst} = mulhigh({src},{expr_reg(imm)},{str(extra[0]).lower()});"
+    if kind == "ccmp":
+        name,immediate,cond,flags=extra
+        value=f"{imm}ULL" if immediate else expr_reg(imm)
+        return f"if (condition(r.nzcv,{cond})) (void)flagged(r.nzcv,{src},{value},{width},{int(name=='sub')}); else r.nzcv={flags};"
+    if kind == "nop":
+        return ";"
     if kind == "store":
         return f"m.store({src} + {imm}ULL, {width // 8}, {expr_reg(rd)});"
     if kind == "load":
@@ -399,6 +477,24 @@ def flagged(a, b, width, mode):
     flags = (8 if result & sign else 0) | (4 if result == 0 else 0) | (2 if carry else 0) | int(overflow)
     return result, flags
 
+def extended(value, option, shift):
+    bits = 8 << (option&3)
+    v = sign_value(value,bits) if option&4 else value&((1<<bits)-1)
+    return (v << shift)&MASK
+
+def unary(value,width,op):
+    x = value&((1<<width)-1)
+    if op=="rbit":
+        return int(f"{x:0{width}b}"[::-1],2)
+    if op in ("rev16","rev32","rev64"):
+        n=int(op[3:])//8
+        data=x.to_bytes(width//8,"little")
+        return int.from_bytes(b"".join(data[i:i+n][::-1] for i in range(0,len(data),n)),"little")
+    if op=="cls":
+        if x & (1<<(width-1)):x ^= (1<<width)-1
+        return width-x.bit_length()-1
+    return width-x.bit_length()
+
 def simulate(ops, seed, initial=None, nzcv=0, trace=None):
     r = list(initial) if initial is not None else [
         (seed * 0x9e3779b97f4a7c15 + i * 0x100000007) & MASK for i in range(18)]
@@ -440,6 +536,24 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None):
                 addr = (a + j) & MASK
                 v |= mem.get(addr, (addr ^ (addr >> 8) ^ 0x5a) & 255) << (8 * j)
             return v
+        if kind=="nop":
+            continue
+        if kind=="indexed":
+            name,bits,option,shift=extra
+            address=(x+extended(reg(imm),option,shift))&MASK
+            if name=="store":
+                store_value(address,bits,reg(rd))
+                continue
+            v=load_value(address,bits)
+            if name=="loads":v=sign_value(v,bits)
+            if rd!=31:r[rd]=v&((1<<width)-1)
+            continue
+        if kind=="ccmp":
+            name,immediate,cond,flags=extra
+            if condition(nzcv,cond):
+                _,nzcv=flagged(x,imm if immediate else reg(imm),width,name)
+            else:nzcv=flags
+            continue
         if kind in ("store","storepair"):
             store_value(address,width,reg(rd))
             if kind == "storepair":
@@ -487,6 +601,19 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None):
                 v = (x & ((1 << (s+1))-1)) << (width-imm)
             if signed:
                 v = sign_value(v,bits)
+        elif kind=="extended":
+            name,flags,option,shift=extra
+            b=extended(reg(imm),option,shift)
+            if flags:v,nzcv=flagged(x,b,width,name)
+            else:v=logic(name,x,b)
+        elif kind=="unary":v=unary(x,width,extra[0])
+        elif kind=="maddlong":
+            ra,sub,signed=extra
+            a,b=(sign_value(x,32),sign_value(reg(imm),32)) if signed else (x&0xffffffff,reg(imm)&0xffffffff)
+            v=reg(ra)+(-1 if sub else 1)*a*b
+        elif kind=="mulhigh":
+            a,b=(sign_value(x,64),sign_value(reg(imm),64)) if extra[0] else (x,reg(imm))
+            v=(a*b)>>64
         elif kind == "madd":
             ra, sub = extra
             v = reg(ra) + (-1 if sub else 1)*x*reg(imm)
@@ -566,6 +693,45 @@ inline std::uint64_t flagged(std::uint32_t& flags,std::uint64_t a,std::uint64_t 
 }
 inline std::uint64_t select_value(std::uint32_t flags,std::uint64_t a,std::uint64_t b,unsigned width,unsigned cond,unsigned mode) {
     return (condition(flags,cond)?a:mode==0?b:mode==1?b+1:mode==2?~b:0ULL-b)&bitmask(width);
+}
+inline std::uint64_t extended(std::uint64_t x,unsigned option,unsigned shift) {
+    const unsigned bits=8U<<(option&3);
+    return ((option&4)?sext(x,bits):(x&bitmask(bits)))<<shift;
+}
+inline std::uint64_t extend32(std::uint64_t x,bool sign) {
+    return sign?sext(x,32):(x&0xffffffffULL);
+}
+inline std::uint64_t unary(std::uint64_t x,unsigned width,unsigned mode) {
+    x&=bitmask(width);
+    if(mode==0) {
+        std::uint64_t out=0;
+        for(unsigned i=0;i<width;++i)out=(out<<1)|((x>>i)&1);
+        return out;
+    }
+    if(mode<=3) {
+        const unsigned n=1U<<mode;
+        std::uint64_t out=0;
+        for(unsigned i=0;i<width/8;++i) {
+            const unsigned j=i/n*n+n-1-i%n;
+            out|=((x>>(8*i))&255ULL)<<(8*j);
+        }
+        return out;
+    }
+    if(mode==5 && (x&(1ULL<<(width-1)))) x^=bitmask(width);
+    unsigned count=0;
+    for(unsigned i=width;i && !(x&(1ULL<<(i-1)));--i)++count;
+    return mode==5?count-1:count;
+}
+inline std::uint64_t mulhigh(std::uint64_t a,std::uint64_t b,bool sign) {
+    // Portable 32-bit partial products; no implementation-defined signed shifts.
+    const std::uint64_t lo=0xffffffffULL;
+    const auto a0=a&lo,a1=a>>32,b0=b&lo,b1=b>>32;
+    const auto p=a0*b0, q=a1*b0+(p>>32);
+    const auto t=a0*b1+(q&lo);
+    auto high=a1*b1+(q>>32)+(t>>32);
+    if(sign && (a>>63))high-=b;
+    if(sign && (b>>63))high-=a;
+    return high;
 }
 inline std::uint64_t insert_bits(std::uint64_t dst,std::uint64_t src,unsigned width,unsigned r,unsigned s) {
     std::uint64_t mask, bits;
@@ -745,6 +911,17 @@ def self_test():
     assert reason is None
     assert simulate(ops,0,[1]+[0]*17,trace=trace)[0][0] == 1 and trace==[0,1,3]
     assert simulate(ops,0,[2]+[0]*17)[0][0] == 2
+    assert decode(0xf8617800)==("indexed",0,0,1,64,"load",64,3,3)
+    assert decode(0xb8215800)==("indexed",0,0,1,32,"store",32,2,2)
+    assert decode(0x8b21c800)==("extended",0,0,1,64,"add",False,6,2)
+    assert decode(0xdac01000)==("unary",0,0,0,64,"clz")
+    assert decode(0x9b217c00)==("maddlong",0,0,1,64,31,False,True)
+    assert decode(0x9bc17c00)==("mulhigh",0,0,1,64,False)
+    assert decode(0xfa410003)==("ccmp",0,0,1,64,"sub",False,0,3)
+    assert extended(0xffffffff,6,2)==MASK-3
+    assert unary(0x11223344,32,"rev16")==0x22114433
+    assert unary(0xffffffff,32,"cls")==31
+    assert simulate([decode(0x9bc17c00)],0,[MASK,MASK]+[0]*16)[0][0]==MASK-1
     print("decoder fixtures passed")
 
 if __name__ == "__main__":
