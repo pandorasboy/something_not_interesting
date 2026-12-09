@@ -516,10 +516,10 @@ def self_test():
     assert v[0]==0xffffffffffff800000007fff00000001
     v[0]=0x123456789abcdef0|(0xfedcba9876543210<<64)
     execute(decode(0x4ea12800),r,v,no_memory,no_memory,no_memory)
-    assert v[0]==0x765432109abcdef0123456789abcdef
+    assert v[0]&MASK==0x123456789abcdef0 and v[0]>>64==0x765432109abcdef0
     # Alias rd==rm. Narrow input lanes are read from the old value.
     v[0]=0xffff000180007fff|(MASK<<64)
     v[1]=repeat(0xffffffff,32,128)
     execute(decode(0x2e601020),r,v,no_memory,no_memory,no_memory)
-    assert v[0]==0x0000fffe0000000000007fff00007ffe0
+    assert v[0]&MASK==0x00007fff00007ffe and v[0]>>64==0x0000fffe00000000
     assert decode(0x1e222820) is None # FADD deliberately excluded
