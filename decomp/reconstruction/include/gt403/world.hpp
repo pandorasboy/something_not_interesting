@@ -57,7 +57,7 @@ void CalculateXYByArea(const MapFields&,int visual,IntVec2& start,IntVec2& end) 
 // All selected vector index operators use an unchecked unsigned index.
 template<unsigned Bytes>
 constexpr std::uint64_t Vec2ElementAddress(std::uint64_t base,std::uint32_t index) noexcept {
-    static_assert(Bytes==1||Bytes==2||Bytes==4,"only reviewed element widths");
+    static_assert(Bytes==1||Bytes==2||Bytes==4||Bytes==8,"only reviewed element widths");
     return base+static_cast<std::uint64_t>(index)*Bytes;
 }
 
