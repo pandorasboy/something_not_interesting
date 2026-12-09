@@ -40,6 +40,28 @@ SIMD_ONLY={"v_const","v_dup_gp","v_dup_lane","v_gp","v_insert","v_lane","v_logic
     "fp_bin","fp_ccmp","fp_cmp","fp_convert","fp_fma","fp_indexed","fp_lane_to_int",
     "fp_lane_to_int_round","fp_lane_from_int","fp_resize","fp_round","fp_select","fp_sqrt"}
 
+def target_context(data,text,symbols,target):
+    containing=[]
+    for start,entries in symbols.items():
+        for size,name in entries:
+            if size and start<=target<start+size:
+                containing.append(dict(start_va=start,size=size,offset=target-start,name=name))
+    in_text=(target%4==0 and text[3]<=target and target+4<=text[3]+text[5])
+    words=[]
+    classes=[]
+    if in_text:
+        count=min(4,(text[3]+text[5]-target)//4)
+        off=text[4]+target-text[3]
+        words=list(struct.unpack_from("<"+"I"*count,data,off))
+        for word in words:
+            op=lift.decode(word)
+            if op is None:op=fp.decode(word)
+            classes.append(op[0] if op is not None else None)
+    return dict(target_in_text_section=in_text,
+        target_containing_symbols=sorted(containing,key=lambda x:(x["start_va"],x["size"],x["name"])),
+        target_first_words=[f"{word:08x}" for word in words],
+        target_first_classes=classes)
+
 def decode_root(va,words,slots,available,diagnostic=None):
     known={31:("number",0),32:("stack",0)}
     spills={}
@@ -159,7 +181,9 @@ def decode_root(va,words,slots,available,diagnostic=None):
                 if op is None:return fail("unsupported_word")
             else:
                 if w&0xfc000000==0x94000000 and inside:return fail("internal_branch_or_call",target_va=target)
-                if target not in available:return fail("direct_target_not_closed",target_va=target)
+                if target not in available:
+                    return fail("direct_target_not_closed",target_va=target,
+                        control_flow="bl" if w&0xfc000000==0x94000000 else "b")
                 op=("call" if w&0xfc000000==0x94000000 else "tail",0,0,target,64)
                 targets.add(target);after_call()
         else:
@@ -254,6 +278,7 @@ def generate(elf,leaf,previous,virtual,out):
             if target_va is None and isinstance(binding,dict):
                 target_va=binding.get("target_va")
             if target_va is not None:
+                diagnostic.update(target_context(data,text,symbols,target_va))
                 diagnostic["target_is_exact_symbol_start"]=target_va in symbols
                 diagnostic["target_symbols"]=[dict(size=symbol_size,name=name)
                     for symbol_size,name in sorted(symbols.get(target_va,[]))]
@@ -301,6 +326,12 @@ def generate(elf,leaf,previous,virtual,out):
     print(json.dumps(report,indent=2))
 
 def self_test():
+    sample=struct.pack("<II",0xd503201f,lift.RET)
+    context=target_context(sample,(0,0,0,0x2000,0,8),{0x1ffc:[(12,"owner")]},0x2004)
+    assert context["target_in_text_section"]
+    assert context["target_containing_symbols"]==[dict(start_va=0x1ffc,size=12,offset=8,name="owner")]
+    assert context["target_first_words"]==[f"{lift.RET:08x}"]
+    assert context["target_first_classes"]==["return"]
     slots={0x1008:dict(slot_va=0x1008,target_va=0x2000)}
     target=dict(depth=0,expanded_instruction_bound=1,contains_internal_loop=False,contains_fp=False)
     # adrp x8, 0x1000; ldr x8,[x8,#8]; br x8
