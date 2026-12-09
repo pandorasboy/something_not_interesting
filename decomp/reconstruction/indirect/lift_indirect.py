@@ -735,7 +735,7 @@ def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejectio
                 record["indirect_decode"]="relocation_provenance"
                 record["indirect_sites"]=indirect_row["indirect_sites"]
             else:
-                record["indirect_decode_rejection"]=dict(reason=indirect_reason,**indirect_diagnostic)
+                record["indirect_decode_rejection"]={**indirect_diagnostic,"reason":indirect_reason}
         record["words_sha256"]=hashlib.sha256(data[off:off+size]).hexdigest()
         record["word_count"]=len(words)
         if reason:
