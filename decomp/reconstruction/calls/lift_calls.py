@@ -221,14 +221,28 @@ def collect(data,leaf,previous):
             available[va]=row
     rejected["unresolved_or_recursive_dependency"]+=len(pending)
     candidates=sorted(va for va,row in available.items() if row["kind"]=="text" and (row["targets"] or row["contains_fp"]) and va not in original)
-    assert set(previous_roots)<=set(candidates), "previous closed-call roots lost structural eligibility"
+    # A formerly separate call-pipeline root can become a standalone leaf
+    # when the leaf decoder learns its final instruction. Treat that as a
+    # promotion between verified model classes, not as a lost root.
+    migrated=set(previous_roots)&set(original)
+    lost=set(previous_roots)-set(candidates)-migrated
+    if lost:
+        raise AssertionError(f"previous closed-call roots lost structural eligibility: {sorted(lost)[:20]}")
     for va,old in previous_roots.items():
-        assert available[va]["words"]==old["words"] and available[va]["targets"]==old["targets"]
+        if va in migrated:
+            leaf=original[va]
+            assert not old["targets"],f"call root with dependencies migrated to leaf: {va:x}"
+            assert leaf["words"]==old["words"] and leaf["ops"]==old["ops"]
+            assert oracle[va]==2
+        else:
+            assert available[va]["words"]==old["words"] and available[va]["targets"]==old["targets"]
     return available,candidates,dict(base_leaf_dependencies=base_count,
         syntactic_call_candidates=initial_pending,closed_call_candidates=len(candidates),
         closed_plt_dependencies=sum(r["kind"]=="plt" for r in available.values()),
         plt_resolution=plt_report,rejected=dict(rejected),
-        previous_roots=len(previous_roots),max_extent_bytes=MAX_EXTENT,
+        previous_roots=len(previous_roots),previous_roots_migrated_to_leaf=len(migrated),
+        previous_roots_retained_in_call_pipeline=len(previous_roots)-len(migrated),
+        max_extent_bytes=MAX_EXTENT,
         execution_budget=BUDGET,depth_limit=DEPTH)
 
 def closure(va,available):
