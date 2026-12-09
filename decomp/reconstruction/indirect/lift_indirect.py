@@ -1101,15 +1101,16 @@ def self_test():
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd503201f,0xd61f0100],slots,{0x2000:target})
     assert reason is None and row["ops"][2][0]=="testbranch"
     assert row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
-    # A skipped MOVZ can create a value on only one path, so reject it.
+    # A skipped MOVZ creates path-specific x9 state; the join drops x9 but
+    # preserves x8, which is identical on both paths and remains a valid target.
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd2800029,0xd61f0100],slots,{0x2000:target})
-    assert reason=="branch_skips_provenance_producer"
+    assert reason is None and row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
     # An ADD with unknown inputs only invalidates x9; it cannot establish provenance.
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0x8b0b0149,0xd61f0100],slots,{0x2000:target})
     assert reason is None and row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
-    # Storing the proven relocation pointer to a stack spill creates path-specific provenance.
+    # A path-specific stack spill is dropped at the join without losing x8.
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xf90003e8,0xd61f0100],slots,{0x2000:target})
-    assert reason=="branch_skips_provenance_producer"
+    assert reason is None and row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
     # A skipped direct call is safe when its target is closed; after-call invalidation is merged.
     direct_bl=0x94000000|((0x2000-0x100c)//4)
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,direct_bl,
@@ -1118,18 +1119,18 @@ def self_test():
     assert any(op[0]=="call" for op in row["ops"]), row["ops"]
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,direct_bl,
         0x90000008,0xf9400508,0xd61f0100],slots,{})
-    assert reason=="branch_skips_unclosed_call"
+    assert reason=="direct_target_not_closed"
     # A skipped indirect call needs exact relocation provenance and a closed target.
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd63f0100,
         0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
     assert reason is None and any(op[0]=="indirect_call" for op in row["ops"])
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd63f0120,
         0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
-    assert reason=="branch_skips_unproven_indirect_call"
+    assert reason=="unproven_indirect_register"
     unclosed_slots={0x1008:dict(slot_va=0x1008,target_va=0x3000)}
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd63f0100,
         0x90000008,0xf9400508,0xd61f0100],unclosed_slots,{})
-    assert reason=="branch_skips_unclosed_indirect_call"
+    assert reason=="indirect_target_not_closed"
     # Execute a branch-conditional indirect call and a post-call relocation reload
     # under Unicorn. The slot must be read on both paths and never written.
     native_words=[0xaa1e03f3,0xd0000008,0xf9400508,0x36000040,0xd63f0100,
