@@ -10,7 +10,7 @@ import pathlib
 class FixtureWriter:
     def __init__(self,path):
         self.f=path.open("w",encoding="ascii")
-        self.f.write("gt403-native-fixtures-v4\n")
+        self.f.write("gt403-native-fixtures-v5\n")
         self.count=0
         self.prefix_count=0
 
@@ -71,7 +71,7 @@ int main(int argc,char** argv) {
         std::ifstream f(argv[1]);
         std::string tag;
         read(f,tag);
-        if(tag!="gt403-native-fixtures-v4")throw std::runtime_error("unknown native fixture schema");
+        if(tag!="gt403-native-fixtures-v5")throw std::runtime_error("unknown native fixture schema");
         f>>std::hex;
         Word passed=0,prefixes=0;
         std::set<std::pair<Word,Word>> seen;

@@ -13,7 +13,7 @@ from simd_lift import seed_vectors
 
 CODE = 0x10000
 PAGE = 4096
-REGISTER_IDS = [UC_ARM64_REG_X0+i for i in range(29)] + [UC_ARM64_REG_X29,UC_ARM64_REG_X30,None,UC_ARM64_REG_SP]
+REGISTER_IDS = [UC_ARM64_REG_X0+i for i in range(29)] + [UC_ARM64_REG_X29,UC_ARM64_REG_X30,None,UC_ARM64_REG_SP,arm64_const.UC_ARM64_REG_TPIDR_EL0]
 
 VECTOR_IDS=[getattr(arm64_const,f"UC_ARM64_REG_Q{i}") for i in range(32)]
 
@@ -126,7 +126,7 @@ def main():
         # positive addresses; loads can derive other addresses and be skipped.
         for seed in (0,1):
             initial=[(0x200000+i*0x10000+(0x100000000 if seed else 0)+
-                      ((i*37+seed*127)&255)) for i in range(33)]
+                      ((i*37+seed*127)&255)) for i in range(34)]
             # Page-aligned bias preserves the original page offset for ADRP.
             # A second bias independently checks relocation of PC-relative arithmetic.
             code_base=(CODE_BIAS+(0x100000000 if seed else 0)+row["va"]
@@ -134,6 +134,8 @@ def main():
             initial[30]=code_base+len(row["words"])*4
             initial[31]=0
             initial[32]=0x70000000
+            # Deterministic fixture-only TPIDR_EL0; no Android TLS layout is assumed.
+            initial[33]=0x60000000+(0x100000000 if seed else 0)
             vectors=seed_vectors(seed)
             result,reason=run_case(row,initial,15 if seed else 0,vectors,code_base)
             if result:

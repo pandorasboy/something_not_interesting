@@ -14,3 +14,6 @@ Run with an authorized local copy of the exact library:
     ctest --test-dir /tmp/gt403-leaf-build --output-on-failure
 
 GitHub Actions uses the existing authorized URL secret and publishes only the generated source, manifest, and coverage report; it never uploads the original library. Existing baseline artifacts and native sources remain unchanged.
+
+
+The current decoder also supports the read-only `MRS Xt, TPIDR_EL0` encoding. Its value is an explicit extra fixture state, separate from the architectural GP register file. Native oracle cases initialize the Unicorn system register to two deterministic thread-pointer contexts; this is not a claim about the process's real Android TLS layout, any reserved offset, stack guards, or concurrency. `MSR TPIDR_EL0` and other system-register accesses remain unsupported.

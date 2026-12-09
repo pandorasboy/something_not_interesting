@@ -258,6 +258,10 @@ def decode(word):
     if literal_key in literal:
         bits,signed,vector=literal[literal_key]
         return ("pcload",rd,0,4*sign_value((word>>5)&0x7ffff,19),bits,signed,vector)
+    # Read-only MRS TPIDR_EL0. Index 33 is a fixture-only system-register
+    # snapshot, separate from x0-x30, ZR and SP.
+    if word & 0xffffffe0 == 0xd53bd040:
+        return ("sysread", rd, 33, 0, 64)
     if word == RET:
         return ("return", 0, 0, 0, 64)
     return simd.decode(word)
@@ -376,6 +380,7 @@ def expr_reg(r):
 def emit_op(op,index=0):
     kind, rd, rn, imm, width, *extra = op
     if kind.startswith("v_"):return simd.emit(op)
+    if kind=="sysread":return ";" if rd==31 else f"r.x[{rd}]=r.x[33];"
     if kind=="pcaddr":
         if rd==31:return ";"
         origin=f"(r.code_base+{4*index}ULL)"
@@ -595,14 +600,16 @@ class ExecutionBudgetExceeded(Exception):
 
 def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None, code_base=0):
     r = list(initial) if initial is not None else [
-        (seed * 0x9e3779b97f4a7c15 + i * 0x100000007) & MASK for i in range(33)]
+        (seed * 0x9e3779b97f4a7c15 + i * 0x100000007) & MASK for i in range(34)]
     if len(r)==18: # historical decoder unit fixtures
-        r += [0]*15
+        r += [0]*16
         r[32]=0x70000000
+    elif len(r)==33: # older callers without the explicit TPIDR_EL0 fixture state
+        r.append(0)
     if initial is None:
         r[31]=0
         r[32]=0x70000000
-    assert len(r)==33 and r[31]==0
+    assert len(r)==34 and r[31]==0
     vector_regs=list(vectors) if vectors is not None else simd.seed_vectors(seed)
     assert len(vector_regs)==32 and all(0<=x<=simd.VMASK for x in vector_regs)
     mem = {}
@@ -661,6 +668,9 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None, code_bas
             value=load_value((code_base+4*i+imm)&MASK,width)
             if extra[1]:vector_regs[rd]=value
             elif rd!=31:r[rd]=(sign_value(value,width)&MASK) if extra[0] else value
+            continue
+        if kind=="sysread":
+            if rd!=31:r[rd]=r[33]
             continue
         if kind.startswith("v_"):
             simd.execute(op,r,vector_regs,load_value,store_value,extended)
@@ -786,7 +796,7 @@ HEADER = """#pragma once
 #include <map>
 namespace gt403::leaf {
 using V128=std::array<std::uint64_t,2>;
-struct Registers { std::array<std::uint64_t,33> x{}; std::uint32_t nzcv{}; std::array<V128,32> v{}; std::uint64_t code_base{}; };
+struct Registers { std::array<std::uint64_t,34> x{}; std::uint32_t nzcv{}; std::array<V128,32> v{}; std::uint64_t code_base{}; };
 struct Memory {
     virtual ~Memory() = default;
     virtual std::uint64_t load(std::uint64_t address, unsigned bytes) = 0;
@@ -1048,6 +1058,12 @@ def self_test():
     assert decode(0xf9400408) == ("load",8,0,8,64)
     assert decode(0x9101e100) == ("add",0,8,120,64)
     assert decode(RET)[0] == "return"
+    assert decode(0xd53bd048) == ("sysread",8,33,0,64)  # MRS x8,TPIDR_EL0
+    assert decode(0xd51bd048) is None  # MSR TPIDR_EL0 remains unsupported
+    assert decode(0xd53bd05f) == ("sysread",31,33,0,64)
+    tls=[0]*34;tls[33]=0x60000000
+    assert simulate([decode(0xd53bd048)],0,tls)[0][8]==0x60000000
+    assert emit_op(decode(0xd53bd048)) == "r.x[8]=r.x[33];"
     assert decode_body([0x14000000,RET])[0] is None
     assert decode_body([0x14000002,RET])[0] is None
     assert decode_body([0x17ffffff,RET])[0] is None
@@ -1109,7 +1125,7 @@ def self_test():
     assert decode(0xf84107e1)==("writeback",1,32,16,64,"load",False)
     ops,reason=decode_body([0xa9bf7bfd,0x910003fd,0xa8c17bfd,RET])
     assert reason is None
-    init=list(range(31))+[0,0x70000000]
+    init=list(range(31))+[0,0x70000000,0]
     final,_,written,_,_=simulate(ops,0,init)
     assert final==init and written==16
     ops,reason=decode_body([0xf81f0fe0,0xf84107e1,RET])

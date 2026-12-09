@@ -25,12 +25,19 @@ def verify(previous,current):
         assert old[va]==new[va],f"prior independent native outcome changed: {va:x}"
     added=sorted(set(after)-set(before))
     assert added
-    assert all(256<after[a]["size"]<=1024 for a in added)
+    extended=[a for a in added if 256<after[a]["size"]<=1024]
+    tpidr=[a for a in added if any(op[0]=="sysread" for op in after[a]["ops"])]
+    assert all(256<after[a]["size"]<=1024 or a in tpidr for a in added)
     counts={str(n):sum(new[a]["native_cases_passed"]==n for a in added) for n in (0,1,2)}
+    extended_counts={str(n):sum(new[a]["native_cases_passed"]==n for a in extended) for n in (0,1,2)}
+    tpidr_counts={str(n):sum(new[a]["native_cases_passed"]==n for a in tpidr) for n in (0,1,2)}
     result=dict(elf_sha256=SHA,retained=len(before),new_roots=len(added),new_roots_by_native_cases=counts,
+        new_extended_roots=len(extended),new_extended_by_native_cases=extended_counts,
+        new_tpidr_roots=len(tpidr),new_tpidr_by_native_cases=tpidr_counts,
         added_native_cases=sum(new[a]["native_cases_passed"] for a in added),
         added_prefix_cases=sum(new[a].get("native_budget_prefix_cases",0) for a in added),
-        new_addresses=[dict(va=a,size=after[a]["size"],native_cases=new[a]["native_cases_passed"]) for a in added])
+        new_addresses=[dict(va=a,size=after[a]["size"],native_cases=new[a]["native_cases_passed"],
+            thread_pointer_reads=any(op[0]=="sysread" for op in after[a]["ops"])) for a in added])
     (current/"extent-retention.json").write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps({k:v for k,v in result.items() if k!="new_addresses"},indent=2))
 if __name__=="__main__":
