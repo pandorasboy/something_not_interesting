@@ -166,11 +166,10 @@ def collect(data,leaf,previous):
         if i+1<len(starts) and starts[i+1]<va+size:continue
         off=text[4]+va-text[3]
         words=struct.unpack_from("<"+"I"*(size//4),data,off)
-        if va in original:
-            prior=original[va]
+        prior=original.get(va)
+        if prior is not None:
             if prior["words"]!=[f"{w:08x}" for w in words] or prior["size"]!=size:
                 raise ValueError(f"leaf extent mismatch at {va:x}")
-            if oracle[va]!=2:continue
         result,reason=decode_extent(va,words)
         if reason:
             if va not in original:rejected[reason]+=1
@@ -178,12 +177,17 @@ def collect(data,leaf,previous):
         ops,targets=result
         row=dict(va=va,size=size,words=[f"{w:08x}" for w in words],contains_fp=any(op[0].startswith("fp_") for op in ops),
                  aliases=sorted({n for _,n in symbols[va]}),ops=ops,targets=sorted(targets),kind="text")
-        if va in original:
-            if targets or [list(o) for o in ops]!=prior["ops"]:
+        if prior is not None:
+            if [list(o) for o in ops]!=prior["ops"]:
                 raise ValueError(f"leaf decoder mismatch at {va:x}")
             cyclic=lift.has_back_edge(ops)
             row.update(expanded_instruction_bound=BUDGET if cyclic else len(ops),
-                       depth=0,contains_internal_loop=cyclic)
+                       depth=0,contains_internal_loop=cyclic,
+                       leaf_native_cases=oracle[va])
+            # A two-case leaf result is already independently verified.
+            # A zero/one-case leaf model may still be used as a dependency:
+            # the complete enclosing call chain is independently replayed
+            # and compiled before any such dependency is promoted.
             available[va]=row
         elif targets:
             pending[va]=row
@@ -220,11 +224,12 @@ def collect(data,leaf,previous):
                        contains_fp=row["contains_fp"] or any(available[t]["contains_fp"] for t in row["targets"]))
             available[va]=row
     rejected["unresolved_or_recursive_dependency"]+=len(pending)
-    candidates=sorted(va for va,row in available.items() if row["kind"]=="text" and (row["targets"] or row["contains_fp"]) and va not in original)
+    candidates=sorted(va for va,row in available.items() if row["kind"]=="text" and
+        (row["targets"] or row["contains_fp"]) and (va not in original or oracle[va]!=2))
     # A formerly separate call-pipeline root can become a standalone leaf
     # when the leaf decoder learns its final instruction. Treat that as a
     # promotion between verified model classes, not as a lost root.
-    migrated=set(previous_roots)&set(original)
+    migrated={va for va in set(previous_roots)&set(original) if oracle[va]==2}
     lost=set(previous_roots)-set(candidates)-migrated
     if lost:
         raise AssertionError(f"previous closed-call roots lost structural eligibility: {sorted(lost)[:20]}")
@@ -242,6 +247,7 @@ def collect(data,leaf,previous):
         plt_resolution=plt_report,rejected=dict(rejected),
         previous_roots=len(previous_roots),previous_roots_migrated_to_leaf=len(migrated),
         previous_roots_retained_in_call_pipeline=len(previous_roots)-len(migrated),
+        unverified_leaf_dependencies=sum(oracle[va]!=2 for va in original),
         max_extent_bytes=MAX_EXTENT,
         execution_budget=BUDGET,depth_limit=DEPTH)
 
