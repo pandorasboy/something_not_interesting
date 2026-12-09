@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Independent AArch64 execution oracle for whitelisted acyclic leaf bodies."""
+"""Independent AArch64 execution oracle for whitelisted bounded leaf bodies."""
 import argparse
 import collections
 import json
 import pathlib
 from unicorn import Uc, UcError, UC_ARCH_ARM64, UC_MODE_ARM, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE, UC_HOOK_CODE
 from unicorn.arm64_const import UC_ARM64_REG_X0, UC_ARM64_REG_X29, UC_ARM64_REG_X30, UC_ARM64_REG_SP, UC_ARM64_REG_PC, UC_ARM64_REG_NZCV
-from lift import simulate, MASK, BRANCHES
+from lift import simulate, MASK, BRANCHES, has_back_edge, EXECUTION_BUDGET, ExecutionBudgetExceeded
 from native_fixtures import write_runner, FixtureWriter
 
 CODE = 0x10000
@@ -25,6 +25,8 @@ def run_case(row, initial, nzcv):
     written = set()
     trace = []
     has_branches = any(op[0] in BRANCHES for op in row['ops'])
+    cyclic=has_back_edge(row["ops"])
+    budget=EXECUTION_BUDGET if cyclic else len(row["words"])
     if has_branches:
         u.hook_add(UC_HOOK_CODE,lambda uc, addr, size, _: trace.append((addr-CODE)//4))
     mapped = {CODE}
@@ -55,15 +57,18 @@ def run_case(row, initial, nzcv):
     u.hook_add(UC_HOOK_MEM_INVALID,invalid)
     u.hook_add(UC_HOOK_MEM_READ|UC_HOOK_MEM_WRITE,access)
     try:
-        u.emu_start(CODE,CODE+len(code),count=len(row["words"]))
+        u.emu_start(CODE,CODE+len(code),count=budget)
     except UcError:
         if blocked:
             return None,blocked[0].split(":")[0]
         raise
     if blocked:
         return None,blocked[0].split(":")[0]
-    if u.reg_read(UC_ARM64_REG_PC)!=CODE+len(code):
-        raise AssertionError("incorrect terminal PC")
+    pc=u.reg_read(UC_ARM64_REG_PC)
+    exhausted=pc!=CODE+len(code)
+    if exhausted and not (cyclic and len(trace)==budget and CODE<=pc<CODE+len(code)
+                          and row["ops"][trace[-1]][0]!="return"):
+        raise AssertionError(f"incorrect terminal PC at {row['va']:x}: {pc:x}")
     actual=[0 if reg is None else u.reg_read(reg) for reg in REGISTER_IDS]
     digest=14695981039346656037
     for a in sorted(written):
@@ -71,13 +76,20 @@ def run_case(row, initial, nzcv):
         digest=((digest^a)*1099511628211)&MASK
         digest=((digest^b)*1099511628211)&MASK
     model_trace=[]
-    expected=simulate(row["ops"],0,initial,nzcv,model_trace if has_branches else None)
+    model_exhausted=False
+    try:
+        expected=simulate(row["ops"],0,initial,nzcv,model_trace if has_branches else None)
+    except ExecutionBudgetExceeded as e:
+        expected=e.state
+        model_exhausted=True
+    if exhausted!=model_exhausted:
+        raise AssertionError(f"native/model budget status mismatch at {row['va']:x}")
     actual_flags=(u.reg_read(UC_ARM64_REG_NZCV)>>28)&15
     observed=(actual,digest,len(written),actual_flags)
     if observed!=expected or (has_branches and trace!=model_trace):
         raise AssertionError(f"native/model mismatch at {row['va']:x}: {row['words']}; actual={observed}; expected={expected}; native trace={trace}; model trace={model_trace}")
     exact_writes=[(a,u.mem_read(a,1)[0]) for a in sorted(written)]
-    return True,{"trace":trace,"registers":actual,"nzcv":actual_flags,"writes":exact_writes}
+    return True,{"trace":trace,"registers":actual,"nzcv":actual_flags,"writes":exact_writes,"exhausted":exhausted}
 
 def main():
     p=argparse.ArgumentParser()
@@ -90,9 +102,11 @@ def main():
     skipped=collections.Counter()
     outcomes=[]
     branch_outcomes=[]
+    prefix_cases=0
     fixture_writer=FixtureWriter(args.source/"native-fixtures.txt")
     for row in rows:
         successes=0
+        prefixes=0
         seen_edges=set()
         # Two deterministic inputs with different bit patterns and mapped
         # positive addresses; loads can derive other addresses and be skipped.
@@ -104,8 +118,12 @@ def main():
             initial[32]=0x70000000
             result,reason=run_case(row,initial,15 if seed else 0)
             if result:
-                successes+=1
-                passed+=1
+                if reason["exhausted"]:
+                    prefixes+=1
+                    prefix_cases+=1
+                else:
+                    successes+=1
+                    passed+=1
                 native_trace=reason["trace"]
                 seen_edges.update(zip(native_trace,native_trace[1:]))
                 fixture_writer.add(row["va"],seed,initial,15 if seed else 0,reason)
@@ -113,7 +131,7 @@ def main():
                 skipped[reason]+=1
         verified+=successes==2
         partial+=successes==1
-        outcomes.append({"va":row["va"],"native_cases_passed":successes})
+        outcomes.append({"va":row["va"],"native_cases_passed":successes,"native_budget_prefix_cases":prefixes})
         branch_sites=[(i,op) for i,op in enumerate(row["ops"]) if op[0] in BRANCHES]
         if branch_sites:
             possible={(i,i+op[3]) for i,op in branch_sites}
@@ -123,11 +141,12 @@ def main():
                                     "observed_edges":len(possible&seen_edges)})
     report={"functions":len(rows),"native_cases_passed":passed,"both_cases_passed":verified,
             "one_case_passed":partial,"no_case_passed":len(rows)-verified-partial,
+            "budget_prefix_cases":prefix_cases,"execution_budget":EXECUTION_BUDGET,
             "skipped_cases":dict(skipped),"scope":"Unicorn emulation of exact symbol instruction words, successful normal memory accesses only"}
     (args.source/"native-oracle.json").write_text(json.dumps(report,indent=2)+"\n")
     (args.source/"native-oracle-functions.json").write_text(json.dumps(outcomes)+"\n")
     (args.source/"native-oracle-branches.json").write_text(json.dumps(branch_outcomes)+"\n")
-    fixture_writer.finish(passed)
+    fixture_writer.finish(passed,prefix_cases)
     write_runner(rows,args.source/"native-runner.cpp")
     print(json.dumps(report,indent=2))
     if passed==0:

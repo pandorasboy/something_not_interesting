@@ -10,20 +10,22 @@ import pathlib
 class FixtureWriter:
     def __init__(self,path):
         self.f=path.open("w",encoding="ascii")
-        self.f.write("gt403-native-fixtures-v1\n")
+        self.f.write("gt403-native-fixtures-v2\n")
         self.count=0
+        self.prefix_count=0
 
     def add(self,va,seed,initial,initial_flags,native):
-        values=[va,seed,initial_flags,*initial,native["nzcv"],*native["registers"],len(native["writes"])]
+        values=[va,seed,int(native["exhausted"]),initial_flags,*initial,native["nzcv"],*native["registers"],len(native["writes"])]
         for addr,byte in native["writes"]:
             values.extend((addr,byte))
         self.f.write("case "+" ".join(f"{v:x}" for v in values)+"\n")
         self.count+=1
+        self.prefix_count+=int(native["exhausted"])
 
-    def finish(self,expected):
-        if self.count!=expected:
+    def finish(self,expected,prefixes):
+        if self.count!=expected+prefixes or self.prefix_count!=prefixes:
             raise ValueError("native fixture count mismatch")
-        self.f.write(f"end {self.count:x}\n")
+        self.f.write(f"end {expected:x} {prefixes:x}\n")
         self.f.close()
 
 CPP=r"""#include "leaf.hpp"
@@ -68,22 +70,23 @@ int main(int argc,char** argv) {
         std::ifstream f(argv[1]);
         std::string tag;
         read(f,tag);
-        if(tag!="gt403-native-fixtures-v1")throw std::runtime_error("unknown native fixture schema");
+        if(tag!="gt403-native-fixtures-v2")throw std::runtime_error("unknown native fixture schema");
         f>>std::hex;
-        Word passed=0;
+        Word passed=0,prefixes=0;
         std::set<std::pair<Word,Word>> seen;
         for(;;) {
             read(f,tag);
             if(tag=="end") {
-                Word expected=0;
-                read(f,expected);
-                if(!passed||passed!=expected||f>>tag)throw std::runtime_error("native fixture count or trailing content mismatch");
+                Word expected=0,expected_prefixes=0;
+                read(f,expected);read(f,expected_prefixes);
+                if(!passed||passed!=expected||prefixes!=expected_prefixes||f>>tag)throw std::runtime_error("native fixture count or trailing content mismatch");
                 break;
             }
             if(tag!="case")throw std::runtime_error("invalid fixture tag");
-            Word va=0,seed=0;
+            Word va=0,seed=0,budget_status=0;
             Registers state,expected;
-            read(f,va);read(f,seed);
+            read(f,va);read(f,seed);read(f,budget_status);
+            if(budget_status>1)throw std::runtime_error("invalid budget status");
             if(seed>1||!seen.emplace(va,seed).second)throw std::runtime_error("duplicate or unknown fixture seed");
             read(f,state.nzcv);
             for(auto& x:state.x)read(f,x);
@@ -106,13 +109,16 @@ int main(int argc,char** argv) {
                 [](const Entry& entry,Word address){return entry.va<address;});
             if(it==std::end(dispatch)||it->va!=va)throw std::runtime_error("unknown function address");
             NativeMemory memory;
-            it->run(state,memory);
-            if(state.x!=expected.x||state.nzcv!=expected.nzcv||memory.data!=expected_memory) {
+            bool exhausted=false;
+            try { it->run(state,memory); }
+            catch(const ExecutionBudgetExceeded&) { exhausted=true; }
+            if(exhausted!=static_cast<bool>(budget_status)||state.x!=expected.x||state.nzcv!=expected.nzcv||memory.data!=expected_memory) {
                 std::cerr<<"compiled C++/native mismatch at "<<std::hex<<va<<" case "<<seed<<"\n";
                 return 1;
             }
-            ++passed;
+            if(exhausted)++prefixes; else ++passed;
         }
+        std::cerr<<std::dec<<prefixes<<" direct native/compiled C++ budget prefix cases passed\n";
         std::cout<<std::dec<<passed<<" direct native/compiled C++ fixture cases passed\n";
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<"\n";

@@ -252,17 +252,42 @@ def decode(word):
 
 BRANCHES = {"branch", "comparebranch", "testbranch", "flagbranch"}
 
+EXECUTION_BUDGET = 512
+
+def has_back_edge(ops):
+    return any(op[0] in BRANCHES and op[3]<=0 for op in ops)
+
 def decode_body(words):
-    # All paths must terminate within the exact symbol range. No backward
-    # edge, external transfer, call, indirect jump, or unrecognized word.
+    # Internal control flow only. Every reachable node in a cyclic graph
+    # must have a structural route to RET. This is not a termination proof.
     if not words or words[-1] != RET:
         return None, "no_terminal_ret_x30"
     ops = [decode(w) for w in words]
     if any(op is None for op in ops):
         return None, "unsupported_instruction"
     for i, op in enumerate(ops):
-        if op[0] in BRANCHES and not i < i + op[3] < len(ops):
-            return None, "non_forward_internal_branch"
+        if op[0] in BRANCHES and not 0 <= i + op[3] < len(ops):
+            return None, "external_branch"
+    if has_back_edge(ops):
+        edges={}
+        reverse=collections.defaultdict(set)
+        returns=set()
+        for i,op in enumerate(ops):
+            if op[0]=="return":
+                edges[i]=set()
+                returns.add(i)
+            elif op[0]=="branch":edges[i]={i+op[3]}
+            elif op[0] in BRANCHES:edges[i]={i+1,i+op[3]}
+            else:edges[i]={i+1}
+            for dst in edges[i]:reverse[dst].add(i)
+        def reachable(starts,graph):
+            seen=set(starts); pending=list(starts)
+            while pending:
+                for dst in graph.get(pending.pop(),()):
+                    if dst not in seen:seen.add(dst);pending.append(dst)
+            return seen
+        if not reachable({0},edges)<=reachable(returns,reverse):
+            return None,"no_structural_route_to_return"
     return ops, None
 
 def read_elf(data):
@@ -445,11 +470,14 @@ def emit_op(op):
     return f"{dst} = ({value}){mask};"
 
 def emit_body(ops):
+    cyclic=has_back_edge(ops)
+    if cyclic:yield "    unsigned remaining = execution_budget;"
     targets = {i + op[3] for i, op in enumerate(ops) if op[0] in BRANCHES}
     for i, op in enumerate(ops):
         kind, rd, rn, delta, width, *extra = op
         if i in targets:
             yield f"L{i}:"
+        if cyclic:yield "    if (!remaining) throw ExecutionBudgetExceeded{}; else --remaining;"
         if kind == "return":
             yield "    return;"
         elif kind == "branch":
@@ -529,6 +557,11 @@ def unary(value,width,op):
         return width-x.bit_length()-1
     return width-x.bit_length()
 
+class ExecutionBudgetExceeded(Exception):
+    def __init__(self,state):
+        super().__init__("bounded instruction budget exhausted")
+        self.state=state
+
 def simulate(ops, seed, initial=None, nzcv=0, trace=None):
     r = list(initial) if initial is not None else [
         (seed * 0x9e3779b97f4a7c15 + i * 0x100000007) & MASK for i in range(33)]
@@ -543,7 +576,16 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None):
     def reg(i):
         return 0 if i == 31 else r[i]
     pc = 0
+    remaining=EXECUTION_BUDGET if has_back_edge(ops) else len(ops)
+    def state():
+        h=14695981039346656037
+        for a,b in sorted(mem.items()):
+            h=((h^a)*1099511628211)&MASK
+            h=((h^b)*1099511628211)&MASK
+        return r,h,len(mem),nzcv
     while pc < len(ops):
+        if not remaining:raise ExecutionBudgetExceeded(state())
+        remaining-=1
         i = pc
         op = ops[pc]
         if trace is not None:
@@ -690,12 +732,7 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None):
         else: raise AssertionError(op)
         if rd != 31:
             r[rd] = v & ((1 << width) - 1)
-    # Digest the exact written bytes in sorted address order, including address.
-    h = 14695981039346656037
-    for a, b in sorted(mem.items()):
-        h = ((h ^ a) * 1099511628211) & MASK
-        h = ((h ^ b) * 1099511628211) & MASK
-    return r, h, len(mem), nzcv
+    return state()
 
 HEADER = """#pragma once
 #include <array>
@@ -813,6 +850,8 @@ inline std::uint64_t divide(std::uint64_t a,std::uint64_t b,unsigned width,bool 
     auto q=a/b;
     return (na!=nb?0ULL-q:q)&mask;
 }
+inline constexpr unsigned execution_budget=512;
+struct ExecutionBudgetExceeded {};
 using Function = void(*)(Registers&,Memory&);
 struct Fixture {
     std::uint64_t va;
@@ -822,6 +861,7 @@ struct Fixture {
     std::uint64_t write_digest;
     unsigned written_bytes;
     std::uint32_t expected_nzcv;
+    bool expected_budget_exhaustion;
 };
 """
 TEST = """#include "leaf.hpp"
@@ -857,8 +897,10 @@ int main() {
         r.x[31]=0; r.x[32]=0x70000000ULL;
         r.nzcv=static_cast<std::uint32_t>(f.seed&15);
         TestMemory m;
-        f.function(r,m);
-        if(r.x!=f.expected || r.nzcv!=f.expected_nzcv || m.digest()!=f.write_digest || m.data.size()!=f.written_bytes) {
+        bool exhausted=false;
+        try { f.function(r,m); }
+        catch(const ExecutionBudgetExceeded&) { exhausted=true; }
+        if(exhausted!=f.expected_budget_exhaustion || r.x!=f.expected || r.nzcv!=f.expected_nzcv || m.digest()!=f.write_digest || m.data.size()!=f.written_bytes) {
             std::cerr<<"fixture failure at "<<std::hex<<f.va<<" seed "<<f.seed<<"\\n";
             return 1;
         }
@@ -879,6 +921,9 @@ def generate(data, out):
     report["elf_sha256"] = SHA
     report["lifted_instruction_bytes"] = sum(row["size"] for row in rows)
     report["fixtures"] = 2 * len(rows)
+    report["cyclic_models"]=sum(has_back_edge(row["ops"]) for row in rows)
+    report["execution_budget"]=EXECUTION_BUDGET
+    report["generated_budget_exhaustions"]=0
     report["classification"] = "machine_effect_model_not_native_cpp_ABI_or_differential_validation"
     header = HEADER
     chunks = []
@@ -903,9 +948,15 @@ def generate(data, out):
         for row in rows:
             va = row["va"]
             for seed in (1, 0xffffffffffffffff):
-                expected, digest, count, nzcv = simulate(row["ops"], seed, nzcv=seed&15)
+                exhausted=False
+                try:
+                    expected, digest, count, nzcv = simulate(row["ops"], seed, nzcv=seed&15)
+                except ExecutionBudgetExceeded as e:
+                    expected,digest,count,nzcv=e.state
+                    exhausted=True
+                    report["generated_budget_exhaustions"]+=1
                 regs = ",".join(str(v)+"ULL" for v in expected)
-                f.write(f"    {{0x{va:x}ULL,fn_{va:08x},{seed}ULL,{{{regs}}},{digest}ULL,{count},{nzcv}}},\n")
+                f.write(f"    {{0x{va:x}ULL,fn_{va:08x},{seed}ULL,{{{regs}}},{digest}ULL,{count},{nzcv},{str(exhausted).lower()}}},\n")
         f.write("}};\n}\n")
     (out/"test.cpp").write_text(TEST)
     (out/"CMakeLists.txt").write_text(
@@ -995,6 +1046,18 @@ def self_test():
     assert reason is None
     final,_,written,_=simulate(ops,0,init)
     assert final[1]==init[0] and final[32]==init[32] and written==8
+    # subs w0,w0,#1; b.ne back; ret
+    ops,reason=decode_body([0x71000400,0x54ffffe1,RET])
+    assert reason is None and has_back_edge(ops)
+    trace=[]
+    assert simulate(ops,0,[3]+[0]*17,trace=trace)[0][0]==0
+    assert trace==[0,1,0,1,0,1,2]
+    trace=[]
+    try:simulate(ops,0,[10000]+[0]*17,trace=trace)
+    except ExecutionBudgetExceeded as e:
+        assert len(trace)==EXECUTION_BUDGET and e.state[0][0]==10000-EXECUTION_BUDGET//2
+    else:raise AssertionError("loop budget not enforced")
+    assert decode_body([0x14000000,RET])[0] is None
     print("decoder fixtures passed")
 
 if __name__ == "__main__":
