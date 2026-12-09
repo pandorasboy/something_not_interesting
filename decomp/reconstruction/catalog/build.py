@@ -155,6 +155,22 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     assert sum(prefixes.values())==oracle_report.get("budget_prefix_cases",0)
     assert set(leaf_rows)==set(oracle) and len(leaf_rows)==leaf_report["lifted"]
     assert set(leaf_rows)<=set(native)
+    extended_leaf={a:r for a,r in leaf_rows.items() if r["size"]>256}
+    if extended_leaf:
+        retention=json.loads((leaf/"extent-retention.json").read_text())
+        assert retention["elf_sha256"]==SHA
+        assert retention["retained"]+retention["new_roots"]==len(leaf_rows)
+        assert retention["new_roots"]==len(extended_leaf)==leaf_report["roots_over_256_bytes"]
+        assert {r["va"]+IMAGE_BASE:(r["size"],r["native_cases"]) for r in retention["new_addresses"]}=={a:(r["size"],oracle[a]) for a,r in extended_leaf.items()}
+        assert retention["new_roots_by_native_cases"]=={str(n):sum(oracle[a]==n for a in extended_leaf) for n in (0,1,2)}
+        assert retention["added_native_cases"]==sum(oracle[a] for a in extended_leaf)
+        assert retention["added_prefix_cases"]==sum(prefixes[a] for a in extended_leaf)
+        for a,row in extended_leaf.items():
+            va=a-IMAGE_BASE
+            assert 256<row["size"]<=1024 and va in symbols
+            assert {size for size,_ in symbols[va]}=={row["size"]}
+            off=text[4]+va-text[3]
+            assert data[off:off+row["size"]]==b"".join(int(w,16).to_bytes(4,"little") for w in row["words"])
     call_rows={}
     call_report={}
     call_local_binding={}
@@ -399,6 +415,12 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "baseline_text_failures":sum(r["status"]!="exported" for r in native.values()),
         "machine_lifts":len(machine_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"]+call_report.get("lifted_instruction_bytes",0)+virtual_report.get("lifted_instruction_bytes",0),
         "leaf_machine_lifts":len(leaf_rows),"leaf_machine_oracle_both_cases":leaf_both_cases,
+        "extended_leaf_models":len(extended_leaf),
+        "extended_leaf_both_cases":sum(oracle[a]==2 for a in extended_leaf),
+        "extended_leaf_one_case":sum(oracle[a]==1 for a in extended_leaf),
+        "extended_leaf_no_complete_case":sum(oracle[a]==0 for a in extended_leaf),
+        "extended_leaf_native_cases":sum(oracle[a] for a in extended_leaf),
+        "extended_leaf_budget_prefix_cases":sum(prefixes[a] for a in extended_leaf),
         "call_pipeline_machine_lifts":len(call_rows),
         "closed_call_machine_lifts":sum(bool(row["targets"]) for row in call_rows.values()),"closed_call_local_binding_models":sum(call_local_binding.values()),
         "closed_call_native_cases":2*sum(bool(row["targets"]) for row in call_rows.values()),"call_pipeline_native_cases":2*len(call_rows),"closed_call_closure_functions":call_report.get("closure_functions",0),
