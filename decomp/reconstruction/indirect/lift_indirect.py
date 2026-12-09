@@ -1162,7 +1162,7 @@ def self_test():
     assert reason is None and computed["targets"]==[0x2000]
     assert computed["computed_indirect_targets"][0]["source"]=="pc_relative_exact_function_entry"
     assert decode_root(0x1000,[0x90000008,0x91400508,0xd63f0100,lift.RET],
-        {},{0x2000:target},symbol_starts={0x3000})[1]=="unproven_indirect_register"
+        {},{},symbol_starts={0x3000})[1]=="unproven_indirect_register"
     # Affine register arithmetic and flag-setting immediate arithmetic retain
     # image provenance only when the offset is statically known.
     affine_words=[0x90000008,0xd280004a,0x8b0a0909,0xf9400129,0xd61f0120]
