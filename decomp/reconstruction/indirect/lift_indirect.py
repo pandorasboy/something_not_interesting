@@ -343,7 +343,11 @@ def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False):
         elif kind=="regop" and extra[0] in ("add","sub") and extra[1:]==[0,0]:
             other=known.get(imm)
             setreg(rd,shift(known.get(rn),other[1] if extra[0]=="add" else -other[1],width) if other and other[0]=="number" else None)
-        elif kind=="acquireload":memory("load",rd,rn,imm,extra[0])
+        elif kind=="acquireload":memory("load",rd,rn,imm,extra[1])
+        elif kind=="exclusive_store":
+            store(known.get(rn),0,width,known.get(imm))
+            setreg(rd,None)
+        elif kind=="clear_exclusive":pass
         elif kind in ("load","store","loadpair","storepair"):
             memory(kind,rd,rn,imm,width,extra[0] if extra else None)
         elif kind in ("writeback","pairwriteback"):
@@ -545,7 +549,7 @@ def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_secti
 def static_image_accesses(va,row,image):
     registers={};accesses=[];immutable_loads=[];data_bindings={}
     memory_kinds=("load","loads","acquireload","loadpair","store","storepair",
-        "writeback","pairwriteback","indexed")
+        "exclusive_store","writeback","pairwriteback","indexed")
     def record(address,size,pc,mode,register=None,next_base_use=False):
         classification=image.classify(address,size)
         relocations=image.reloc_by_offset.get(address,[])
@@ -644,12 +648,13 @@ def static_image_accesses(va,row,image):
             address=base[1]+imm;size=width//8
             record(address,size,pc,"read",rd,next_base_use)
             record(address+size,size,pc,"read",extra[0],False)
-        elif kind in ("store","storepair"):
+        elif kind in ("store","storepair","exclusive_store"):
             base=registers.get(rn)
             if base is not None and base[0] in ("address","number"):
                 address=base[1]+imm;size=width//8
                 record(address,size,pc,"write")
                 if kind=="storepair":record(address+size,size,pc,"write")
+            if kind=="exclusive_store":registers.pop(rd,None)
         elif kind in ("writeback","pairwriteback"):
             if kind=="writeback":mode,pre=extra;rt2=None
             else:rt2,mode,pre=extra
@@ -668,7 +673,7 @@ def static_image_accesses(va,row,image):
             registers[rd]=None
         elif kind in GP_WRITES or kind=="regop":
             registers.pop(rd,None)
-        elif kind in TERMINALS or kind in lift.BRANCHES or kind in SIMD_ONLY or kind=="nop":
+        elif kind in TERMINALS or kind in lift.BRANCHES or kind in SIMD_ONLY or kind in ("nop","clear_exclusive"):
             pass
         else:
             if rd<=30:registers.pop(rd,None)
