@@ -40,6 +40,19 @@ def decode(w):
         to_int=key in (0x1e380000,0x1e390000)
         unsigned=key in (0x1e230000,0x1e390000)
         return ("fp_to_int" if to_int else "fp_from_int",rd,rn,0,width,64 if w>>31 else 32,unsigned)
+    # Scalar/vector conversions between integer lanes and FP lanes.
+    # Bit 29 selects unsigned. Scalar form has fixed bit 30; the vector
+    # form permits 64/128 bits, but not a single 64-bit lane.
+    key=w&0x9fbffc00
+    if key in (0x0e21d800,0x1e21d800,0x0ea1b800,0x1ea1b800):
+        scalar=bool(w&(1<<28));q=bool(w&(1<<30))
+        if scalar and not q or not scalar and width==64 and not q:return None
+        total=width if scalar else 128 if q else 64
+        return ("fp_lane_to_int" if key&0x00800000 else "fp_lane_from_int",rd,rn,0,width,bool(w&(1<<29)),total)
+    # Binary32/binary64 widening and narrowing, including upper halves.
+    key=w&0xbffffc00
+    if key in (0x0e617800,0x0e616800):
+        return ("fp_resize",rd,rn,0,64 if key==0x0e617800 else 32,bool(w&(1<<30)))
     # Advanced SIMD three-same floating instructions. The size bit selects
     # FP32/64; U and the other size bit select the operation.
     key=w&0xbfa0fc00
@@ -64,9 +77,13 @@ def lanes(value,width,total):
 
 def check_input(op,vread,nzcv,condition):
     kind,rd,rn,rm,width,*extra=op
-    if kind in ("fp_select","fp_from_int"):return True
+    if kind in ("fp_select","fp_from_int","fp_lane_from_int"):return True
+    if kind=="fp_resize":
+        high=extra[0]
+        if width==64:return all(finite_normal_or_zero(x,32) for x in lanes(vread(rn)>>(64 if high else 0),32,64))
+        return all(finite_normal_or_zero(x,64) for x in lanes(vread(rn),64,128))
     if kind=="fp_ccmp" and not condition(nzcv,extra[0]):return True
-    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt") else width
+    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt","fp_lane_to_int","fp_lane_from_int") else width
     source_width=extra[0] if kind=="fp_convert" else width
     regs=[rn]
     if kind in ("fp_bin","fp_fma","fp_ccmp") or kind=="fp_cmp" and not extra[0]:regs.append(rm)
@@ -77,8 +94,11 @@ def check_input(op,vread,nzcv,condition):
 def check_output(op,vread,fpsr):
     if fpsr&~16:return False
     kind,rd,rn,rm,width,*extra=op
-    if kind in ("fp_cmp","fp_ccmp","fp_select","fp_to_int"):return True
-    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt") else width
+    if kind in ("fp_cmp","fp_ccmp","fp_select","fp_to_int","fp_lane_to_int"):return True
+    if kind=="fp_resize":
+        if width==64:return all(finite_normal_or_zero(x,64) for x in lanes(vread(rd),64,128))
+        return all(finite_normal_or_zero(x,32) for x in lanes(vread(rd)>>(64 if extra[0] else 0),32,64))
+    total=extra[-1] if kind in ("fp_bin","fp_fma","fp_sqrt","fp_lane_from_int") else width
     return all(finite_normal_or_zero(x,width) for x in lanes(vread(rd),width,total))
 
 def vectors(seed):
@@ -98,6 +118,8 @@ def emit(op):
     if kind=="fp_ccmp":return f"if(condition(r.nzcv,{extra[0]})) fp_compare(r,{rn},{rm},{width},false); else r.nzcv={extra[1]};"
     if kind=="fp_select":return f"r.v[{rd}]=V128{{(condition(r.nzcv,{extra[0]})?r.v[{rn}][0]:r.v[{rm}][0])&bitmask({width}),0}};"
     if kind=="fp_convert":return f"fp_convert(r,{rd},{rn},{width});"
+    if kind in ("fp_lane_to_int","fp_lane_from_int"):return f"{kind}(r,{rd},{rn},{width},{boolean(extra[0])},{extra[1]});"
+    if kind=="fp_resize":return f"fp_resize(r,{rd},{rn},{width},{boolean(extra[0])});"
     if kind in ("fp_to_int","fp_from_int"):return f"{kind}(r,{rd},{rn},{width},{extra[0]},{boolean(extra[1])});"
     raise AssertionError(op)
 
@@ -207,13 +229,47 @@ inline void fp_from_int(Registers& r,unsigned d,unsigned n,unsigned fpwidth,unsi
     const auto x=vgp(r,n);
     r.v[d]={fpwidth==32?fp_int_lane<float>(r,x,intwidth,uns):fp_int_lane<double>(r,x,intwidth,uns),0};
 }
-inline void fp_to_int(Registers& r,unsigned d,unsigned n,unsigned fpwidth,unsigned intwidth,bool uns) {
-    const long double x=fpwidth==32?static_cast<long double>(fp_value<float>(r.v[n][0])):static_cast<long double>(fp_value<double>(r.v[n][0]));
+inline std::uint64_t fp_to_int_lane(Registers& r,std::uint64_t word,unsigned fpwidth,unsigned intwidth,bool uns) {
+    const long double x=fpwidth==32?static_cast<long double>(fp_value<float>(word)):static_cast<long double>(fp_value<double>(word));
     const long double t=std::trunc(x),upper=std::ldexp(1.0L,uns?intwidth:intwidth-1);
     if(t>=upper||t<(uns?0.0L:-upper))throw std::runtime_error("FP integer conversion out of range");
     if(t!=x)r.fpsr|=16;
     const auto value=uns?static_cast<std::uint64_t>(t):static_cast<std::uint64_t>(static_cast<std::int64_t>(t));
-    if(d!=31)r.x[d]=value&bitmask(intwidth);
+    return value&bitmask(intwidth);
+}
+inline void fp_to_int(Registers& r,unsigned d,unsigned n,unsigned fpwidth,unsigned intwidth,bool uns) {
+    const auto value=fp_to_int_lane(r,r.v[n][0],fpwidth,intwidth,uns);
+    if(d!=31)r.x[d]=value;
+}
+inline void fp_lane_from_int(Registers& r,unsigned d,unsigned n,unsigned bits,bool uns,unsigned total) {
+    V128 out{};
+    for(unsigned i=0;i<total/bits;++i) {
+        const auto word=vlane(r.v[n],bits,i);
+        vputlane(out,bits,i,bits==32?fp_int_lane<float>(r,word,bits,uns):fp_int_lane<double>(r,word,bits,uns));
+    }
+    r.v[d]=out;
+}
+inline void fp_lane_to_int(Registers& r,unsigned d,unsigned n,unsigned bits,bool uns,unsigned total) {
+    V128 out{};
+    for(unsigned i=0;i<total/bits;++i)
+        vputlane(out,bits,i,fp_to_int_lane(r,vlane(r.v[n],bits,i),bits,bits,uns));
+    r.v[d]=out;
+}
+inline void fp_resize(Registers& r,unsigned d,unsigned n,unsigned bits,bool high) {
+    if(bits==64) {
+        V128 out{};
+        for(unsigned i=0;i<2;++i)
+            out[i]=fp_bits<double>(static_cast<double>(fp_value<float>(vlane(r.v[n],32,i+(high?2:0)))));
+        r.v[d]=out;
+    } else {
+        V128 out{high?r.v[d][0]:0,0};
+        for(unsigned i=0;i<2;++i) {
+            volatile double x=fp_value<double>(r.v[n][i]);
+            fp_begin();volatile float y=static_cast<float>(x);fp_end(r);
+            vputlane(out,32,i+(high?2:0),fp_bits<float>(y));
+        }
+        r.v[d]=out;
+    }
 }
 static_assert(std::numeric_limits<float>::is_iec559&&sizeof(float)==4,"IEEE binary32 required");
 static_assert(std::numeric_limits<double>::is_iec559&&sizeof(double)==8,"IEEE binary64 required");
@@ -236,4 +292,17 @@ def self_test():
     assert decode(0x6e62dc20)==("fp_bin",0,1,2,64,"mul",128)
     assert decode(0x4e22cc20)==("fp_fma",0,1,2,32,0,False,False,128)
     assert decode(0x6ea1f820)==("fp_sqrt",0,1,0,32,128)
+    # Assembled/disassembled with clang and llvm-objdump.
+    assert decode(0x5e21d820)==("fp_lane_from_int",0,1,0,32,False,32)
+    assert decode(0x7e61d8e6)==("fp_lane_from_int",6,7,0,64,True,64)
+    assert decode(0x4e61d8a4)==("fp_lane_from_int",4,5,0,64,False,128)
+    assert decode(0x0e21d820)==("fp_lane_from_int",0,1,0,32,False,64)
+    assert decode(0x5ea1b820)==("fp_lane_to_int",0,1,0,32,False,32)
+    assert decode(0x6ee1b96a)==("fp_lane_to_int",10,11,0,64,True,128)
+    assert decode(0x0e617820)==("fp_resize",0,1,0,64,False)
+    assert decode(0x4e617862)==("fp_resize",2,3,0,64,True)
+    assert decode(0x0e6168a4)==("fp_resize",4,5,0,32,False)
+    assert decode(0x4e6168e6)==("fp_resize",6,7,0,32,True)
+    assert decode(0x0e61d820) is None
+    assert decode(0x1e21d820) is None
     assert decode(0x5ea1d820) is None

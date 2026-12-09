@@ -56,7 +56,7 @@ jobs:
             --elf "$RUNNER_TEMP/indirect-input/libgrowtopia.so" \
             --leaf "$RUNNER_TEMP/indirect-input/leaf" \
             --previous "$RUNNER_TEMP/indirect-input/previous" \
-            --virtual "$RUNNER_TEMP/indirect-input/catalog" \
+            --virtual "$RUNNER_TEMP/indirect-input/virtual" \
             --out "$RUNNER_TEMP/indirect-output" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compile guarded indirect chains and compare exact native traces and state
         run: |
