@@ -6,7 +6,7 @@ using namespace gt403;
 #define C(e) do{if(!(e)){std::cerr<<__LINE__<<": " #e <<'\n';std::exit(1);}}while(false)
 int main(){
  C(IsDonationBox(true,12)&&IsMannequin(true,14)&&IsDressup(true,19)&&IsToyBox(true,13)&&IsBulletin(true,7)&&IsAchievementBlock(true,10));
- C(IsTree(true,4)&&IsSolar(true,18)&&IsCrystal(true,20)&&IsProvider(true,9)&&!IsProvider(false,9));
+ C(IsTree(true,4)&&IsSolar(true,26)&&IsCrystal(true,20)&&IsProvider(true,9)&&!IsProvider(false,9));
  TileExtraFields t;t.sick_78_c=7;int calls=0;
  auto fin=[&](TileExtraFields& e,std::uint32_t n){++calls;if(n)e.growth_2c+=n/1000;};
  C(GetTamagotchiSick(t,fin)==0&&calls==0);t.type_08=31;C(GetTamagotchiSick(t,fin)==7&&calls==1);
@@ -37,7 +37,7 @@ int main(){
  std::array<std::uint8_t,12> active{};active[0]=1;active[10]=2;active[11]=9;C(GetTotalActiveTouches(active)==3);
  calls=0;ResetTouches([](unsigned i){return i==11;},[&](unsigned i){C(i==11);++calls;},[](unsigned i){C(i==11);return Vec2{1,2};},[&](int t,Vec2 p,int i,int a,int b){C(t==1&&p.y==2&&i==11&&a==0&&b==0);++calls;});C(calls==2);
  bool pending=false;std::string seq;
- auto a0=[&]{seq+="a";},b8=[&]{seq+="b";},audio=[&]{seq+="m";},query=[&]{seq+="q";};
+ auto a0=[&]{seq+="a";};auto b8=[&]{seq+="b";};auto audio=[&]{seq+="m";};auto query=[&]{seq+="q";};
  OnEnterBackground(pending,[]{return 1;},a0,b8,audio,query);C(pending&&seq=="abmq");
  seq.clear();OnEnterBackground(pending,[]{C(false);return 1;},a0,b8,audio,query);C(seq=="mq");
  seq.clear();UpdateBaseApp([&]{seq+="t";},[&]{seq+="r";return 7;},[&](auto id){C(id==7);seq+="u";},[&]{seq+="a";return 8;},[&](auto id){C(id==8);seq+="v";},[&]{seq+="s";});C(seq=="trruaavs");

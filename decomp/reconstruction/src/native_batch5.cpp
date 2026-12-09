@@ -10,7 +10,7 @@ bool IsToyBox(bool p,std::uint8_t t) noexcept{return p&&t==13;}
 bool IsBulletin(bool p,std::uint8_t t) noexcept{return p&&t==7;}
 bool IsAchievementBlock(bool p,std::uint8_t t) noexcept{return p&&t==10;}
 bool IsTree(bool p,std::uint8_t t) noexcept{return p&&t==4;}
-bool IsSolar(bool p,std::uint8_t t) noexcept{return p&&t==18;}
+bool IsSolar(bool p,std::uint8_t t) noexcept{return p&&t==26;}
 bool IsCrystal(bool p,std::uint8_t t) noexcept{return p&&t==20;}
 bool IsProvider(bool p,std::uint8_t t) noexcept{return p&&t==9;}
 namespace {
