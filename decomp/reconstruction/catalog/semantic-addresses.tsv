@@ -4201,3 +4201,16 @@ elf_va	model
 0169b1ec	NonOwningHelperModel::iterator_base
 0169b2e8	NonOwningHelperModel::iterator_base
 0169cdf4	NonOwningHelperModel::address_of
+00b53bdc	ItemIdPredicates::IsCrab
+00b57234	ItemIdPredicates::IsStorageBoxExtreme
+00b57fb8	ItemIdPredicates::IsPowerGauntlet
+00b57fcc	ItemIdPredicates::IsShoulderGauntlet
+00b57fe0	ItemIdPredicates::IsGauntlet
+00b57ff4	ItemIdPredicates::IsKnightShield
+00b58008	ItemIdPredicates::IsElepant
+00b5801c	ItemIdPredicates::IsMaladyEffectItems
+00b58040	ItemIdPredicates::IsHellFireHorns
+00b58054	ItemIdPredicates::IsBCapes
+00b58068	ItemIdPredicates::IsScim
+00b5807c	ItemIdPredicates::IsSacrificialWell
+00b5808c	ItemIdPredicates::IsDashRegionItem

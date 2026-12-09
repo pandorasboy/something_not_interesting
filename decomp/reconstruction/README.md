@@ -180,3 +180,7 @@ The independent `semantic/core_fields.py` read/write passes generate named `core
 ## Non-owning library reference and pointer helpers
 
 `semantic/nonowning_helpers.py` generates named descriptors for exact spill/reload identities and raw stored-address access. `gt403/nonowning_helpers.hpp` models only the observed returned address word: allocator reference, address-of, iterator base, selection reference, smart-pointer access or iterator dereference address. Does not implement allocation, ownership, copy or move lifetimes, reference counting, or actual library ABI. Both complete original captured native cases are replayed in compiled C++; exact native stack writes and unchanged status/vector state are checked before generation.
+
+## Typed ItemInfo scalar ID predicates
+
+`gt403/item_id_predicates.hpp` contains 13 named C++17 predicates from reviewed complete original ItemInfo integer methods. Exact 32-bit modular range/parity/set behavior is preserved. The independent original-native test captures every low 16-bit input and ten other 32-bit bit patterns, then compiled C++ checks all results. This establishes no native ItemInfo object layout, signed declaration, or replacement ABI. See STATUS.md for evidence and exact manifest gate.

@@ -233,6 +233,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     core_write_models={a for a,r in semantic_rows.items() if r["model"].startswith("CoreWriteModel::")}
     core_fields=core_read_models|core_write_models
     assert core_fields<=set(leaf_rows) and all(oracle[a]==2 for a in core_fields)
+    item_id_models={a for a,r in semantic_rows.items() if r["model"].startswith("ItemIdPredicates::")}
+    assert item_id_models<=set(leaf_rows) and all(oracle[a]==2 for a in item_id_models)
     native_cpp_result=leaf/"native-cpp-result.txt"
     native_cpp_verified=False
     if native_cpp_result.is_file():
@@ -318,7 +320,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "immutable_elf_data_verified":int(a in immutable_data) if a in leaf_rows else "",
             "immutable_elf_data_read_bytes":immutable_data.get(a,""),
             "semantic_model":sem.get("model",""),
-            "semantic_kind":"standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "other_named_semantic_model" if sem else "",
+            "semantic_kind":"standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
             "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
             "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
@@ -403,6 +405,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "typed_matrix_models":len(matrix_models),
         "immutable_property_models":len(immutable_property_models),
         "core_read_field_models":len(core_read_models),"core_write_field_models":len(core_write_models),
+        "item_id_predicate_models":len(item_id_models),
         "model_overlap":len(set(machine_rows)&set(semantic_rows)),
         "unique_modeled_entries":len(unique_modeled),
         "unique_modeled_dynamic_starts":sum(native[a]["defined_symbol"]=="1" for a in unique_modeled),
