@@ -543,33 +543,75 @@ def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_secti
         rejected=dict(rejected),diagnostics=diagnostics,direct_target_inventory=direct_target_inventory)
 
 def static_image_accesses(va,row,image):
-    registers={};accesses=[];immutable_loads=[]
-    def record(address,size,pc,mode,register=None):
+    registers={};accesses=[];immutable_loads=[];data_bindings={}
+    memory_kinds=("load","loads","acquireload","loadpair","store","storepair",
+        "writeback","pairwriteback","indexed")
+    def record(address,size,pc,mode,register=None,next_base_use=False):
         classification=image.classify(address,size)
+        relocations=image.reloc_by_offset.get(address,[])
         relocs=[]
-        for relocation in image.reloc_by_offset.get(address,[]):
+        for relocation in relocations:
             symbol=image.symbols[relocation.symbol] if relocation.symbol<len(image.symbols) else None
             relocs.append(dict(kind=relocation.kind,addend=relocation.addend,encoding=relocation.encoding,
                 symbol_name=symbol["name"] if symbol else None,
                 symbol_value=symbol["va"] if symbol else None,
                 symbol_size=symbol["size"] if symbol else None,
-                symbol_section=symbol["section"] if symbol else None))
-        item=dict(instruction_va=pc,address=address,size=size,mode=mode,
-            classification=classification,relocations=relocs)
-        accesses.append(item)
+                symbol_section=symbol["section"] if symbol else None,
+                symbol_type=(symbol["info"]&15) if symbol else None))
+        accesses.append(dict(instruction_va=pc,address=address,size=size,mode=mode,
+            classification=classification,relocations=relocs))
         data=image.immutable(address,size) if mode=="read" else None
         if data is not None:
             immutable_loads.append(dict(target_va=address,size=size))
-            if register is not None:registers[register]=("number",int.from_bytes(data,"little"))
-        elif register is not None:registers.pop(register,None)
+            if register is not None:
+                value=int.from_bytes(data,"little")
+                registers[register]=("address" if size==8 and value<1<<48 else "number",value)
+            return
+        if mode=="read" and register is not None and len(relocations)==1:
+            relocation=relocations[0]
+            symbol=image.symbols[relocation.symbol] if relocation.symbol<len(image.symbols) else None
+            if relocation.kind==1027 and relocation.symbol==0:
+                target_va=relocation.addend
+                symbol_defined=True
+                symbol_type=None
+                symbol_name=None
+            elif relocation.kind in (257,1025) and symbol is not None and symbol["section"] not in (0,0xfff1,0xfff2):
+                target_va=symbol["va"]+relocation.addend
+                symbol_defined=True
+                symbol_type=symbol["info"]&15
+                symbol_name=symbol["name"]
+            else:
+                target_va=None
+                symbol_defined=False
+                symbol_type=None
+                symbol_name=None
+            if symbol_defined and target_va and symbol_type!=2:
+                data_bindings[address]=dict(slot_va=address,target_va=target_va,
+                    source="exact_elf_data_relocation",symbol_name=symbol_name)
+                registers[register]=("address",target_va)
+                return
+        if mode=="read" and register is not None and size==8:
+            symbols_at=[symbol for symbol in image.symbols if symbol["va"]==address and symbol["size"]==8
+                and symbol["section"] not in (0,0xfff1,0xfff2) and (symbol["info"]&15)!=2]
+            names={symbol["name"] for symbol in symbols_at}
+            pointer_name=any(name.startswith("g_p") or "s_instance" in name for name in names)
+            if len(names)==1 and (pointer_name or next_base_use):
+                synthetic_va=0x70000000+((address&0x0fffffff)*16)
+                data_bindings[address]=dict(slot_va=address,target_va=synthetic_va,
+                    source="controlled_synthetic_global_pointer",symbol_name=next(iter(names)))
+                registers[register]=("address",synthetic_va)
+                return
+        if register is not None:registers.pop(register,None)
     for index,op in enumerate(row["ops"]):
         pc=va+index*4
         kind,rd,rn,imm,width,*extra=op
+        next_op=row["ops"][index+1] if index+1<len(row["ops"]) else None
+        next_base_use=bool(next_op and next_op[0] in memory_kinds and next_op[2]==rd)
         if kind=="pcaddr":
             registers[rd]=("address",((pc&~4095) if extra[0] else pc)+imm)
-        elif kind in ("const",):
+        elif kind=="const":
             registers[rd]=("number",imm)
-        elif kind in ("move",):
+        elif kind=="move":
             value=registers.get(rn)
             if value is None:registers.pop(rd,None)
             else:registers[rd]=value if width==64 else ("number",value[1]&((1<<width)-1))
@@ -592,15 +634,15 @@ def static_image_accesses(va,row,image):
                 if base is None or base[0] not in ("address","number"):
                     registers.pop(rd,None);continue
                 address=base[1]+imm
-                size=(extra[1]//8 if kind=="acquireload" else width//8)
-            record(address,size,pc,"read",rd)
+                size=(extra[1]//8 if kind=="acquireload" else extra[0]//8 if kind=="loads" else width//8)
+            record(address,size,pc,"read",rd,next_base_use)
         elif kind=="loadpair":
             base=registers.get(rn)
             if base is None or base[0] not in ("address","number"):
                 registers.pop(rd,None);registers.pop(extra[0],None);continue
             address=base[1]+imm;size=width//8
-            record(address,size,pc,"read",rd)
-            record(address+size,size,pc,"read",extra[0])
+            record(address,size,pc,"read",rd,next_base_use)
+            record(address+size,size,pc,"read",extra[0],False)
         elif kind in ("store","storepair"):
             base=registers.get(rn)
             if base is not None and base[0] in ("address","number"):
@@ -614,8 +656,8 @@ def static_image_accesses(va,row,image):
             if base is not None and base[0] in ("address","number"):
                 address=base[1]+(imm if pre else 0);size=width//8
                 if mode in ("load","loadpair"):
-                    record(address,size,pc,"read",rd)
-                    if rt2 is not None:record(address+size,size,pc,"read",rt2)
+                    record(address,size,pc,"read",rd,next_base_use)
+                    if rt2 is not None:record(address+size,size,pc,"read",rt2,False)
                 else:
                     record(address,size,pc,"write")
                     if rt2 is not None:record(address+size,size,pc,"write")
@@ -629,7 +671,7 @@ def static_image_accesses(va,row,image):
             pass
         else:
             if rd<=30:registers.pop(rd,None)
-    return accesses,immutable_loads
+    return accesses,immutable_loads,[data_bindings[key] for key in sorted(data_bindings)]
 
 def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,base_available,prior,image):
     targets=sorted({record["target_va"] for record in direct_target_inventory
