@@ -53,6 +53,12 @@ def main():
         ("variant_subtract_switch",0x17e4004,"<9i"),
         ("variant_equal_switch",0x17e4028,"<10i"),
         ("growth_type_switch",0x17f3894,"<35i"),
+        ("los_step_scale",0x17fdd6c,"<f"),
+        ("los_offset_a",0x17fe270,"<2f"),("los_offset_b",0x17fe278,"<2f"),
+        ("los_offset_c",0x17fe280,"<2f"),("los_offset_d",0x17fe288,"<2f"),
+        ("outside_map_switch",0x17f3f54,"<4i"),
+        ("tile_extra_ctor_vector",0x17e2ef8,"<2f"),
+        ("variant_set_switch",0x17e3fbc,"<9i"),("variant_add_switch",0x17e3fe0,"<9i"),
         ("memory_warning",0x17e48d6,"string"),("manual_rotation_log",0x17e48ba,"string")
     ]
     report={}

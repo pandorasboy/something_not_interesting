@@ -246,7 +246,7 @@ def make_catalog(elf,base,control,leaf,semantic,out):
     # First three larger manually identified audio/music functions; then
     # tractable non-leaf entries in related classes and frequently used core.
     by_va={int(r["elf_va"],16):r for r in rows}
-    explicit=[by_va[v] for v in NEXT]
+    explicit=[by_va[v] for v in NEXT if not by_va[v]['semantic_model']]
     scopes={"AudioManagerAndroid","WorldRenderer","GameLogicComponent","BaseApp","Variant","CL_Vec2","WorldTileMap","Tile","TileExtra"}
     candidates=[r for r in queue if r["scope"] in scopes and r["defined_symbol"]=="1"
         and not r["machine_lift"] and 4<=int(r["symbol_extent_bytes"] or 0)<=1024

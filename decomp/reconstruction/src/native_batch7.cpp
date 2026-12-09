@@ -119,8 +119,8 @@ float VariantModel::Float(unsigned lane) const noexcept{float f;std::memcpy(&f,&
 void VariantModel::StoreFloat(unsigned lane,float f) noexcept{std::memcpy(&words[lane],&f,4);}
 VariantModel::VariantModel(const std::string& value){Set(value);}
 VariantModel::VariantModel(std::string&& value){Set(std::move(value));}
-void VariantModel::Set(const std::string& value){type=2;text=value;auto signal=changed;if(signal)(*signal)(*this);}
-void VariantModel::Set(std::string&& value){type=2;text=std::move(value);auto signal=changed;if(signal)(*signal)(*this);}
+void VariantModel::Set(const std::string& value){type=2;text=value;auto signal=changed;if(signal&&*signal)(*signal)(*this);}
+void VariantModel::Set(std::string&& value){type=2;text=std::move(value);auto signal=changed;if(signal&&*signal)(*signal)(*this);}
 void VariantModel::ClearConnections(){changed.reset();}
 bool VariantModel::operator==(const VariantModel& b) const{
     if(type!=b.type)return false;
@@ -149,8 +149,47 @@ VariantModel& VariantModel::operator-=(const VariantModel& b){
         case 5:case 9:words[0]-=b.words[0];break;
         default:return *this;
     }
-    auto signal=changed;if(signal)(*signal)(*this);
+    auto signal=changed;if(signal&&*signal)(*signal)(*this);
     return *this;
+}
+
+
+VariantModel::VariantModel(const VariantModel& b)
+    :type(b.type),pointer_08(b.pointer_08),words(b.words),text(b.text) {}
+VariantModel::Signal* VariantModel::GetSigOnChanged(){
+    if(!changed)changed=std::make_shared<Signal>();
+    return changed.get();
+}
+void VariantModel::Set(const VariantModel& b){
+    const auto emit=[this]{auto signal=changed;if(signal&&*signal)(*signal)(*this);};
+    const auto tag=b.type;
+    switch(tag){
+        case 1:case 5:case 9:type=tag;words[0]=b.words[0];break;
+        case 2:type=2;text=b.text;break;
+        case 3:case 4:case 8:{
+            type=tag;const unsigned lanes=tag==3?2:tag==4?3:4;
+            for(unsigned i=0;i<lanes;++i)words[i]=b.words[i];
+            break;
+        }
+        case 6:case 7:type=tag;pointer_08=b.pointer_08;break;
+        default:emit();return;
+    }
+    // A successful typed copy emits twice, reloading the signal after the first.
+    emit();emit();
+}
+VariantModel& VariantModel::operator+=(const VariantModel& b){
+    if(type!=b.type)return *this;
+    switch(type){
+        case 1:case 3:case 4:{
+            const unsigned lanes=type==1?1:type==3?2:3;
+            for(unsigned i=0;i<lanes;++i)StoreFloat(i,Float(i)+b.Float(i));
+            break;
+        }
+        case 2:text+=b.text;break;
+        case 5:case 9:words[0]+=b.words[0];break;
+        default:return *this;
+    }
+    auto signal=changed;if(signal&&*signal)(*signal)(*this);return *this;
 }
 
 void FinalizeTileGrowth(GrowthFields& s,std::uint32_t ms,const std::function<std::uint32_t()>& tick){

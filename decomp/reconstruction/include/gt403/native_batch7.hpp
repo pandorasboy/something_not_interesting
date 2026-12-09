@@ -58,6 +58,11 @@ struct VariantModel {
     using Signal=std::function<void(VariantModel&)>;
     std::shared_ptr<Signal> changed;
     VariantModel()=default;
+    VariantModel(const VariantModel&);
+    VariantModel& operator=(const VariantModel&)=delete;
+    void Set(const VariantModel&);
+    VariantModel& operator+=(const VariantModel&);
+    Signal* GetSigOnChanged();
     explicit VariantModel(const std::string&);
     explicit VariantModel(std::string&&);
     void Set(const std::string&);
