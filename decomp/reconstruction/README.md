@@ -204,3 +204,7 @@ The independent `semantic/core_fields.py` read/write passes generate named `core
 ## Avatar/camera fields and indexed FP methods
 
 `gt403/avatar_camera_fields.hpp` preserves reviewed NetAvatar, AvatarData and WorldCamera field effects, including the native one-sided signed clothing index bound and output-address writes. Native byte-level access events are compared with compiled models. `gt403/indexed_fp_methods.hpp` preserves the twelve reviewed matrix/vector/rectangle/particle methods, exact nonfused arithmetic and cumulative IXC on the ordinary guarded FP domain. Both suites test raw aliasing without asserting C++ object lifetime validity or a native ABI.
+
+## World and Avatar state models
+
+`gt403/world_state.hpp` and `gt403/avatar_state.hpp` recover sixteen reviewed methods with exact conditional field updates, signed count boundaries, raw flag predicates and clothing copy semantics. Independent native fixtures exercise signed overflow boundaries and raw aliasing, every original instruction, ordered byte accesses and output fixture bytes. Exact promoted-address replay gates preserve their evidence. No object lifetime, complete layout or ABI claim.
