@@ -216,11 +216,18 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         retention=json.loads((leaf/"extent-retention.json").read_text())
         assert retention["elf_sha256"]==SHA
         assert retention["retained"]+retention["new_roots"]==len(leaf_rows)
-        assert retention["new_roots"]==len(extended_leaf)==leaf_report["roots_over_256_bytes"]
-        assert {r["va"]+IMAGE_BASE:(r["size"],r["native_cases"]) for r in retention["new_addresses"]}=={a:(r["size"],oracle[a]) for a,r in extended_leaf.items()}
-        assert retention["new_roots_by_native_cases"]=={str(n):sum(oracle[a]==n for a in extended_leaf) for n in (0,1,2)}
-        assert retention["added_native_cases"]==sum(oracle[a] for a in extended_leaf)
-        assert retention["added_prefix_cases"]==sum(prefixes[a] for a in extended_leaf)
+        assert len(extended_leaf)==leaf_report["roots_over_256_bytes"]
+        new_addresses={r["va"]+IMAGE_BASE:(r["size"],r["native_cases"]) for r in retention["new_addresses"]}
+        assert len(new_addresses)==retention["new_roots"] and set(new_addresses)<=set(leaf_rows)
+        assert new_addresses=={a:(leaf_rows[a]["size"],oracle[a]) for a in new_addresses}
+        new_extended={a for a,(size,_) in new_addresses.items() if size>256}
+        assert retention["new_extended_roots"]==len(new_extended)
+        assert new_extended<=set(extended_leaf)
+        distribution=lambda addresses:{str(n):sum(oracle[a]==n for a in addresses) for n in (0,1,2)}
+        assert retention["new_roots_by_native_cases"]==distribution(new_addresses)
+        assert retention["new_extended_by_native_cases"]==distribution(new_extended)
+        assert retention["added_native_cases"]==sum(oracle[a] for a in new_addresses)
+        assert retention["added_prefix_cases"]==sum(prefixes[a] for a in new_addresses)
         for a,row in extended_leaf.items():
             va=a-IMAGE_BASE
             assert 256<row["size"]<=1024 and va in symbols
