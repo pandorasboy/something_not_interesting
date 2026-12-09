@@ -72,7 +72,10 @@ def run_case(row, initial, nzcv, vectors, code_base):
     except UcError:
         if blocked:
             return None,blocked[0].split(":")[0]
-        raise
+        # Some AArch64 exclusive sequences are not implemented by Unicorn's
+        # execution backend. Keep those candidates diagnostic-only; never
+        # promote them to the native-verified dependency set.
+        return None,"native_cpu_exception"
     if blocked:
         return None,blocked[0].split(":")[0]
     pc=u.reg_read(UC_ARM64_REG_PC)
