@@ -4,15 +4,15 @@ import argparse
 import collections
 import json
 import pathlib
-from unicorn import Uc, UcError, UC_ARCH_ARM64, UC_MODE_ARM, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE
-from unicorn.arm64_const import UC_ARM64_REG_X0, UC_ARM64_REG_X30, UC_ARM64_REG_PC
-from lift import simulate, MASK
+from unicorn import Uc, UcError, UC_ARCH_ARM64, UC_MODE_ARM, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE, UC_HOOK_CODE
+from unicorn.arm64_const import UC_ARM64_REG_X0, UC_ARM64_REG_X30, UC_ARM64_REG_PC, UC_ARM64_REG_NZCV
+from lift import simulate, MASK, BRANCHES
 
 CODE = 0x10000
 PAGE = 4096
 REGISTER_IDS = [UC_ARM64_REG_X0+i for i in range(18)]
 
-def run_case(row, initial):
+def run_case(row, initial, nzcv):
     code = bytes.fromhex("".join(bytes.fromhex(w)[::-1].hex() for w in row["words"]))
     u = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
     u.mem_map(CODE,PAGE)
@@ -20,7 +20,12 @@ def run_case(row, initial):
     for reg,value in zip(REGISTER_IDS,initial):
         u.reg_write(reg,value)
     u.reg_write(UC_ARM64_REG_X30,CODE+len(code))
+    u.reg_write(UC_ARM64_REG_NZCV,(nzcv&15)<<28)
     written = set()
+    trace = []
+    has_branches = any(op[0] in BRANCHES for op in row['ops'])
+    if has_branches:
+        u.hook_add(UC_HOOK_CODE,lambda uc, addr, size, _: trace.append((addr-CODE)//4))
     mapped = {CODE}
     blocked = []
     def invalid(uc, access, addr, size, value, _):
@@ -64,10 +69,13 @@ def run_case(row, initial):
         b=u.mem_read(a,1)[0]
         digest=((digest^a)*1099511628211)&MASK
         digest=((digest^b)*1099511628211)&MASK
-    expected=simulate(row["ops"],0,initial)
-    if (actual,digest,len(written))!=expected:
-        raise AssertionError(f"native/model mismatch at {row['va']:x}: {row['words']}; actual={(actual,digest,len(written))}; expected={expected}")
-    return True,None
+    model_trace=[]
+    expected=simulate(row["ops"],0,initial,nzcv,model_trace if has_branches else None)
+    actual_flags=(u.reg_read(UC_ARM64_REG_NZCV)>>28)&15
+    observed=(actual,digest,len(written),actual_flags)
+    if observed!=expected or (has_branches and trace!=model_trace):
+        raise AssertionError(f"native/model mismatch at {row['va']:x}: {row['words']}; actual={observed}; expected={expected}; native trace={trace}; model trace={model_trace}")
+    return True,trace
 
 def main():
     p=argparse.ArgumentParser()
@@ -79,27 +87,38 @@ def main():
     partial=0
     skipped=collections.Counter()
     outcomes=[]
+    branch_outcomes=[]
     for row in rows:
         successes=0
+        seen_edges=set()
         # Two deterministic inputs with different bit patterns and mapped
         # positive addresses; loads can derive other addresses and be skipped.
         for seed in (0,1):
             initial=[(0x200000+i*0x10000+(0x100000000 if seed else 0)+
                       ((i*37+seed*127)&255)) for i in range(18)]
-            result,reason=run_case(row,initial)
+            result,reason=run_case(row,initial,15 if seed else 0)
             if result:
                 successes+=1
                 passed+=1
+                seen_edges.update(zip(reason,reason[1:]))
             else:
                 skipped[reason]+=1
         verified+=successes==2
         partial+=successes==1
         outcomes.append({"va":row["va"],"native_cases_passed":successes})
+        branch_sites=[(i,op) for i,op in enumerate(row["ops"]) if op[0] in BRANCHES]
+        if branch_sites:
+            possible={(i,i+op[3]) for i,op in branch_sites}
+            possible.update((i,i+1) for i,op in branch_sites if op[0]!="branch")
+            branch_outcomes.append({"va":row["va"],"branch_sites":len(branch_sites),
+                                    "structural_edges":len(possible),
+                                    "observed_edges":len(possible&seen_edges)})
     report={"functions":len(rows),"native_cases_passed":passed,"both_cases_passed":verified,
             "one_case_passed":partial,"no_case_passed":len(rows)-verified-partial,
             "skipped_cases":dict(skipped),"scope":"Unicorn emulation of exact symbol instruction words, successful normal memory accesses only"}
     (args.source/"native-oracle.json").write_text(json.dumps(report,indent=2)+"\n")
     (args.source/"native-oracle-functions.json").write_text(json.dumps(outcomes)+"\n")
+    (args.source/"native-oracle-branches.json").write_text(json.dumps(branch_outcomes)+"\n")
     print(json.dumps(report,indent=2))
     if passed==0:
         raise SystemExit("no native cases were verified")

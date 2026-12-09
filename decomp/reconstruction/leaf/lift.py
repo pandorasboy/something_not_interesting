@@ -2,7 +2,7 @@
 """Lift exact bounded AArch64 leaf bodies, not Ghidra guesses.
 
 Input is the authorized original ELF. Reject every instruction outside a small
-whitelist. Output models integer registers and successful little-endian memory
+whitelist. Output models integer registers, NZCV and successful little-endian memory
 accesses, not native C++ declarations, exception behavior or the original ABI.
 """
 import argparse
@@ -94,6 +94,27 @@ def decode(word):
         value = logical_immediate(word, width)
         if value is not None:
             return ("logicimm", rd, rn, value, width, immediate[key])
+    # Flag-setting add/sub immediate (SP as source is not modeled).
+    if key in (0x31000000, 0x71000000) and reg_ok(rd) and rn <= 17:
+        value = ((word >> 10) & 4095) << (12 if word & (1 << 22) else 0)
+        return ("flagimm", rd, rn, value, width, "sub" if word & (1 << 30) else "add")
+    if key == 0x72000000 and reg_ok(rd) and reg_ok(rn):
+        value = logical_immediate(word, width)
+        if value is not None:
+            return ("flagimm", rd, rn, value, width, "and")
+    flag_reg = {0x2b000000: "add", 0x6b000000: "sub",
+                0x6a000000: "and", 0x6a200000: "bic"}
+    flag_key = word & 0x7f200000
+    if flag_key in flag_reg and reg_ok(rd) and reg_ok(rn) and reg_ok(rm) and amount < width:
+        name = flag_reg[flag_key]
+        if name in ("and", "bic") or shift_kind != 3:
+            return ("flagreg", rd, rn, rm, width, name, shift_kind, amount)
+    # Conditional select and its increment/invert/negate forms.
+    if word & 0x3fe00800 == 0x1a800000 and reg_ok(rd) and reg_ok(rn) and reg_ok(rm):
+        cond = (word >> 12) & 15
+        if cond < 15:
+            mode = ((word >> 30) & 1)*2 + ((word >> 10) & 1)
+            return ("select", rd, rn, rm, width, cond, mode)
     # UBFM/SBFM aliases: extraction, sign extension and immediate shifts.
     if key in (0x53000000, 0x13000000) and rd <= 17 and reg_ok(rn):
         r = (word >> 16) & 63
@@ -157,13 +178,15 @@ def decode(word):
         delta = sign_value((word >> 5) & 0x3fff, 14)
         bit = ((word >> 31) << 5) | ((word >> 19) & 31)
         return ("testbranch", rd, 0, delta, width, bool(word & (1 << 24)), bit)
+    if word & 0xff000010 == 0x54000000 and (word & 15) < 15:
+        return ("flagbranch", 0, 0, sign_value((word >> 5) & 0x7ffff,19), 64, word & 15)
     if word & 0xfc000000 == 0x14000000:
         return ("branch", 0, 0, sign_value(word & 0x3ffffff,26), 64)
     if word == RET:
         return ("return", 0, 0, 0, 64)
     return None
 
-BRANCHES = {"branch", "comparebranch", "testbranch"}
+BRANCHES = {"branch", "comparebranch", "testbranch", "flagbranch"}
 
 def decode_body(words):
     # All paths must terminate within the exact symbol range. No backward
@@ -272,6 +295,14 @@ def emit_op(op):
     if kind == "logicimm":
         operator = {"and":"&","or":"|","xor":"^"}[extra[0]]
         return f"{dst} = ({src} {operator} {imm}ULL) & bitmask({width});"
+    if kind in ("flagreg", "flagimm"):
+        mode = {"add":0, "sub":1, "and":2, "bic":3}[extra[0]]
+        value = f"{imm}ULL" if kind == "flagimm" else f"shifted({expr_reg(imm)},{width},{extra[1]},{extra[2]})"
+        call = f"flagged(r.nzcv,{src},{value},{width},{mode})"
+        return f"(void){call};" if rd == 31 else f"{dst} = {call};"
+    if kind == "select":
+        call = f"select_value(r.nzcv,{src},{expr_reg(imm)},{width},{extra[0]},{extra[1]})"
+        return f"(void){call};" if rd == 31 else f"{dst} = {call};"
     if kind == "insert":
         return f"{dst} = insert_bits({dst},{src},{width},{imm},{extra[0]});"
     if kind == "extract":
@@ -311,6 +342,8 @@ def emit_body(ops):
             yield "    return;"
         elif kind == "branch":
             yield f"    goto L{i + delta};"
+        elif kind == "flagbranch":
+            yield f"    if (condition(r.nzcv,{extra[0]})) goto L{i + delta};"
         elif kind in ("comparebranch", "testbranch"):
             value = f"({expr_reg(rd)} & bitmask({width}))"
             if kind == "testbranch":
@@ -346,7 +379,27 @@ def logic(name, x, y):
     if name in ("xor","eon"): return x ^ y
     raise AssertionError(name)
 
-def simulate(ops, seed, initial=None):
+def condition(flags, cond):
+    n, z, c, v = (bool(flags & bit) for bit in (8,4,2,1))
+    take = (z, c, n, v, c and not z, n == v, n == v and not z, True)[cond >> 1]
+    return not take if (cond & 1) and cond != 15 else take
+
+def flagged(a, b, width, mode):
+    mask = (1 << width)-1
+    sign = 1 << (width-1)
+    a, b = a & mask, b & mask
+    result = logic(mode,a,b) & mask
+    carry = overflow = False
+    if mode == "add":
+        carry = a + b > mask
+        overflow = bool((~(a ^ b) & (a ^ result)) & sign)
+    elif mode == "sub":
+        carry = a >= b
+        overflow = bool(((a ^ b) & (a ^ result)) & sign)
+    flags = (8 if result & sign else 0) | (4 if result == 0 else 0) | (2 if carry else 0) | int(overflow)
+    return result, flags
+
+def simulate(ops, seed, initial=None, nzcv=0, trace=None):
     r = list(initial) if initial is not None else [
         (seed * 0x9e3779b97f4a7c15 + i * 0x100000007) & MASK for i in range(18)]
     mem = {}
@@ -356,12 +409,18 @@ def simulate(ops, seed, initial=None):
     while pc < len(ops):
         i = pc
         op = ops[pc]
+        if trace is not None:
+            trace.append(pc)
         pc += 1
         kind, rd, rn, imm, width, *extra = op
         if kind == "return":
             break
         if kind == "branch":
             pc = i + imm
+            continue
+        if kind == "flagbranch":
+            if condition(nzcv, extra[0]):
+                pc = i + imm
             continue
         if kind in ("comparebranch", "testbranch"):
             value = reg(rd) & ((1 << width) - 1)
@@ -399,6 +458,13 @@ def simulate(ops, seed, initial=None):
             v = logic(name,x,shift_value(reg(imm),width,sk,amount))
         elif kind == "logicimm":
             v = logic(extra[0],x,imm)
+        elif kind in ("flagreg", "flagimm"):
+            b = imm if kind == "flagimm" else shift_value(reg(imm),width,extra[1],extra[2])
+            v, nzcv = flagged(x,b,width,extra[0])
+        elif kind == "select":
+            cond, mode = extra
+            b = reg(imm)
+            v = x if condition(nzcv,cond) else (b, b+1, ~b, -b)[mode]
         elif kind == "insert":
             s = extra[0]
             if imm <= s:
@@ -437,20 +503,21 @@ def simulate(ops, seed, initial=None):
         elif kind == "sub": v = x - imm
         elif kind == "keep": v = (x & ~(65535 << extra[0])) | imm
         else: raise AssertionError(op)
-        r[rd] = v & ((1 << width) - 1)
+        if rd != 31:
+            r[rd] = v & ((1 << width) - 1)
     # Digest the exact written bytes in sorted address order, including address.
     h = 14695981039346656037
     for a, b in sorted(mem.items()):
         h = ((h ^ a) * 1099511628211) & MASK
         h = ((h ^ b) * 1099511628211) & MASK
-    return r, h, len(mem)
+    return r, h, len(mem), nzcv
 
 HEADER = """#pragma once
 #include <array>
 #include <cstdint>
 #include <map>
 namespace gt403::leaf {
-struct Registers { std::array<std::uint64_t,18> x{}; };
+struct Registers { std::array<std::uint64_t,18> x{}; std::uint32_t nzcv{}; };
 struct Memory {
     virtual ~Memory() = default;
     virtual std::uint64_t load(std::uint64_t address, unsigned bytes) = 0;
@@ -482,6 +549,24 @@ inline std::uint64_t bitfield(std::uint64_t x,unsigned width,unsigned r,unsigned
     else { bits=width-r+s+1; v=(x&bitmask(s+1))<<(width-r); }
     return (sign?sext(v,bits):v)&bitmask(width);
 }
+inline bool condition(std::uint32_t flags,unsigned cond) {
+    const bool n=flags&8, z=flags&4, c=flags&2, v=flags&1;
+    const bool base[]={z,c,n,v,c&&!z,n==v,n==v&&!z,true};
+    return ((cond&1) && cond!=15) ? !base[cond>>1] : base[cond>>1];
+}
+inline std::uint64_t flagged(std::uint32_t& flags,std::uint64_t a,std::uint64_t b,unsigned width,unsigned mode) {
+    const std::uint64_t mask=bitmask(width), sign=1ULL<<(width-1);
+    a&=mask; b&=mask;
+    const auto result=(mode==0?a+b:mode==1?a-b:mode==2?a&b:a&~b)&mask;
+    bool carry=false, overflow=false;
+    if(mode==0) { carry=result<a; overflow=(~(a^b)&(a^result)&sign)!=0; }
+    else if(mode==1) { carry=a>=b; overflow=((a^b)&(a^result)&sign)!=0; }
+    flags=(result&sign?8U:0U)|(result==0?4U:0U)|(carry?2U:0U)|(overflow?1U:0U);
+    return result;
+}
+inline std::uint64_t select_value(std::uint32_t flags,std::uint64_t a,std::uint64_t b,unsigned width,unsigned cond,unsigned mode) {
+    return (condition(flags,cond)?a:mode==0?b:mode==1?b+1:mode==2?~b:0ULL-b)&bitmask(width);
+}
 inline std::uint64_t insert_bits(std::uint64_t dst,std::uint64_t src,unsigned width,unsigned r,unsigned s) {
     std::uint64_t mask, bits;
     if(r<=s) { mask=bitmask(s-r+1); bits=(src>>r)&mask; }
@@ -512,6 +597,7 @@ struct Fixture {
     std::array<std::uint64_t,18> expected;
     std::uint64_t write_digest;
     unsigned written_bytes;
+    std::uint32_t expected_nzcv;
 };
 """
 TEST = """#include "leaf.hpp"
@@ -544,9 +630,10 @@ int main() {
         Registers r;
         for(unsigned i=0;i<r.x.size();++i)
             r.x[i]=f.seed*0x9e3779b97f4a7c15ULL+i*0x100000007ULL;
+        r.nzcv=static_cast<std::uint32_t>(f.seed&15);
         TestMemory m;
         f.function(r,m);
-        if(r.x!=f.expected || m.digest()!=f.write_digest || m.data.size()!=f.written_bytes) {
+        if(r.x!=f.expected || r.nzcv!=f.expected_nzcv || m.digest()!=f.write_digest || m.data.size()!=f.written_bytes) {
             std::cerr<<"fixture failure at "<<std::hex<<f.va<<" seed "<<f.seed<<"\\n";
             return 1;
         }
@@ -591,9 +678,9 @@ def generate(data, out):
         for row in rows:
             va = row["va"]
             for seed in (1, 0xffffffffffffffff):
-                expected, digest, count = simulate(row["ops"], seed)
+                expected, digest, count, nzcv = simulate(row["ops"], seed, nzcv=seed&15)
                 regs = ",".join(str(v)+"ULL" for v in expected)
-                f.write(f"    {{0x{va:x}ULL,fn_{va:08x},{seed}ULL,{{{regs}}},{digest}ULL,{count}}},\n")
+                f.write(f"    {{0x{va:x}ULL,fn_{va:08x},{seed}ULL,{{{regs}}},{digest}ULL,{count},{nzcv}}},\n")
         f.write("}};\n}\n")
     (out/"test.cpp").write_text(TEST)
     (out/"CMakeLists.txt").write_text(
@@ -638,6 +725,26 @@ def self_test():
     assert decode(0x9ac10800) == ("divide",0,0,1,64,False)
     assert decode(0xa9400400) == ("loadpair",0,0,0,64,1)
     assert decode(0xf85f8000) == ("load",0,0,-8,64)
+    assert decode(0x7100041f) == ("flagimm",31,0,1,32,"sub")
+    assert decode(0xeb01001f) == ("flagreg",31,0,1,64,"sub",0,0)
+    assert decode(0xea01001f) == ("flagreg",31,0,1,64,"and",0,0)
+    assert decode(0x9a820020) == ("select",0,1,2,64,0,0)
+    assert decode(0x1a9f17e0) == ("select",0,31,31,32,1,1)
+    assert decode(0x54000040) == ("flagbranch",0,0,2,64,0)
+    assert flagged(0x7fffffff,1,32,"add") == (0x80000000,9)
+    assert flagged(0xffffffff,1,32,"add") == (0,6)
+    assert flagged(0,1,64,"sub") == (MASK,8)
+    assert flagged(1,1,64,"sub") == (0,6)
+    assert flagged(1,1,32,"bic") == (0,4)
+    ops, reason = decode_body([0x7100041f,0x1a9f17e0,RET])
+    assert reason is None
+    assert simulate(ops,0,[1]+[0]*17)[0][0] == 1
+    assert simulate(ops,0,[2]+[0]*17)[0][0] == 0
+    trace=[]
+    ops, reason = decode_body([0x7100041f,0x54000040,0x52800040,RET])
+    assert reason is None
+    assert simulate(ops,0,[1]+[0]*17,trace=trace)[0][0] == 1 and trace==[0,1,3]
+    assert simulate(ops,0,[2]+[0]*17)[0][0] == 2
     print("decoder fixtures passed")
 
 if __name__ == "__main__":
