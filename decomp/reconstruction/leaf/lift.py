@@ -161,16 +161,6 @@ def decode(word):
     if signed_mem and rd <= 30:
         bits, dest = signed_mem
         return ("loads", rd, 32 if rn==31 else rn, ((word >> 10) & 4095) * (bits // 8), dest, bits)
-    # Sign-extending LDURSB/LDURSH/LDURSW variants.
-    signed_unscaled={
-        0x38800000:(8,64),0x38c00000:(8,32),
-        0x78800000:(16,64),0x78c00000:(16,32),
-        0xb8800000:(32,64),
-    }.get(word & 0xffe00000)
-    if signed_unscaled and rd<=30:
-        bits,dest=signed_unscaled
-        offset=sign_value((word>>12)&511,9)
-        return ("loads",rd,32 if rn==31 else rn,offset,dest,bits)
     # LDUR/STUR and immediate pre/post-index forms.
     unscaled = {
         0x38400000: ("load", 8), 0x78400000: ("load", 16),
@@ -1148,8 +1138,6 @@ def self_test():
     assert decode(0xc85ffd00) == ("acquireload",0,8,0,64,64,True)
     assert decode(0x885f7d09) == ("acquireload",9,8,0,32,32,True)
     assert decode(0xc85f7d09) == ("acquireload",9,8,0,64,64,True)
-    assert decode(0x78c04f2b) == ("loads",11,25,4,32,16)
-    assert decode(0x78c2ae68) == ("loads",8,19,42,32,16)
     assert decode(0x08dffc00) == ("acquireload",0,0,0,32,8,False)
     assert decode(0xc8007c00) is None  # constrained-unpredictable status/base overlap
     assert decode(0xc809fd1f) == ("exclusive_store",9,8,31,64)
