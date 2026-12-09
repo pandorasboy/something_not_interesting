@@ -1,0 +1,61 @@
+name: Avatar property semantic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/avatar_bulk.py'
+      - 'decomp/reconstruction/include/gt403/avatar_properties.hpp'
+      - 'decomp/reconstruction/tests/avatar_properties.cpp'
+      - '.github/workflows/reconstruction-avatar.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  avatar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16282161587'
+          run-id: '48298697199'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/avatar-input/leaf
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16284602783'
+          run-id: '48304055602'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/avatar-input/catalog
+          merge-multiple: true
+      - name: Recover complete named property patterns and guarded native cases
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/avatar-venv"
+          "$RUNNER_TEMP/avatar-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/avatar-venv/bin/python" decomp/reconstruction/semantic/avatar_bulk.py \
+            --leaf "$RUNNER_TEMP/avatar-input/leaf" \
+            --catalog "$RUNNER_TEMP/avatar-input/catalog" \
+            --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --out "$RUNNER_TEMP/avatar-output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile named C++ policy and replay independent native results
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include -I "$RUNNER_TEMP/avatar-output" \
+            decomp/reconstruction/tests/avatar_properties.cpp -o "$RUNNER_TEMP/avatar-tests"
+          "$RUNNER_TEMP/avatar-tests" "$RUNNER_TEMP/avatar-output/avatar-fixtures.txt" \
+            | tee "$RUNNER_TEMP/avatar-output/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Preserve exact property evidence and candidate mapping
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-avatar-semantic-candidates
+          path: ${{ runner.temp }}/avatar-output/
+          if-no-files-found: error
+          retention-days: 30
