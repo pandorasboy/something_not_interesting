@@ -22,7 +22,7 @@ from unicorn import arm64_const as ac
 
 RET=("return",0,0,0,64)
 ZERO=("move",0,31,0,32)
-TRUE=("select",0,31,31,32,1,1)
+TRUE=("select",0,31,31,32,1,1) # CSINC ZR,ZR,NE = CSET EQ
 FLAG=(("const",8,0,7230,32),("indexed",8,1,8,8,"load",8,3,0))
 BIT=(("flagimm",31,8,1,32,"and"),TRUE,RET)
 FLAG_BODY=FLAG+BIT
@@ -116,7 +116,7 @@ def native_case(row,spec,values):
     allowed=set()
     if pointer_rule and present:
         allowed.add((DATA+7230,1))
-        if rule=="matching_flag" and flag&1:
+        if rule=="matching_flag" and not(flag&1):
             allowed.update(((DATA+7372,4),(OWNER+8,4)))
     elif rule=="owner_equal":allowed.add((OWNER+param,4))
     elif rule=="owner_constant_equal":allowed.add((OWNER+36,4))

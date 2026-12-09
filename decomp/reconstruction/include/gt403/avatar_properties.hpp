@@ -31,9 +31,9 @@ struct AvatarPropertyModel {
         case Rule::constant_bool:return parameter!=0;
         case Rule::flag:
             if(!data)throw std::invalid_argument("native property requires render data");
-            return (data->byte7230&1)!=0;
-        case Rule::nullable_flag:return data&&(data->byte7230&1)!=0;
-        case Rule::matching_flag:return data&&(data->byte7230&1)!=0&&data->word7372==owner.word8;
+            return (data->byte7230&1)==0;
+        case Rule::nullable_flag:return data&&(data->byte7230&1)==0;
+        case Rule::matching_flag:return data&&(data->byte7230&1)==0&&data->word7372==owner.word8;
         case Rule::owner_equal:return argument==(parameter==8?owner.word8:owner.word32);
         case Rule::argument_equal:return argument==parameter;
         case Rule::argument_not_equal:return argument!=parameter;
