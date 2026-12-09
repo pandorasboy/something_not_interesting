@@ -41,6 +41,14 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/leaf-oracle-venv"
           "$RUNNER_TEMP/leaf-oracle-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
           "$RUNNER_TEMP/leaf-oracle-venv/bin/python" decomp/reconstruction/leaf/oracle.py "$RUNNER_TEMP/leaf-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compare compiled C++ directly with exact native fixture state
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror \
+            -I "$RUNNER_TEMP/leaf-source" "$RUNNER_TEMP/leaf-source/native-runner.cpp" \
+            "$RUNNER_TEMP/leaf-build/libgt403_leaf.a" -o "$RUNNER_TEMP/native-leaf-tests"
+          "$RUNNER_TEMP/native-leaf-tests" "$RUNNER_TEMP/leaf-source/native-fixtures.txt" \
+            | tee "$RUNNER_TEMP/leaf-source/native-cpp-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Preserve generated source even if build fails
         if: always()
         uses: actions/upload-artifact@v4

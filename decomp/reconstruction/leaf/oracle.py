@@ -7,6 +7,7 @@ import pathlib
 from unicorn import Uc, UcError, UC_ARCH_ARM64, UC_MODE_ARM, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE, UC_HOOK_CODE
 from unicorn.arm64_const import UC_ARM64_REG_X0, UC_ARM64_REG_X29, UC_ARM64_REG_X30, UC_ARM64_REG_SP, UC_ARM64_REG_PC, UC_ARM64_REG_NZCV
 from lift import simulate, MASK, BRANCHES
+from native_fixtures import write_runner, FixtureWriter
 
 CODE = 0x10000
 PAGE = 4096
@@ -75,7 +76,8 @@ def run_case(row, initial, nzcv):
     observed=(actual,digest,len(written),actual_flags)
     if observed!=expected or (has_branches and trace!=model_trace):
         raise AssertionError(f"native/model mismatch at {row['va']:x}: {row['words']}; actual={observed}; expected={expected}; native trace={trace}; model trace={model_trace}")
-    return True,trace
+    exact_writes=[(a,u.mem_read(a,1)[0]) for a in sorted(written)]
+    return True,{"trace":trace,"registers":actual,"nzcv":actual_flags,"writes":exact_writes}
 
 def main():
     p=argparse.ArgumentParser()
@@ -88,6 +90,7 @@ def main():
     skipped=collections.Counter()
     outcomes=[]
     branch_outcomes=[]
+    fixture_writer=FixtureWriter(args.source/"native-fixtures.txt")
     for row in rows:
         successes=0
         seen_edges=set()
@@ -103,7 +106,9 @@ def main():
             if result:
                 successes+=1
                 passed+=1
-                seen_edges.update(zip(reason,reason[1:]))
+                native_trace=reason["trace"]
+                seen_edges.update(zip(native_trace,native_trace[1:]))
+                fixture_writer.add(row["va"],seed,initial,15 if seed else 0,reason)
             else:
                 skipped[reason]+=1
         verified+=successes==2
@@ -122,6 +127,8 @@ def main():
     (args.source/"native-oracle.json").write_text(json.dumps(report,indent=2)+"\n")
     (args.source/"native-oracle-functions.json").write_text(json.dumps(outcomes)+"\n")
     (args.source/"native-oracle-branches.json").write_text(json.dumps(branch_outcomes)+"\n")
+    fixture_writer.finish(passed)
+    write_runner(rows,args.source/"native-runner.cpp")
     print(json.dumps(report,indent=2))
     if passed==0:
         raise SystemExit("no native cases were verified")
