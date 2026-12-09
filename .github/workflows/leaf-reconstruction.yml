@@ -1,0 +1,43 @@
+name: Verified native leaf reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/leaf/**'
+      - '.github/workflows/leaf-reconstruction.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire exact authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/leaf-input"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/leaf-input/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/leaf-input/libgrowtopia.so" | sha256sum -c -
+      - name: Lift exact supported leaf functions
+        run: |
+          python3 decomp/reconstruction/leaf/lift.py --elf "$RUNNER_TEMP/leaf-input/libgrowtopia.so" --out "$RUNNER_TEMP/leaf-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build generated C++ and test fixtures
+        run: |
+          cmake -S "$RUNNER_TEMP/leaf-source" -B "$RUNNER_TEMP/leaf-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/leaf-build" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/leaf-build" --output-on-failure | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Preserve generated source even if build fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-leaf-source
+          path: ${{ runner.temp }}/leaf-source/
+          if-no-files-found: error
+          retention-days: 30
