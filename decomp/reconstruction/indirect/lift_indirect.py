@@ -343,7 +343,7 @@ def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False):
         elif kind=="regop" and extra[0] in ("add","sub") and extra[1:]==[0,0]:
             other=known.get(imm)
             setreg(rd,shift(known.get(rn),other[1] if extra[0]=="add" else -other[1],width) if other and other[0]=="number" else None)
-        elif kind=="acquireload":memory("load",rd,rn,imm,extra[1])
+        elif kind=="acquireload":memory("load",rd,rn,imm,extra[0])
         elif kind=="exclusive_store":
             store(known.get(rn),0,width,known.get(imm))
             setreg(rd,None)
@@ -639,7 +639,7 @@ def static_image_accesses(va,row,image):
                 if base is None or base[0] not in ("address","number"):
                     registers.pop(rd,None);continue
                 address=base[1]+imm
-                size=(extra[1]//8 if kind=="acquireload" else extra[0]//8 if kind=="loads" else width//8)
+                size=(extra[0]//8 if kind=="acquireload" else extra[0]//8 if kind=="loads" else width//8)
             record(address,size,pc,"read",rd,next_base_use)
         elif kind=="loadpair":
             base=registers.get(rn)
