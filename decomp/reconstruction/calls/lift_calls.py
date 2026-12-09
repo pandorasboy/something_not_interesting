@@ -5,8 +5,10 @@ Only forward internal CFG edges, exact symbol-entry BL and external B tail
 transfers, and acyclic dependency graphs are admitted. All candidates must
 complete two independent native executions before generating C++ fixtures.
 Calls, return addresses, stack, vector state, memory writes and instruction
-trace are compared against compiled C++; unresolved PLT/indirect calls,
-recursion, actual loader relocations, and native ABI integration are excluded.
+trace are compared against compiled C++. Exact PLT stubs with JUMP_SLOT
+relocations to defined functions are allowed under explicit local binding;
+external imports, interposition, other loader relocations and native ABI
+integration are excluded.
 """
 import argparse
 import bisect
@@ -51,6 +53,65 @@ def decode_extent(va,words):
         return None,"no_final_return_or_tail"
     return (ops,targets),None
 
+def resolved_plt(data):
+    # Match instruction-derived GOT slots to exact JUMP_SLOT relocations,
+    # never infer a relocation from the ordinal of a PLT entry.
+    shoff=struct.unpack_from("<Q",data,40)[0]
+    entsize,count,names_index=struct.unpack_from("<HHH",data,58)
+    assert entsize==64
+    sections=[struct.unpack_from("<IIQQQQIIQQ",data,shoff+i*entsize) for i in range(count)]
+    names=sections[names_index]
+    names_data=data[names[4]:names[4]+names[5]]
+    def string(buf,off):
+        return buf[off:buf.index(b"\0",off)].decode("utf-8",errors="replace")
+    names=[string(names_data,s[0]) for s in sections]
+    text_index=names.index(".text")
+    dyn_index=next(i for i,s in enumerate(sections) if s[1]==11)
+    sym=sections[dyn_index]
+    strings=sections[sym[6]]
+    strings_data=data[strings[4]:strings[4]+strings[5]]
+    assert sym[9]==24 and sym[5]%24==0
+    slots={}
+    ambiguous=set()
+    stats=collections.Counter()
+    for sec in sections:
+        if sec[1]!=4 or sec[6]!=dyn_index:continue
+        assert sec[9]==24 and sec[5]%24==0
+        for off in range(sec[4],sec[4]+sec[5],24):
+            slot,info,addend=struct.unpack_from("<QQq",data,off)
+            if info&0xffffffff!=1026:continue
+            stats["jump_slots"]+=1
+            index=info>>32
+            assert index<sym[5]//24
+            name,st_info,other,shndx,va,size=struct.unpack_from("<IBBHQQ",data,sym[4]+index*24)
+            if addend or st_info&15!=2 or shndx!=text_index or not size:
+                continue
+            stats["defined_text_jump_slots"]+=1
+            record=(va,string(strings_data,name),index)
+            if slot in slots:ambiguous.add(slot)
+            slots[slot]=record
+    for slot in ambiguous:slots.pop(slot,None)
+    stubs={}
+    for sec,name in zip(sections,names):
+        if name not in (".plt",".plt.sec"):continue
+        for offset in range(0,sec[5]-15,4):
+            va=sec[3]+offset
+            w=struct.unpack_from("<IIII",data,sec[4]+offset)
+            if w[3]!=0xd61f0220:continue
+            a,b,c=(lift.decode(x) for x in w[:3])
+            if not (a and b and c and a[:3]==("pcaddr",16,0) and a[4:]==(64,True)
+                    and b[:3]==("load",17,16) and b[4:]==(64,)
+                    and c==("add",16,16,b[3],64)):
+                continue
+            slot=(va&~4095)+a[3]+b[3]
+            if slot not in slots:continue
+            target,symbol,index=slots[slot]
+            stubs[va]=dict(va=va,size=16,words=[f"{x:08x}" for x in w],
+                aliases=[symbol+"@plt"],ops=[a,b,c,("plt_jump",17,0,target,64)],
+                targets=[target],kind="plt",got_slot=slot,relocation_symbol_index=index)
+    stats["resolved_exact_plt_stubs"]=len(stubs)
+    return stubs,dict(stats)
+
 def collect(data,leaf):
     report=json.loads((leaf/"coverage.json").read_text())
     if report["elf_sha256"]!=lift.SHA:
@@ -65,6 +126,7 @@ def collect(data,leaf):
     available={}
     pending={}
     rejected=collections.Counter()
+    stubs,plt_report=resolved_plt(data)
     for i,va in enumerate(starts):
         sizes={size for size,name in symbols[va]}
         if len(sizes)!=1:continue
@@ -84,7 +146,7 @@ def collect(data,leaf):
             continue
         ops,targets=result
         row=dict(va=va,size=size,words=[f"{w:08x}" for w in words],
-                 aliases=sorted({n for _,n in symbols[va]}),ops=ops,targets=sorted(targets))
+                 aliases=sorted({n for _,n in symbols[va]}),ops=ops,targets=sorted(targets),kind="text")
         if va in original:
             if targets or [list(o) for o in ops]!=prior["ops"]:
                 raise ValueError(f"leaf decoder mismatch at {va:x}")
@@ -94,7 +156,8 @@ def collect(data,leaf):
             pending[va]=row
     base_count=len(available)
     initial_pending=len(pending)
-    symbol_starts=set(symbols)
+    pending.update(stubs)
+    symbol_starts=set(symbols)|set(stubs)
     for va,row in list(pending.items()):
         if not set(row["targets"])<=symbol_starts:
             rejected["non_dynamic_entry_target"]+=1
@@ -108,17 +171,18 @@ def collect(data,leaf):
             row=pending.pop(va)
             depth=1+max(available[t]["depth"] for t in row["targets"])
             bound=len(row["ops"])+sum(available[op[3]]["expanded_instruction_bound"]
-                for op in row["ops"] if op[0] in ("call","tail"))
+                for op in row["ops"] if op[0] in ("call","tail","plt_jump"))
             if depth>DEPTH or bound>BUDGET:
                 rejected["expanded_depth_or_budget"]+=1
                 continue
             row.update(expanded_instruction_bound=bound,depth=depth)
             available[va]=row
     rejected["unresolved_or_recursive_dependency"]+=len(pending)
-    candidates=sorted(va for va in available if va not in original)
+    candidates=sorted(va for va,row in available.items() if row["kind"]=="text" and va not in original)
     return available,candidates,dict(base_leaf_dependencies=base_count,
         syntactic_call_candidates=initial_pending,closed_call_candidates=len(candidates),
-        rejected=dict(rejected))
+        closed_plt_dependencies=sum(r["kind"]=="plt" for r in available.values()),
+        plt_resolution=plt_report,rejected=dict(rejected))
 
 def closure(va,available):
     seen=set()
@@ -161,6 +225,16 @@ def native_case(va,available,seed):
         for i,op in enumerate(row["ops"]):words[start+i*4]=op
     intervals.sort()
     starts=[a for a,b in intervals]
+    got={}
+    for row in rows:
+        if row["kind"]!="plt":continue
+        address=bias+row["got_slot"]
+        value=bias+row["targets"][0]
+        if address in got and got[address]!=value:raise AssertionError("conflicting GOT binding")
+        got[address]=value
+    for address,value in got.items():
+        for page in range(address&-PAGE,((address+7)&-PAGE)+PAGE,PAGE):map_page(page)
+        u.mem_write(address,value.to_bytes(8,"little"))
     ids=[ac.UC_ARM64_REG_X0+i for i in range(29)]+[ac.UC_ARM64_REG_X29,ac.UC_ARM64_REG_X30,None,ac.UC_ARM64_REG_SP]
     initial=[0x200000+i*0x10000+(0x100000000 if seed else 0)+((i*37+seed*127)&255) for i in range(33)]
     initial[30]=STOP
@@ -203,7 +277,10 @@ def native_case(va,available,seed):
         if kind=="call":
             links.append(addr+4)
             expected={bias+op[3]}
-        elif kind=="tail":
+        elif kind in ("tail","plt_jump"):
+            if kind=="plt_jump" and uc.reg_read(ac.UC_ARM64_REG_X17)!=bias+op[3]:
+                blocked.append("unexpected_plt_binding")
+                uc.emu_stop();return
             expected={bias+op[3]}
         elif kind=="return":
             if not links or uc.reg_read(ac.UC_ARM64_REG_X30)!=links[-1]:
@@ -232,7 +309,7 @@ def native_case(va,available,seed):
     native=dict(registers=actual,vectors=[u.reg_read(reg) for reg in vids],
         nzcv=(u.reg_read(ac.UC_ARM64_REG_NZCV)>>28)&15,
         writes=[(a,u.mem_read(a,1)[0]) for a in sorted(written)],
-        trace=trace,exhausted=False)
+        trace=trace,got=sorted(got.items()),exhausted=False)
     return (initial,flags,vectors,native,root),None
 
 def emit(row):
@@ -249,15 +326,16 @@ def emit(row):
         if kind=="return":
             yield '    if(r.x[30]!=entry_return)throw std::runtime_error("unexpected native return");'
             yield "    return;"
-        elif kind in ("call","tail"):
+        elif kind in ("call","tail","plt_jump"):
             if kind=="call":
                 yield f"    r.x[30]=base+{(i+1)*4}ULL;"
             else:
                 yield '    if(r.x[30]!=entry_return)throw std::runtime_error("unexpected native tail link");'
+            if kind=="plt_jump":yield f'    if(r.x[17]!=base+{(imm-va)&MASK}ULL)throw std::runtime_error("unexpected PLT target");'
             yield f"    r.code_base=base+{(imm-va)&MASK}ULL;"
             yield f"    fn_{imm:08x}(r,m);"
             yield "    r.code_base=base;"
-            if kind=="tail":yield "    return;"
+            if kind!="call":yield "    return;"
         elif kind=="branch":yield f"    goto L{i+imm};"
         elif kind=="flagbranch":yield f"    if(condition(r.nzcv,{extra[0]}))goto L{i+imm};"
         elif kind in ("comparebranch","testbranch"):
@@ -273,6 +351,8 @@ def write_fixture(f,va,seed,fixture):
     values=[va,seed,0,root,flags,*initial,*halves(vectors),
             native["nzcv"],*native["registers"],*halves(native["vectors"]),len(native["writes"])]
     for addr,b in native["writes"]:values.extend((addr,b))
+    values.append(len(native["got"]))
+    for address,value in native["got"]:values.extend((address,value))
     values.extend([len(native["trace"]),*native["trace"]])
     f.write("case "+" ".join(f"{v:x}" for v in values)+"\n")
 
@@ -293,11 +373,23 @@ def write_cpp(out,available,accepted):
         (out/name).write_text("\n".join(cpp+["}"])+"\n")
     # Reuse the exact fixture parser with a separate trace-extended schema.
     cpp=native_fixtures.CPP.replace("#include <utility>","#include <utility>\n#include <vector>")
-    cpp=cpp.replace("    std::map<Word,std::uint8_t> data;","    std::map<Word,std::uint8_t> data;\n    std::vector<Word> trace;\n    void instruction(Word a) override {\n        if(trace.size()>=512)throw std::runtime_error(\"trace limit exceeded\");\n        trace.push_back(a);\n    }")
-    tail=native_fixtures.TAIL.replace("gt403-native-fixtures-v4","gt403-call-fixtures-v1")
+    cpp=cpp.replace("    std::map<Word,std::uint8_t> data;","    std::map<Word,std::uint8_t> data,initial;\n    std::vector<Word> trace;\n    void instruction(Word a) override {\n        if(trace.size()>=512)throw std::runtime_error(\"trace limit exceeded\");\n        trace.push_back(a);\n    }")
+    old='const auto value=it==data.end()?static_cast<std::uint8_t>(a^(a>>8)^0x5a):it->second;'
+    assert old in cpp
+    cpp=cpp.replace(old,'const auto init=initial.find(a); const auto value=it!=data.end()?it->second:init!=initial.end()?init->second:static_cast<std::uint8_t>(a^(a>>8)^0x5a);')
+    tail=native_fixtures.TAIL.replace("gt403-native-fixtures-v4","gt403-call-fixtures-v2")
     anchor="            const auto it=std::lower_bound"
     if anchor not in tail:raise ValueError("fixture runner anchor changed")
-    tail=tail.replace(anchor,'''            Word trace_count=0;read(f,trace_count);
+    tail=tail.replace(anchor,'''            Word got_count=0;read(f,got_count);
+            if(got_count>512)throw std::runtime_error("invalid GOT count");
+            std::map<Word,std::uint8_t> initial_memory;
+            for(Word i=0;i<got_count;++i) {
+                Word address=0,value=0;read(f,address);read(f,value);
+                for(unsigned j=0;j<8;++j)
+                    if(!initial_memory.emplace(address+j,static_cast<std::uint8_t>(value>>(j*8))).second)
+                        throw std::runtime_error("overlapping GOT bindings");
+            }
+            Word trace_count=0;read(f,trace_count);
             if(!trace_count||trace_count>512)throw std::runtime_error("invalid trace count");
             std::vector<Word> expected_trace(trace_count);
             for(auto& a:expected_trace)read(f,a);
@@ -305,6 +397,7 @@ def write_cpp(out,available,accepted):
     anchor="memory.data!=expected_memory"
     if anchor not in tail:raise ValueError("fixture comparison anchor changed")
     tail=tail.replace(anchor,anchor+"||memory.trace!=expected_trace")
+    tail=tail.replace("            NativeMemory memory;","            NativeMemory memory; memory.initial=initial_memory;")
     with (out/"call-runner.cpp").open("w") as f:
         f.write(cpp)
         for a in accepted:f.write(f"    {{0x{a:x}ULL,fn_{a:08x}}},\n")
@@ -317,11 +410,12 @@ def generate(elf,leaf,out):
     data=elf.read_bytes()
     if hashlib.sha256(data).hexdigest()!=lift.SHA:raise ValueError("ELF SHA-256 mismatch")
     available,candidates,report=collect(data,leaf)
+    print(json.dumps(report,indent=2),flush=True)
     out.mkdir(parents=True,exist_ok=False)
     accepted=[]
     skipped=collections.Counter()
     with (out/"call-fixtures.txt").open("w") as f:
-        f.write("gt403-call-fixtures-v1\n")
+        f.write("gt403-call-fixtures-v2\n")
         for va in candidates:
             fixtures=[]
             for seed in (0,1):
@@ -334,7 +428,9 @@ def generate(elf,leaf,out):
             for seed,fixture in enumerate(fixtures):write_fixture(f,va,seed,fixture)
             accepted.append(va)
         f.write(f"end {2*len(accepted):x} 0\n")
-    if not accepted:raise ValueError("no complete native direct-call candidates")
+    if not accepted:
+        print(json.dumps(dict(report,skipped_candidates=dict(skipped)),indent=2),flush=True)
+        raise ValueError("no complete native direct-call candidates")
     needed=write_cpp(out,available,accepted)
     rows=[available[a] for a in accepted]
     (out/"manifest.json").write_text(json.dumps(rows,indent=2)+"\n")
