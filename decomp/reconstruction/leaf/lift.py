@@ -380,7 +380,7 @@ def expr_reg(r):
 def emit_op(op,index=0):
     kind, rd, rn, imm, width, *extra = op
     if kind.startswith("v_"):return simd.emit(op)
-    if kind=="sysread":return ";" if rd==31 else f"r.x[{rd}]=r.x[33];"
+    if kind=="sysread":return f"read_tpidr(r,{rd});"
     if kind=="pcaddr":
         if rd==31:return ";"
         origin=f"(r.code_base+{4*index}ULL)"
@@ -797,6 +797,7 @@ HEADER = """#pragma once
 namespace gt403::leaf {
 using V128=std::array<std::uint64_t,2>;
 struct Registers { std::array<std::uint64_t,34> x{}; std::uint32_t nzcv{}; std::array<V128,32> v{}; std::uint64_t code_base{}; };
+inline void read_tpidr(Registers& r,unsigned rd) { if(rd!=31) r.x[rd]=r.x[33]; }
 struct Memory {
     virtual ~Memory() = default;
     virtual std::uint64_t load(std::uint64_t address, unsigned bytes) = 0;
@@ -948,6 +949,11 @@ struct TestMemory final : Memory {
     }
 };
 int main() {
+    Registers system_state; system_state.x[33]=0x60000000ULL;
+    read_tpidr(system_state,8);
+    if(system_state.x[8]!=0x60000000ULL)return 1;
+    system_state.x[8]=0x1234ULL; read_tpidr(system_state,31);
+    if(system_state.x[8]!=0x1234ULL)return 1;
     unsigned passed=0;
     for(const auto& f:fixtures) {
         Registers r;
@@ -1063,7 +1069,7 @@ def self_test():
     assert decode(0xd53bd05f) == ("sysread",31,33,0,64)
     tls=[0]*34;tls[33]=0x60000000
     assert simulate([decode(0xd53bd048)],0,tls)[0][8]==0x60000000
-    assert emit_op(decode(0xd53bd048)) == "r.x[8]=r.x[33];"
+    assert emit_op(decode(0xd53bd048)) == "read_tpidr(r,8);"
     assert decode_body([0x14000000,RET])[0] is None
     assert decode_body([0x14000002,RET])[0] is None
     assert decode_body([0x17ffffff,RET])[0] is None

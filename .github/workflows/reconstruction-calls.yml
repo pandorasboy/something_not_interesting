@@ -4,6 +4,7 @@ on:
     branches: [decomp-4.03]
     paths:
       - 'decomp/reconstruction/calls/**'
+      - 'decomp/reconstruction/leaf/**'
       - '.github/workflows/reconstruction-calls.yml'
   workflow_dispatch:
 permissions:
@@ -28,15 +29,15 @@ jobs:
           echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/call-input/libgrowtopia.so" | sha256sum -c -
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16292745173'
-          run-id: '48316263345'
+          artifact-ids: '16308453660'
+          run-id: '48351146107'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/call-input/leaf
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16298391294'
-          run-id: '48330188734'
+          artifact-ids: '16300419281'
+          run-id: '48334428893'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/call-input/previous
           merge-multiple: true

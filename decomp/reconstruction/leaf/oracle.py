@@ -105,10 +105,26 @@ def run_case(row, initial, nzcv, vectors, code_base):
     exact_writes=[(a,u.mem_read(a,1)[0]) for a in sorted(written)]
     return True,{"trace":trace,"registers":actual,"vectors":actual_vectors,"nzcv":actual_flags,"writes":exact_writes,"exhausted":exhausted}
 
+def verify_tpidr_read():
+    """Execute one original MRS+RET pair against an explicitly seeded TPIDR_EL0."""
+    u=Uc(UC_ARCH_ARM64,UC_MODE_ARM)
+    u.mem_map(CODE,PAGE)
+    u.mem_write(CODE,(0xd53bd048).to_bytes(4,"little")+(0xd65f03c0).to_bytes(4,"little"))
+    value=0x60000000
+    u.reg_write(UC_ARM64_REG_X0+8,0xdeadbeef)
+    u.reg_write(UC_ARM64_REG_X30,CODE+8)
+    u.reg_write(arm64_const.UC_ARM64_REG_TPIDR_EL0,value)
+    u.emu_start(CODE,CODE+8,count=2)
+    actual=u.reg_read(UC_ARM64_REG_X0+8)
+    if actual!=value:
+        raise AssertionError(f"MRS TPIDR_EL0 mismatch: {actual:x} != {value:x}")
+    return 1
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("source",type=pathlib.Path)
     args=p.parse_args()
+    system_register_fixtures=verify_tpidr_read()
     rows=json.loads((args.source/"manifest.json").read_text())
     passed=0
     verified=0
@@ -162,7 +178,7 @@ def main():
                                     "observed_edges":len(possible&seen_edges)})
     report={"functions":len(rows),"native_cases_passed":passed,"both_cases_passed":verified,
             "one_case_passed":partial,"no_case_passed":len(rows)-verified-partial,
-            "budget_prefix_cases":prefix_cases,"execution_budget":EXECUTION_BUDGET,
+            "budget_prefix_cases":prefix_cases,"execution_budget":EXECUTION_BUDGET,"system_register_fixtures":system_register_fixtures,
             "skipped_cases":dict(skipped),"scope":"Unicorn emulation of exact symbol instruction words, successful normal memory accesses only"}
     (args.source/"native-oracle.json").write_text(json.dumps(report,indent=2)+"\n")
     (args.source/"native-oracle-functions.json").write_text(json.dumps(outcomes)+"\n")

@@ -279,11 +279,12 @@ def native_case(va,available,seed,immutable_image=None,immutable_loads=()):
         value=bias+row["targets"][0]
         if address in got and got[address]!=value:raise AssertionError("conflicting GOT binding")
         got[address]=value
-    ids=[ac.UC_ARM64_REG_X0+i for i in range(29)]+[ac.UC_ARM64_REG_X29,ac.UC_ARM64_REG_X30,None,ac.UC_ARM64_REG_SP]
-    initial=[0x200000+i*0x10000+(0x100000000 if seed else 0)+((i*37+seed*127)&255) for i in range(33)]
+    ids=[ac.UC_ARM64_REG_X0+i for i in range(29)]+[ac.UC_ARM64_REG_X29,ac.UC_ARM64_REG_X30,None,ac.UC_ARM64_REG_SP],ac.UC_ARM64_REG_TPIDR_EL0
+    initial=[0x200000+i*0x10000+(0x100000000 if seed else 0)+((i*37+seed*127)&255) for i in range(34)]
     initial[30]=STOP
     initial[31]=0
     initial[32]=0x70000000
+    initial[33]=0x60000000+(0x100000000 if seed else 0)
     # Conditional primary-vtable replay uses exact original relocation slots,
     # but a synthetic object with its vptr explicitly initialized. Existing
     # direct-only roots have no such binding and retain the prior fixtures.
@@ -520,7 +521,7 @@ def write_cpp(out,available,accepted,immutable_evidence=False):
     old='const auto value=it==data.end()?static_cast<std::uint8_t>(a^(a>>8)^0x5a):it->second;'
     assert old in cpp
     cpp=cpp.replace(old,'const auto init=initial.find(a); const auto value=it!=data.end()?it->second:init!=initial.end()?init->second:static_cast<std::uint8_t>(a^(a>>8)^0x5a);')
-    tail=native_fixtures.TAIL.replace("gt403-native-fixtures-v4","gt403-call-fixtures-v3")
+    tail=native_fixtures.TAIL.replace("gt403-native-fixtures-v5","gt403-call-fixtures-v4")
     tail=tail.replace("read(f,expected.nzcv);","read(f,expected.nzcv);read(f,expected.fpsr);")
     tail=tail.replace("state.nzcv!=expected.nzcv","state.nzcv!=expected.nzcv||state.fpsr!=expected.fpsr")
     anchor="            const auto it=std::lower_bound"
@@ -548,7 +549,7 @@ def write_cpp(out,available,accepted,immutable_evidence=False):
         anchor="            const auto a=address+j;"
         if anchor not in cpp:raise ValueError("read evidence insertion anchor changed")
         cpp=cpp.replace(anchor,anchor+"\n            reads.insert(a);")
-        tail=tail.replace("gt403-call-fixtures-v3","gt403-call-immutable-fixtures-v1")
+        tail=tail.replace("gt403-call-fixtures-v4","gt403-call-immutable-fixtures-v1")
         anchor="            const auto it=std::lower_bound"
         if anchor not in tail:raise ValueError("image evidence parser anchor changed")
         tail=tail.replace(anchor,'''            Word image_count=0;read(f,image_count);
@@ -589,7 +590,7 @@ def generate(elf,leaf,previous,out):
     accepted=[]
     skipped=collections.Counter()
     with (out/"call-fixtures.txt").open("w") as f:
-        f.write("gt403-call-fixtures-v3\n")
+        f.write("gt403-call-fixtures-v4\n")
         for va in candidates:
             fixtures=[]
             for seed in (0,1):
