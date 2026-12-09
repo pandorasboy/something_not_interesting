@@ -274,10 +274,11 @@ def target_context(data,text,symbols,target,sections,image,fde_ranges):
         target_plt_binding=plt_context(image,sections,target),
         target_first_words=first_words,target_first_classes=first_classes)
 
-def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False):
+def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False,symbol_starts=None):
     known={31:("number",0),32:("stack",0)}
     spills={}
-    ops=[];used={};targets=set();sites=0
+    ops=[];used={};targets=set();sites=0;computed_indirect_targets=[]
+    symbol_starts=set(symbol_starts or ())|set(available)
     slots_valid=True
     pending_merges=collections.defaultdict(list)
     def fail(reason,**details):
@@ -441,12 +442,20 @@ def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False):
         if key in (0xd61f0000,0xd63f0000):
             reg=(w>>5)&31
             value=known.get(reg)
-            if reg>=30 or value is None or value[0]!="slot":return fail("unproven_indirect_register",register=reg)
-            slot=slots[value[1]];target=slot["target_va"]
+            if reg>=30 or value is None:return fail("unproven_indirect_register",register=reg)
+            slot=None
+            if value[0]=="slot":
+                slot=slots[value[1]];target=slot["target_va"]
+            elif value[0]=="image" and value[1] in symbol_starts:
+                target=value[1]
+                computed_indirect_targets.append(dict(instruction_va=pc,register=reg,
+                    target_va=target,source="pc_relative_exact_function_entry"))
+            else:return fail("unproven_indirect_register",register=reg,provenance=value)
             if target not in available and not allow_unclosed:
-                return fail("indirect_target_not_closed",register=reg,binding=slot)
+                return fail("indirect_target_not_closed",register=reg,target_va=target,binding=slot)
             op=("indirect_call" if key==0xd63f0000 else "indirect_tail",reg,0,target,64)
-            used[value[1]]=slot;targets.add(target);sites+=1;after_call()
+            if slot is not None:used[value[1]]=slot
+            targets.add(target);sites+=1;after_call()
         elif w&0xfc000000 in (0x94000000,0x14000000):
             target=pc+4*lift.sign_value(w&0x3ffffff,26)
             inside=va<=target<va+len(words)*4
@@ -492,11 +501,13 @@ def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False):
             available[t]["contains_fp"] for t in targets)
     return dict(ops=ops,targets=sorted(targets),depth=depth,expanded_instruction_bound=bound,
         contains_internal_loop=cyclic,contains_fp=contains_fp,
-        indirect_bindings=[used[a] for a in sorted(used)],indirect_sites=sites),None
+        indirect_bindings=[used[a] for a in sorted(used)],indirect_sites=sites,
+        computed_indirect_targets=computed_indirect_targets),None
 
 def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_sections,image,fde_ranges):
     rejected=collections.Counter();pending={};diagnostics=[];indirect_roots=0
     direct_refs=collections.defaultdict(lambda:dict(references=0,control_flow={},sites=[]))
+    symbol_starts=set(symbols)|{fde["start_va"] for fde in fde_ranges}
     ordered=sorted(symbols)
     for i,va in enumerate(ordered):
         if va in prior or va in available:continue
@@ -521,7 +532,7 @@ def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_secti
                     control_flow=flow,word=f"{word:08x}"))
         indirect_roots+=1
         diagnostic={}
-        row,reason=decode_root(va,words,slots,available,diagnostic)
+        row,reason=decode_root(va,words,slots,available,diagnostic,symbol_starts=symbol_starts)
         if reason:
             target_va=diagnostic.get("target_va")
             binding=diagnostic.get("binding")
@@ -879,12 +890,14 @@ def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejectio
         if reason=="unsupported_word" and any(word&0xfffffc1f in (0xd61f0000,0xd63f0000) for word in words):
             indirect_diagnostic={}
             indirect_row,indirect_reason=decode_root(va,words,slots,base_available,
-                indirect_diagnostic,allow_unclosed=True)
+                indirect_diagnostic,allow_unclosed=True,
+                symbol_starts=set(symbols)|{fde["start_va"] for fde in fde_ranges})
             if indirect_reason is None:
                 decoded=(indirect_row["ops"],set(indirect_row["targets"]))
                 reason=None
-                record["indirect_decode"]="relocation_provenance"
+                record["indirect_decode"]="relocation_or_pc_relative_exact_entry"
                 record["indirect_sites"]=indirect_row["indirect_sites"]
+                record["computed_indirect_targets"]=indirect_row["computed_indirect_targets"]
             else:
                 record["indirect_decode_rejection"]={**indirect_diagnostic,"reason":indirect_reason}
         record["words_sha256"]=hashlib.sha256(data[off:off+size]).hexdigest()
@@ -908,7 +921,8 @@ def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejectio
         if immutable_loads:row["immutable_loads"]=immutable_loads
         if indirect_row is not None:
             row.update(indirect_bindings=indirect_row["indirect_bindings"],
-                indirect_sites=indirect_row["indirect_sites"])
+                indirect_sites=indirect_row["indirect_sites"],
+                computed_indirect_targets=indirect_row["computed_indirect_targets"])
         candidate_rows[va]=row
         record.update(status="decoded",reason=None,targets=sorted(targets))
         records.append(record)
@@ -1142,6 +1156,13 @@ def self_test():
     assert reason is None and row["ops"][2]==("sysread",9,33,0,64)
     assert row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
     assert decode_root(0x1000,[0x90000008,0xf9400508,0xd2800008,0xd61f0100],slots,{0x2000:target})[1]=="unproven_indirect_register"
+    # ADRP/ADD-derived indirect targets are accepted only at exact known entries.
+    computed,reason=decode_root(0x1000,[0x90000008,0x91400508,0xd63f0100,RET],
+        {},{0x2000:target},symbol_starts={0x2000})
+    assert reason is None and computed["targets"]==[0x2000]
+    assert computed["computed_indirect_targets"][0]["source"]=="pc_relative_exact_function_entry"
+    assert decode_root(0x1000,[0x90000008,0x91400508,0xd63f0100,RET],
+        {},{0x2000:target},symbol_starts={0x3000})[1]=="unproven_indirect_register"
     # Affine register arithmetic and flag-setting immediate arithmetic retain
     # image provenance only when the offset is statically known.
     affine_words=[0x90000008,0xd280004a,0x8b0a0909,0xf9400129,0xd61f0120]
