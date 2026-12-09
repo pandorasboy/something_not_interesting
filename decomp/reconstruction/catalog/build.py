@@ -243,6 +243,10 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     assert font_particle_models<=set(call_rows) and all(oracle[a]==2 and call_guarded_fp[a] for a in font_particle_models)
     math_rounding_models={a for a,r in semantic_rows.items() if r["model"].startswith("MathRoundingModel::")}
     assert math_rounding_models<=set(call_rows) and all(oracle[a]==2 and call_guarded_fp[a] for a in math_rounding_models)
+    avatar_camera_models={a for a,r in semantic_rows.items() if r["model"].startswith(("NetAvatarFields::","AvatarDataClothing::","WorldCameraFields::"))}
+    assert avatar_camera_models<=set(leaf_rows) and all(oracle[a]==2 for a in avatar_camera_models)
+    indexed_fp_models={a for a,r in semantic_rows.items() if r["model"].startswith("IndexedFPModel::")}
+    assert indexed_fp_models<=set(call_rows) and all(oracle[a]==2 and call_guarded_fp[a] for a in indexed_fp_models)
     vector_query_models={a for a,r in semantic_rows.items() if r["model"].startswith("VectorQueryModel::")}
     assert vector_query_models<=set(leaf_rows)|set(call_rows)
     assert all(oracle[a]==2 and (a in leaf_rows or call_guarded_fp[a]) for a in vector_query_models)
@@ -331,7 +335,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "immutable_elf_data_verified":int(a in immutable_data) if a in leaf_rows else "",
             "immutable_elf_data_read_bytes":immutable_data.get(a,""),
             "semantic_model":sem.get("model",""),
-            "semantic_kind":"standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "other_named_semantic_model" if sem else "",
+            "semantic_kind":"standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
             "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
             "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
@@ -415,6 +419,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "library_query_models":len(library_queries),
         "library_state_models":len(library_state_models),
         "guarded_math_rounding_models":len(math_rounding_models),
+        "avatar_camera_field_models":len(avatar_camera_models),
+        "guarded_indexed_fp_method_models":len(indexed_fp_models),
         "avatar_render_property_models":len(avatar_models),
         "typed_matrix_models":len(matrix_models),
         "immutable_property_models":len(immutable_property_models),

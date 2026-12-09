@@ -43,7 +43,7 @@ jobs:
             --artifact "$RUNNER_TEMP/indexed-fp-input/calls" \
             --catalog "$RUNNER_TEMP/indexed-fp-input/catalog" \
             --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
-            --out "$RUNNER_TEMP/indexed-fp-output" | tee -a "$GITHUB_STEP_SUMMARY"
+            --verify-promoted --out "$RUNNER_TEMP/indexed-fp-output" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Replay captured native results against compiled C++
         run: |
           set -euo pipefail

@@ -200,3 +200,7 @@ The independent `semantic/core_fields.py` read/write passes generate named `core
 ## Math rounding and library word-state models
 
 `gt403/math_rounding.hpp` preserves the reviewed GetFract and ModNearestInt arithmetic stages and incoming/cumulative IXC on the ordinary guarded FP domain. `gt403/library_state.hpp` preserves raw JobAsyncWait Step copy and deque iterator copy/zero field effects, including paired loads before stores. Independent original-byte native fixtures and compiled comparisons establish the tested domain only; no ownership, lifetime or ABI equivalence is inferred.
+
+## Avatar/camera fields and indexed FP methods
+
+`gt403/avatar_camera_fields.hpp` preserves reviewed NetAvatar, AvatarData and WorldCamera field effects, including the native one-sided signed clothing index bound and output-address writes. Native byte-level access events are compared with compiled models. `gt403/indexed_fp_methods.hpp` preserves the twelve reviewed matrix/vector/rectangle/particle methods, exact nonfused arithmetic and cumulative IXC on the ordinary guarded FP domain. Both suites test raw aliasing without asserting C++ object lifetime validity or a native ABI.
