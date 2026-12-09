@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: ghidra-decomp-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   decompile:
@@ -179,8 +179,9 @@ jobs:
           print("Baseline still incomplete; candidate output is not promoted.",dict(counts))
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
               f.write("\n## Control-flow reconstruction (not validated C)\n\n")
-              f.write(f"Attempted: {len(rows)}/{planned}\\n\\n")
-              for k,v in sorted(counts.items()):f.write(f"- {k}: {v}\\n")
+              f.write("Attempted: {}/{}\n\n".format(len(rows),planned))
+              for k,v in sorted(counts.items()):f.write("- {}: {}\n".format(k,v))
               for x in rows:
-                  if int(x["verified_distinct_targets"]):f.write(f"- {x[\"entry\"]}: {x[\"verified_targets_in_decompiler_table\"]}/{x[\"verified_distinct_targets\"]} independently verified targets represented in decompiler table\\n")
+                  if int(x["verified_distinct_targets"]):
+                      f.write("- {}: {}/{} independently verified targets represented in decompiler table\n".format(x["entry"],x["verified_targets_in_decompiler_table"],x["verified_distinct_targets"]))
           PY
