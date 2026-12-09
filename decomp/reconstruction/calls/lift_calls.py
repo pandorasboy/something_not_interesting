@@ -435,8 +435,9 @@ def native_case(va,available,seed,immutable_image=None,immutable_loads=(),diagno
     u.hook_add(UC_HOOK_MEM_READ|UC_HOOK_MEM_WRITE,access)
     u.hook_add(UC_HOOK_CODE,step)
     try:u.emu_start(root,STOP,count=BUDGET)
-    except UcError:
-        if not blocked:raise
+    except UcError as error:
+        if not blocked:
+            block("native_cpu_exception",pc=u.reg_read(ac.UC_ARM64_REG_PC),exception=str(error))
     if blocked:
         if diagnostic is not None:diagnostic.setdefault("blocked",list(blocked))
         return None,blocked[0]
