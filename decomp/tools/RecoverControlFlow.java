@@ -17,9 +17,9 @@ public class RecoverControlFlow extends GhidraScript {
         Files.createDirectories(p.getParent());Path t=Files.createTempFile(p.getParent(),".pending-",".tmp");
         try{Files.writeString(t,s);Files.move(t,p,StandardCopyOption.REPLACE_EXISTING);}finally{Files.deleteIfExists(t);}
     }
-    private DecompInterface open(boolean tree,boolean code,boolean readonly)throws Exception{
+    private DecompInterface open(boolean tree,boolean code,boolean readonly,boolean heavy)throws Exception{
         DecompileOptions o=new DecompileOptions();
-        o.setMaxJumpTableEntries(8192);o.setMaxPayloadMBytes(512);o.setMaxInstructions(1000000);
+        o.setMaxJumpTableEntries(heavy?8192:4096);o.setMaxPayloadMBytes(heavy?384:128);o.setMaxInstructions(heavy?1000000:500000);
         o.setRespectReadOnly(readonly);
         DecompInterface d=new DecompInterface();d.setOptions(o);d.toggleSyntaxTree(tree);d.toggleCCode(code);
         if(!d.openProgram(currentProgram)){d.dispose();throw new IllegalStateException("Decompiler init failed");}
@@ -40,7 +40,7 @@ public class RecoverControlFlow extends GhidraScript {
         }
         Path out=root.resolve("control-flow-recovery");Files.createDirectories(out);
         FunctionManager fm=currentProgram.getFunctionManager();Listing listing=currentProgram.getListing();
-        long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.MINUTES.toNanos(240);
+        long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.MINUTES.toNanos(100);
         try(java.io.BufferedWriter log=Files.newBufferedWriter(out.resolve("attempts.tsv"))){
             log.write("entry\treason\tstatus\tbody_bytes\tverified_distinct_targets\tdecompiler_table_targets\tverified_targets_in_decompiler_table\tpcode_target_addresses\terror\n");log.flush();
             for(int i=1;i<plan.size();i++){
@@ -90,14 +90,14 @@ public class RecoverControlFlow extends GhidraScript {
                         new JumpTable(branch,new ArrayList<>(verified),true,0).writeOverride(f);
                         save(dir.resolve("verified-override-targets.txt"),verified.toString()+"\n");
                     }
-                    int timeout=expected>0?900:r[2].contains("expanded_c_failed")?300:45;
-                    d=open(false,true,true);
+                    int timeout=expected>0?900:r[2].contains("expanded_c_failed")?240:30;
+                    d=open(false,true,true,expected>0);
                     DecompileResults result=d.decompileFunction(f,timeout,monitor);
                     monitor.checkCancelled();String code=ccode(result);
                     boolean ok=result.decompileCompleted()&&code!=null&&!code.isBlank()&&!code.contains("halt_baddata()");
                     error=clean(result.getErrorMessage());d.dispose();d=null;
-                    if(!ok&&timeout>=300){
-                        d=open(false,true,false);result=d.decompileFunction(f,timeout,monitor);monitor.checkCancelled();code=ccode(result);
+                    if(!ok&&timeout>=240){
+                        d=open(false,true,false,expected>0);result=d.decompileFunction(f,timeout,monitor);monitor.checkCancelled();code=ccode(result);
                         ok=result.decompileCompleted()&&code!=null&&!code.isBlank()&&!code.contains("halt_baddata()");
                         error=clean(result.getErrorMessage());d.dispose();d=null;
                     }
@@ -106,7 +106,7 @@ public class RecoverControlFlow extends GhidraScript {
                     // A C string alone cannot prove switch recovery. Inspect the decompiler's
                     // actual structured jump table and high-pcode instruction locations.
                     if(expected>0){
-                        d=open(true,false,true);
+                        d=open(true,false,true,true);
                         DecompileResults ir=d.decompileFunction(f,900,monitor);monitor.checkCancelled();
                         HighFunction hf=ir.getHighFunction();
                         if(hf!=null){
@@ -129,7 +129,7 @@ public class RecoverControlFlow extends GhidraScript {
                     if(d!=null)d.dispose();
                     if(f!=null&&old!=null&&!old.equals(f.getBody()))f.setBody(old);
                     log.write(k+"\t"+r[2]+"\t"+status+"\t"+size+"\t"+expected+"\t"+actual+"\t"+matched+"\t"+pcodeTargets+"\t"+error+"\n");
-                    log.flush();if(i%50==0||expected>0)println("Control flow target "+i+"/"+(plan.size()-1)+" "+k+" "+status+" matched="+matched+"/"+expected);
+                    log.flush();println("Control flow target "+i+"/"+(plan.size()-1)+" "+k+" "+status+" matched="+matched+"/"+expected);
                 }
             }
         }

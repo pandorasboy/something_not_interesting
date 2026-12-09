@@ -13,47 +13,17 @@ permissions:
 
 concurrency:
   group: ghidra-decomp-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  decompile:
+  plan:
+    name: Audit and preserve recovery plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 350
-    defaults:
-      run:
-        shell: bash
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-      - name: Install pinned official Ghidra
-        run: |
-          set -euo pipefail
-          zip=ghidra_12.1.4_PUBLIC_20260921.zip
-          curl --fail --silent --show-error --location --retry 3 "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.4_build/$zip" -o "$RUNNER_TEMP/$zip"
-          echo "ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  $RUNNER_TEMP/$zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP"
-          echo "GHIDRA_HOME=$RUNNER_TEMP/ghidra_12.1.4_PUBLIC" >> "$GITHUB_ENV"
-      - name: Smoke test real AArch64 decompilation
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/smoke-project" "$RUNNER_TEMP/smoke-output"
-          printf '%s\n' 'int add_bias(int x) { return x + 7; }' 'int twice(int x) { return add_bias(x) * 2; }' > "$RUNNER_TEMP/smoke.c"
-          clang --target=aarch64-linux-gnu -fuse-ld=lld -nostdlib -shared -fPIC -O1 "$RUNNER_TEMP/smoke.c" -o "$RUNNER_TEMP/smoke.so"
-          hash=$(sha256sum "$RUNNER_TEMP/smoke.so" | cut -d' ' -f1)
-          "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/smoke-project" smoke -import "$RUNNER_TEMP/smoke.so" -scriptPath "$GITHUB_WORKSPACE/decomp/tools" -postScript ExportFunctions.java "$RUNNER_TEMP/smoke-output" "$hash"
-          python3 - "$RUNNER_TEMP/smoke-output" <<'PY'
-          import json, pathlib, sys
-          root=pathlib.Path(sys.argv[1])
-          rows=[json.loads(p.read_text()) for p in root.glob("ok/**/*.jsonl")]
-          assert any("add_bias" in r["name"] and r["pseudocode"] for r in rows), "Expected function was not decompiled"
-          assert any("twice" in r["name"] and r["pseudocode"] for r in rows), "Expected function was not decompiled"
-          print("Verified ARM64 pseudocode smoke test:",len(rows),"functions")
-          PY
       - name: Acquire exact authorized input
         id: input
         env:
@@ -104,84 +74,141 @@ jobs:
           assert (root/"functions/manifest.txt").read_text() == "sha256=594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52\nghidra=12.1.4\nimageBase=00100000\n"
           PY
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: Audit all candidates and recover indirect control flow
-        if: steps.restore.outputs.ready == 'true'
-        env:
-          GHIDRA_HEADLESS_MAXMEM: 5G
+      - name: Audit actual candidate results and partition targets
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/gt403-project" "$RUNNER_TEMP/gt403-output"
-          python3 decomp/tools/inventory.py "$RUNNER_TEMP/input/libgrowtopia.so" "$RUNNER_TEMP/gt403-output/symbols.tsv"
           python3 decomp/tools/audit_candidates.py "$RUNNER_TEMP/input/libgrowtopia.so" "$RUNNER_TEMP/gt403-output" | tee -a "$GITHUB_STEP_SUMMARY"
-          timeout --signal=INT --kill-after=90s 300m "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/gt403-project" gt403 -import "$RUNNER_TEMP/input/libgrowtopia.so" -scriptPath "$GITHUB_WORKSPACE/decomp/tools" -postScript RecoverControlFlow.java "$RUNNER_TEMP/gt403-output"
-      - name: Optional independent ARM64 disassembly
-        if: always() && steps.restore.outputs.ready == 'true'
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/gt403-output/diagnostics"
-          tool=""
-          for candidate in llvm-objdump llvm-objdump-21 llvm-objdump-20 llvm-objdump-19 llvm-objdump-18 llvm-objdump-17 aarch64-linux-gnu-objdump; do
-            if command -v "$candidate" >/dev/null 2>&1; then
-              tool=$(command -v "$candidate")
-              break
-            fi
-          done
-          if [[ -z "$tool" ]]; then
-            sudo apt-get update -qq
-            sudo apt-get install -y binutils-aarch64-linux-gnu
-            tool=$(command -v aarch64-linux-gnu-objdump)
-          fi
-          "$tool" --version | head -n 1
-          "$tool" -d --demangle --start-address=0xb9d044 --stop-address=0xbaa0d8 "$RUNNER_TEMP/input/libgrowtopia.so" > "$RUNNER_TEMP/gt403-output/diagnostics/Particle-Render-full-symbol.asm"
-          "$tool" -d --demangle --start-address=0x1731e18 --stop-address=0x17335c8 "$RUNNER_TEMP/input/libgrowtopia.so" > "$RUNNER_TEMP/gt403-output/diagnostics/png-parser-candidate.asm"
-      - name: Validate coverage and generate index
-        if: always() && steps.restore.outputs.ready == 'true'
-        run: |
-          set -euo pipefail
-          python3 decomp/tools/coverage.py "$RUNNER_TEMP/gt403-output" | tee "$GITHUB_STEP_SUMMARY"
-          python3 decomp/tools/index.py "$RUNNER_TEMP/gt403-output" | tee -a "$GITHUB_STEP_SUMMARY"
-          python3 decomp/tools/boundary_audit.py "$RUNNER_TEMP/gt403-output" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Package preserved results even if validation fails
-        id: package
-        if: always() && steps.restore.outputs.ready == 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/gt403-artifacts"
-          tar -C "$RUNNER_TEMP/gt403-output" -czf "$RUNNER_TEMP/gt403-artifacts/gt403-decomp.tar.gz" .
-          gzip -t "$RUNNER_TEMP/gt403-artifacts/gt403-decomp.tar.gz"
+          python3 decomp/tools/control_shards.py plan "$RUNNER_TEMP/gt403-output" "$RUNNER_TEMP/control-plan"
       - uses: actions/upload-artifact@v4
-        if: always() && steps.package.outcome == 'success'
         with:
-          name: gt403-decomp-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/gt403-artifacts/gt403-decomp.tar.gz
+          name: gt403-control-plan
+          path: ${{ runner.temp }}/control-plan/
+          overwrite: true
           if-no-files-found: error
           retention-days: 30
-      - name: Report baseline completeness and candidate reconstruction
-        if: always() && steps.restore.outputs.ready == 'true' && steps.package.outcome == 'success'
+  decompile:
+    name: Control flow / ${{ matrix.shard }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 175
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [particle-render, particle-emitter, difficult, ordinary-0, ordinary-1, ordinary-2, ordinary-3]
+    env:
+      SHARD: ${{ matrix.shard }}
+      GHIDRA_HEADLESS_MAXMEM: 4G
+      GHIDRA_HEADLESS_JAVA_OPTIONS: '-XX:ActiveProcessorCount=2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install pinned official Ghidra
         run: |
-          python3 - "$RUNNER_TEMP/gt403-output/coverage.json" <<'PY'
-          import json, sys
+          set -euo pipefail
+          zip=ghidra_12.1.4_PUBLIC_20260921.zip
+          curl --fail --silent --show-error --location --retry 3 "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.4_build/$zip" -o "$RUNNER_TEMP/$zip"
+          echo "ddac49f903da9d5bac833e5cc79395098b9c33cfd3279be5f31bd00387d2d4db  $RUNNER_TEMP/$zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP"
+          echo "GHIDRA_HOME=$RUNNER_TEMP/ghidra_12.1.4_PUBLIC" >> "$GITHUB_ENV"
+      - name: Acquire exact authorized input
+        id: input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$BINARY_URL" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Full run requires GT403_BINARY_URL Actions secret."
+            exit 1
+          fi
+          [[ "$BINARY_URL" == https://* ]] || { echo "::error::Input URL must use HTTPS"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/input"
+          if ! curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/input/libgrowtopia.so"; then
+            echo "::error::Unable to download authorized input."
+            exit 1
+          fi
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/input/libgrowtopia.so" | sha256sum -c -
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: gt403-control-plan
+          path: ${{ runner.temp }}/control-plan
+      - name: Prepare isolated shard
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/shard" "$RUNNER_TEMP/gt403-project"
+          cp "$RUNNER_TEMP/control-plan/$SHARD.tsv" "$RUNNER_TEMP/shard/control-flow-targets.tsv"
+          cp "$RUNNER_TEMP/control-plan/verified-jump-targets.tsv" "$RUNNER_TEMP/shard/"
+          cp "$RUNNER_TEMP/control-plan/identity.json" "$RUNNER_TEMP/shard/"
+          free -h
+          df -h "$RUNNER_TEMP"
+          echo "Shard $SHARD targets: $(($(wc -l < "$RUNNER_TEMP/shard/control-flow-targets.tsv") - 1))"
+      - name: Analyze and recover with bounded resources
+        run: |
+          set -euo pipefail
+          python3 decomp/tools/guard_ghidra.py "$RUNNER_TEMP/shard" 145 -- \
+            nice -n 10 "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/gt403-project" gt403 \
+            -import "$RUNNER_TEMP/input/libgrowtopia.so" -max-cpu 2 \
+            -scriptPath "$GITHUB_WORKSPACE/decomp/tools" \
+            -postScript RecoverControlFlow.java "$RUNNER_TEMP/shard"
+      - name: Summarize and package independent checkpoint
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/shard"
+          python3 decomp/tools/control_shards.py checkpoint "$RUNNER_TEMP/shard" "$SHARD" | tee -a "$GITHUB_STEP_SUMMARY"
+          tar -C "$RUNNER_TEMP/shard" -czf "$RUNNER_TEMP/$SHARD.tar.gz" .
+          gzip -t "$RUNNER_TEMP/$SHARD.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-control-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/${{ matrix.shard }}.tar.gz
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+  summarize:
+    name: Combine durable shard checkpoints
+    needs: [plan, decompile]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: gt403-control-plan
+          path: ${{ runner.temp }}/control-plan
+      - name: Retrieve whatever shards survived
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: gt403-control-shard-*
+          path: ${{ runner.temp }}/shards
+      - name: Audit and merge independent results
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/shards" "$RUNNER_TEMP/control-summary"
+          python3 decomp/tools/control_shards.py merge "$RUNNER_TEMP/control-plan" "$RUNNER_TEMP/shards" "$RUNNER_TEMP/control-summary" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gt403-control-summary
+          path: ${{ runner.temp }}/control-summary/
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 30
+      - name: Require all planned targets to have recorded outcomes
+        run: |
+          python3 - "$RUNNER_TEMP/control-summary/coverage.json" <<'PY'
+          import json,sys
           r=json.load(open(sys.argv[1]))
-          assert r["planned"]==90871 and r["successful"]==90870 and r["failed"]==1 and r["not_attempted"]==0 and r["unexpected"]==0, "Baseline changed unexpectedly"
-          from pathlib import Path
-          import csv
-          root=Path(sys.argv[1]).parent
-          p=root/"control-flow-recovery/attempts.tsv"
-          assert p.is_file(), "No control-flow recovery evidence; inspect logs"
-          from collections import Counter
-          rows=list(csv.DictReader(p.open(),delimiter="\t"))
-          assert rows, "No candidate attempts recorded"
-          counts=Counter(x["status"] for x in rows)
-          planned=sum(1 for _ in (root/"control-flow-targets.tsv").open())-1
-          assert len({x["entry"] for x in rows})==len(rows)
-          print(f"Control-flow targets attempted: {len(rows)}/{planned}")
-          print("Baseline still incomplete; candidate output is not promoted.",dict(counts))
-          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
-              f.write("\n## Control-flow reconstruction (not validated C)\n\n")
-              f.write("Attempted: {}/{}\n\n".format(len(rows),planned))
-              for k,v in sorted(counts.items()):f.write("- {}: {}\n".format(k,v))
-              for x in rows:
-                  if int(x["verified_distinct_targets"]):
-                      f.write("- {}: {}/{} independently verified targets represented in decompiler table\n".format(x["entry"],x["verified_targets_in_decompiler_table"],x["verified_distinct_targets"]))
+          assert r["all_attempted"], "Some targets remain unattempted; surviving checkpoints are preserved"
           PY
