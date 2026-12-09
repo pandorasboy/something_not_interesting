@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""Closed, bounded direct-call reconstruction from exact ELF extents.
+
+Only forward internal CFG edges, exact symbol-entry BL and external B tail
+transfers, and acyclic dependency graphs are admitted. All candidates must
+complete two independent native executions before generating C++ fixtures.
+Calls, return addresses, stack, vector state, memory writes and instruction
+trace are compared against compiled C++; unresolved PLT/indirect calls,
+recursion, actual loader relocations, and native ABI integration are excluded.
+"""
+import argparse
+import bisect
+import collections
+import functools
+import hashlib
+import json
+import pathlib
+import struct
+import sys
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"leaf"))
+import lift
+import native_fixtures
+from simd_lift import seed_vectors
+
+BUDGET=512
+DEPTH=8
+MASK=lift.MASK
+PAGE=4096
+STOP=0x10000
+
+def decode_extent(va,words):
+    ops=[]
+    targets=set()
+    for i,w in enumerate(words):
+        pc=va+i*4
+        if w&0xfc000000 in (0x94000000,0x14000000):
+            target=pc+4*lift.sign_value(w&0x3ffffff,26)
+            inside=va<=target<va+len(words)*4
+            if w&0xfc000000==0x94000000 or not inside:
+                if inside:return None,"internal_bl"
+                kind="call" if w&0xfc000000==0x94000000 else "tail"
+                op=(kind,0,0,target,64)
+                targets.add(target)
+            else:op=lift.decode(w)
+        else:op=lift.decode(w)
+        if op is None:return None,"unsupported_word"
+        if op[0] in lift.BRANCHES and not i<i+op[3]<len(words):
+            return None,"non_forward_internal_branch"
+        ops.append(op)
+    if not ops or ops[-1][0] not in ("return","tail"):
+        return None,"no_final_return_or_tail"
+    return (ops,targets),None
+
+def collect(data,leaf):
+    report=json.loads((leaf/"coverage.json").read_text())
+    if report["elf_sha256"]!=lift.SHA:
+        raise ValueError("leaf provenance mismatch")
+    rows=json.loads((leaf/"manifest.json").read_text())
+    oracle={x["va"]:x["native_cases_passed"] for x in json.loads((leaf/"native-oracle-functions.json").read_text())}
+    assert len(rows)==len(oracle)==report["lifted"]
+    assert (leaf/"native-cpp-result.txt").read_text().strip()==f"{sum(oracle.values())} direct native/compiled C++ fixture cases passed"
+    original={x["va"]:x for x in rows}
+    text,symbols=lift.read_elf(data)
+    starts=sorted(symbols)
+    available={}
+    pending={}
+    rejected=collections.Counter()
+    for i,va in enumerate(starts):
+        sizes={size for size,name in symbols[va]}
+        if len(sizes)!=1:continue
+        size=next(iter(sizes))
+        if not (4<=size<=256 and size%4==0 and va%4==0 and text[3]<=va<=va+size<=text[3]+text[5]):continue
+        if i+1<len(starts) and starts[i+1]<va+size:continue
+        off=text[4]+va-text[3]
+        words=struct.unpack_from("<"+"I"*(size//4),data,off)
+        if va in original:
+            prior=original[va]
+            if prior["words"]!=[f"{w:08x}" for w in words] or prior["size"]!=size:
+                raise ValueError(f"leaf extent mismatch at {va:x}")
+            if oracle[va]!=2 or lift.has_back_edge(prior["ops"]):continue
+        result,reason=decode_extent(va,words)
+        if reason:
+            if va not in original:rejected[reason]+=1
+            continue
+        ops,targets=result
+        row=dict(va=va,size=size,words=[f"{w:08x}" for w in words],
+                 aliases=sorted({n for _,n in symbols[va]}),ops=ops,targets=sorted(targets))
+        if va in original:
+            if targets or [list(o) for o in ops]!=prior["ops"]:
+                raise ValueError(f"leaf decoder mismatch at {va:x}")
+            row.update(expanded_instruction_bound=len(ops),depth=0)
+            available[va]=row
+        elif targets:
+            pending[va]=row
+    base_count=len(available)
+    initial_pending=len(pending)
+    symbol_starts=set(symbols)
+    for va,row in list(pending.items()):
+        if not set(row["targets"])<=symbol_starts:
+            rejected["non_dynamic_entry_target"]+=1
+            del pending[va]
+    # Iterative exact-target closure, with no recursion or open dependency.
+    # Count every syntactic call site conservatively, not just unique targets.
+    while True:
+        ready=[va for va,row in pending.items() if all(t in available for t in row["targets"])]
+        if not ready:break
+        for va in sorted(ready):
+            row=pending.pop(va)
+            depth=1+max(available[t]["depth"] for t in row["targets"])
+            bound=len(row["ops"])+sum(available[op[3]]["expanded_instruction_bound"]
+                for op in row["ops"] if op[0] in ("call","tail"))
+            if depth>DEPTH or bound>BUDGET:
+                rejected["expanded_depth_or_budget"]+=1
+                continue
+            row.update(expanded_instruction_bound=bound,depth=depth)
+            available[va]=row
+    rejected["unresolved_or_recursive_dependency"]+=len(pending)
+    candidates=sorted(va for va in available if va not in original)
+    return available,candidates,dict(base_leaf_dependencies=base_count,
+        syntactic_call_candidates=initial_pending,closed_call_candidates=len(candidates),
+        rejected=dict(rejected))
+
+def closure(va,available):
+    seen=set()
+    todo=[va]
+    while todo:
+        a=todo.pop()
+        if a in seen:continue
+        seen.add(a)
+        todo.extend(available[a]["targets"])
+    return sorted(seen)
+
+@functools.lru_cache(maxsize=16)
+def background(low):
+    return bytes((a^(a>>8)^0x5a)&255 for a in range(low,low+PAGE))
+
+def native_case(va,available,seed):
+    from unicorn import Uc,UcError,UC_ARCH_ARM64,UC_MODE_ARM,UC_HOOK_MEM_INVALID,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_MEM_WRITE,UC_HOOK_CODE
+    from unicorn import arm64_const as ac
+    bias=lift.CODE_BIAS+(0x100000000 if seed else 0)
+    root=bias+va
+    rows=[available[a] for a in closure(va,available)]
+    u=Uc(UC_ARCH_ARM64,UC_MODE_ARM)
+    mapped=set()
+    blocked=[]
+    written=set()
+    trace=[]
+    words={}
+    intervals=[]
+    def map_page(page):
+        if page not in mapped:
+            u.mem_map(page,PAGE)
+            u.mem_write(page,background(page&0xffff))
+            mapped.add(page)
+    for row in rows:
+        start=bias+row["va"]
+        end=start+row["size"]
+        intervals.append((start,end))
+        for page in range(start&-PAGE,((end-1)&-PAGE)+PAGE,PAGE):map_page(page)
+        u.mem_write(start,b"".join(int(w,16).to_bytes(4,"little") for w in row["words"]))
+        for i,op in enumerate(row["ops"]):words[start+i*4]=op
+    intervals.sort()
+    starts=[a for a,b in intervals]
+    ids=[ac.UC_ARM64_REG_X0+i for i in range(29)]+[ac.UC_ARM64_REG_X29,ac.UC_ARM64_REG_X30,None,ac.UC_ARM64_REG_SP]
+    initial=[0x200000+i*0x10000+(0x100000000 if seed else 0)+((i*37+seed*127)&255) for i in range(33)]
+    initial[30]=STOP
+    initial[31]=0
+    initial[32]=0x70000000
+    vectors=seed_vectors(seed)
+    vids=[getattr(ac,f"UC_ARM64_REG_Q{i}") for i in range(32)]
+    flags=15 if seed else 0
+    for reg,value in zip(ids,initial):
+        if reg is not None:u.reg_write(reg,value)
+    for reg,value in zip(vids,vectors):u.reg_write(reg,value)
+    u.reg_write(ac.UC_ARM64_REG_NZCV,flags<<28)
+    u.reg_write(ac.UC_ARM64_REG_FPCR,0)
+    u.reg_write(ac.UC_ARM64_REG_FPSR,0)
+    expected={root}
+    links=[STOP]
+    def overlap(addr,size):
+        i=bisect.bisect_left(starts,addr+size)-1
+        return i>=0 and intervals[i][1]>addr
+    def invalid(uc,access,addr,size,value,_):
+        if addr<PAGE or addr+size>=(1<<48) or overlap(addr,size):
+            blocked.append("non_modelable_address_or_code_data")
+            return False
+        for page in range(addr&-PAGE,((addr+size-1)&-PAGE)+PAGE,PAGE):map_page(page)
+        return True
+    def access(uc,kind,addr,size,value,_):
+        if addr<PAGE or addr+size>=(1<<48) or overlap(addr,size):
+            blocked.append("non_modelable_address_or_code_data")
+            uc.emu_stop()
+        elif kind==UC_MEM_WRITE:
+            written.update(range(addr,addr+size))
+    def step(uc,addr,size,_):
+        nonlocal expected
+        if size!=4 or addr not in expected or addr not in words or len(trace)>=BUDGET:
+            blocked.append("outside_closed_control_flow")
+            uc.emu_stop();return
+        trace.append(addr)
+        op=words[addr]
+        kind=op[0]
+        if kind=="call":
+            links.append(addr+4)
+            expected={bias+op[3]}
+        elif kind=="tail":
+            expected={bias+op[3]}
+        elif kind=="return":
+            if not links or uc.reg_read(ac.UC_ARM64_REG_X30)!=links[-1]:
+                blocked.append("unexpected_return_address")
+                uc.emu_stop();return
+            expected={links.pop()}
+        elif kind=="branch":
+            expected={addr+op[3]*4}
+        elif kind in lift.BRANCHES:
+            expected={addr+4,addr+op[3]*4}
+        else:expected={addr+4}
+    u.hook_add(UC_HOOK_MEM_INVALID,invalid)
+    u.hook_add(UC_HOOK_MEM_READ|UC_HOOK_MEM_WRITE,access)
+    u.hook_add(UC_HOOK_CODE,step)
+    try:u.emu_start(root,STOP,count=BUDGET)
+    except UcError:
+        if not blocked:raise
+    if blocked:return None,blocked[0]
+    if u.reg_read(ac.UC_ARM64_REG_PC)!=STOP or links or expected!={STOP}:
+        return None,"no_complete_return"
+    if len(trace)>available[va]["expanded_instruction_bound"]:
+        raise AssertionError("exceeded static expanded instruction bound")
+    if u.reg_read(ac.UC_ARM64_REG_FPCR) or u.reg_read(ac.UC_ARM64_REG_FPSR):
+        raise AssertionError("unexpected FP state modification")
+    actual=[0 if reg is None else u.reg_read(reg) for reg in ids]
+    native=dict(registers=actual,vectors=[u.reg_read(reg) for reg in vids],
+        nzcv=(u.reg_read(ac.UC_ARM64_REG_NZCV)>>28)&15,
+        writes=[(a,u.mem_read(a,1)[0]) for a in sorted(written)],
+        trace=trace,exhausted=False)
+    return (initial,flags,vectors,native,root),None
+
+def emit(row):
+    va=row["va"]
+    ops=row["ops"]
+    targets={i+op[3] for i,op in enumerate(ops) if op[0] in lift.BRANCHES}
+    yield f"void fn_{va:08x}(Registers& r,Memory& m) {{"
+    yield "    const auto entry_return=r.x[30];"
+    yield "    const auto base=r.code_base;"
+    for i,op in enumerate(ops):
+        kind,rd,rn,imm,width,*extra=op
+        if i in targets:yield f"L{i}:"
+        yield f"    m.instruction(base+{i*4}ULL);"
+        if kind=="return":
+            yield '    if(r.x[30]!=entry_return)throw std::runtime_error("unexpected native return");'
+            yield "    return;"
+        elif kind in ("call","tail"):
+            if kind=="call":
+                yield f"    r.x[30]=base+{(i+1)*4}ULL;"
+            else:
+                yield '    if(r.x[30]!=entry_return)throw std::runtime_error("unexpected native tail link");'
+            yield f"    r.code_base=base+{(imm-va)&MASK}ULL;"
+            yield f"    fn_{imm:08x}(r,m);"
+            yield "    r.code_base=base;"
+            if kind=="tail":yield "    return;"
+        elif kind=="branch":yield f"    goto L{i+imm};"
+        elif kind=="flagbranch":yield f"    if(condition(r.nzcv,{extra[0]}))goto L{i+imm};"
+        elif kind in ("comparebranch","testbranch"):
+            val=f"({lift.expr_reg(rd)} & bitmask({width}))"
+            if kind=="testbranch":val=f"({val} & (1ULL << {extra[1]}))"
+            yield f"    if({val} {'!=' if extra[0] else '=='} 0)goto L{i+imm};"
+        else:yield "    "+lift.emit_op(op,i)
+    yield "}"
+
+def write_fixture(f,va,seed,fixture):
+    initial,flags,vectors,native,root=fixture
+    def halves(values):return [part for x in values for part in (x&MASK,x>>64)]
+    values=[va,seed,0,root,flags,*initial,*halves(vectors),
+            native["nzcv"],*native["registers"],*halves(native["vectors"]),len(native["writes"])]
+    for addr,b in native["writes"]:values.extend((addr,b))
+    values.extend([len(native["trace"]),*native["trace"]])
+    f.write("case "+" ".join(f"{v:x}" for v in values)+"\n")
+
+def write_cpp(out,available,accepted):
+    all_needed=set()
+    for va in accepted:all_needed.update(closure(va,available))
+    all_needed=sorted(all_needed)
+    header=lift.HEADER.replace("#include <map>","#include <map>\n#include <stdexcept>")
+    header=header.replace("virtual ~Memory() = default;","virtual ~Memory() = default;\n    virtual void instruction(std::uint64_t address) = 0;")
+    header+="".join(f"void fn_{a:08x}(Registers&,Memory&);\n" for a in all_needed)+"}\n"
+    (out/"leaf.hpp").write_text(header)
+    chunks=[]
+    for start in range(0,len(all_needed),128):
+        name=f"calls_{start//128:03d}.cpp"
+        chunks.append(name)
+        cpp=['#include "leaf.hpp"','namespace gt403::leaf {']
+        for a in all_needed[start:start+128]:cpp.extend(emit(available[a]))
+        (out/name).write_text("\n".join(cpp+["}"])+"\n")
+    # Reuse the exact fixture parser with a separate trace-extended schema.
+    cpp=native_fixtures.CPP.replace("#include <utility>","#include <utility>\n#include <vector>")
+    cpp=cpp.replace("    std::map<Word,std::uint8_t> data;","    std::map<Word,std::uint8_t> data;\n    std::vector<Word> trace;\n    void instruction(Word a) override {\n        if(trace.size()>=512)throw std::runtime_error(\"trace limit exceeded\");\n        trace.push_back(a);\n    }")
+    tail=native_fixtures.TAIL.replace("gt403-native-fixtures-v4","gt403-call-fixtures-v1")
+    anchor="            const auto it=std::lower_bound"
+    if anchor not in tail:raise ValueError("fixture runner anchor changed")
+    tail=tail.replace(anchor,'''            Word trace_count=0;read(f,trace_count);
+            if(!trace_count||trace_count>512)throw std::runtime_error("invalid trace count");
+            std::vector<Word> expected_trace(trace_count);
+            for(auto& a:expected_trace)read(f,a);
+'''+anchor)
+    anchor="memory.data!=expected_memory"
+    if anchor not in tail:raise ValueError("fixture comparison anchor changed")
+    tail=tail.replace(anchor,anchor+"||memory.trace!=expected_trace")
+    with (out/"call-runner.cpp").open("w") as f:
+        f.write(cpp)
+        for a in accepted:f.write(f"    {{0x{a:x}ULL,fn_{a:08x}}},\n")
+        f.write(tail)
+    (out/"CMakeLists.txt").write_text("cmake_minimum_required(VERSION 3.16)\nproject(gt403_calls LANGUAGES CXX)\nset(CMAKE_CXX_STANDARD 17)\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\nadd_executable(call_tests call-runner.cpp "+" ".join(chunks)+")\ntarget_compile_options(call_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)\n")
+    (out/"closure-manifest.json").write_text(json.dumps([available[a] for a in all_needed],indent=2)+"\n")
+    return len(all_needed)
+
+def generate(elf,leaf,out):
+    data=elf.read_bytes()
+    if hashlib.sha256(data).hexdigest()!=lift.SHA:raise ValueError("ELF SHA-256 mismatch")
+    available,candidates,report=collect(data,leaf)
+    out.mkdir(parents=True,exist_ok=False)
+    accepted=[]
+    skipped=collections.Counter()
+    with (out/"call-fixtures.txt").open("w") as f:
+        f.write("gt403-call-fixtures-v1\n")
+        for va in candidates:
+            fixtures=[]
+            for seed in (0,1):
+                fixture,reason=native_case(va,available,seed)
+                if reason:
+                    skipped[reason]+=1
+                    break
+                fixtures.append(fixture)
+            if len(fixtures)!=2:continue
+            for seed,fixture in enumerate(fixtures):write_fixture(f,va,seed,fixture)
+            accepted.append(va)
+        f.write(f"end {2*len(accepted):x} 0\n")
+    if not accepted:raise ValueError("no complete native direct-call candidates")
+    needed=write_cpp(out,available,accepted)
+    rows=[available[a] for a in accepted]
+    (out/"manifest.json").write_text(json.dumps(rows,indent=2)+"\n")
+    (out/"native-oracle-functions.json").write_text(json.dumps([dict(va=a,native_cases_passed=2) for a in accepted])+"\n")
+    report.update(elf_sha256=lift.SHA,lifted=len(rows),lifted_instruction_bytes=sum(r["size"] for r in rows),
+                  closure_functions=needed,native_cases_passed=2*len(rows),
+                  max_depth=max(r["depth"] for r in rows),skipped_candidates=dict(skipped),
+                  classification="candidate_until_compiled_native_trace_and_state_replay_pass")
+    (out/"coverage.json").write_text(json.dumps(report,indent=2)+"\n")
+    print(json.dumps(report,indent=2))
+
+def self_test():
+    assert decode_extent(0x1000,[0x94000004,lift.RET])[0][1]=={0x1010}
+    assert decode_extent(0x1000,[0x14000004])[0][0][0][0]=="tail"
+    assert decode_extent(0x1000,[0x94000001,lift.RET])[1]=="internal_bl"
+    assert decode_extent(0x1000,[0x14000000,lift.RET])[1]=="non_forward_internal_branch"
+
+if __name__=="__main__":
+    self_test()
+    p=argparse.ArgumentParser()
+    p.add_argument("--elf",required=True,type=pathlib.Path)
+    p.add_argument("--leaf",required=True,type=pathlib.Path)
+    p.add_argument("--out",required=True,type=pathlib.Path)
+    a=p.parse_args()
+    generate(a.elf,a.leaf,a.out)

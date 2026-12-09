@@ -1,0 +1,59 @@
+name: Closed direct-call reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/calls/**'
+      - '.github/workflows/reconstruction-calls.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  calls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire exact authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/call-input"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/call-input/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/call-input/libgrowtopia.so" | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16282161587'
+          run-id: '48298697199'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/call-input/leaf
+          merge-multiple: true
+      - name: Resolve closed exact call graphs and independently execute complete native chains
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/call-venv"
+          "$RUNNER_TEMP/call-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/call-venv/bin/python" decomp/reconstruction/calls/lift_calls.py \
+            --elf "$RUNNER_TEMP/call-input/libgrowtopia.so" \
+            --leaf "$RUNNER_TEMP/call-input/leaf" \
+            --out "$RUNNER_TEMP/call-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile C++ call chains and compare exact native traces and state
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/call-source" -B "$RUNNER_TEMP/call-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/call-build" --parallel 2
+          "$RUNNER_TEMP/call-build/call_tests" "$RUNNER_TEMP/call-source/call-fixtures.txt" \
+            | tee "$RUNNER_TEMP/call-source/native-cpp-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Preserve exact call-chain source and native evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-closed-call-source
+          path: ${{ runner.temp }}/call-source/
+          if-no-files-found: error
+          retention-days: 30
