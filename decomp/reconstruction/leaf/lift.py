@@ -470,8 +470,8 @@ def emit_op(op,index=0):
         result=f"m.store_exclusive({src},{width // 8},{expr_reg(imm)})"
         return f"{dst} = {result};" if rd!=31 else f"(void){result};"
     if kind == "acquireload":
-        load=f"m.load({src} + {imm}ULL,{extra[1] // 8})"
-        if extra[2]:load=f"m.load_exclusive({src} + {imm}ULL,{extra[1] // 8})"
+        load=f"m.load({src} + {imm}ULL,{extra[0] // 8})"
+        if extra[1]:load=f"m.load_exclusive({src} + {imm}ULL,{extra[0] // 8})"
         return f"{dst} = ({load}) & bitmask({width});"
     if kind == "load":
         return f"{dst} = m.load({src} + {imm}ULL, {width // 8}) & bitmask({width});"
@@ -757,8 +757,8 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None, code_bas
             r[rd], r[extra[0]] = a, b
             continue
         if kind == "acquireload":
-            v = load_value(address,extra[1])
-            if extra[2]:reservation=(address,extra[1]//8)
+            v = load_value(address,extra[0])
+            if extra[1]:reservation=(address,extra[0]//8)
         elif kind == "exclusive_store":
             success=reservation==(address,width//8)
             reservation=None
