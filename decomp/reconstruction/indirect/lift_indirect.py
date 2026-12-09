@@ -893,6 +893,27 @@ def self_test():
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd63f0100,
         0x90000008,0xf9400508,0xd61f0100],unclosed_slots,{})
     assert reason=="branch_skips_unclosed_indirect_call"
+    # Execute a branch-conditional indirect call and a post-call relocation reload
+    # under Unicorn. The slot must be read on both paths and never written.
+    native_words=[0xd0000008,0xf9400508,0x36000040,0xd63f0100,
+        0xd0000008,0xf9400508,0xd61f0100]
+    native_slots={0x3008:dict(slot_va=0x3008,target_va=0x2000)}
+    native_row,reason=decode_root(0x1000,native_words,native_slots,{0x2000:target})
+    assert reason is None, reason
+    ret=lift.decode(0xd65f03c0)
+    native_target=dict(va=0x2000,size=4,words=["d65f03c0"],aliases=[],
+        ops=[ret],targets=[],kind="text",depth=0,expanded_instruction_bound=1,
+        contains_internal_loop=False,contains_fp=False)
+    native_root=dict(native_row,va=0x1000,size=28,
+        words=[f"{word:08x}" for word in native_words],aliases=[],kind="text")
+    native_available={0x1000:native_root,0x2000:native_target}
+    for seed,expected_target_calls in ((0,1),(1,2)):
+        fixture,reason=calls.native_case(0x1000,native_available,seed)
+        assert reason is None, reason
+        native=fixture[3]
+        target_pc=fixture[4]+0x1000
+        assert native["trace"].count(target_pc)==expected_target_calls
+        assert native["writes"]==[] and len(native["got"])==1
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd61f0100,
         0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
     assert reason=="branch_skips_indirect_tail"
