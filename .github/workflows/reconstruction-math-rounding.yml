@@ -1,0 +1,61 @@
+name: Guarded math rounding semantic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/math_rounding.py'
+      - 'decomp/reconstruction/include/gt403/math_rounding.hpp'
+      - 'decomp/reconstruction/tests/math_rounding.cpp'
+      - 'decomp/reconstruction/catalog/semantic-addresses.tsv'
+      - '.github/workflows/reconstruction-math-rounding.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  predicates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16298391294'
+          run-id: '48330188734'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/math-rounding-input/calls
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16300105768'
+          run-id: '48331574677'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/math-rounding-input/catalog
+          merge-multiple: true
+      - name: Capture original math rounding cases
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/math-rounding-venv"
+          "$RUNNER_TEMP/math-rounding-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/math-rounding-venv/bin/python" decomp/reconstruction/semantic/math_rounding.py \
+            --artifact "$RUNNER_TEMP/math-rounding-input/calls" \
+            --catalog "$RUNNER_TEMP/math-rounding-input/catalog" \
+            --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --out "$RUNNER_TEMP/math-rounding-output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Replay captured native results against compiled C++
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -frounding-math -ffp-contract=off -fno-fast-math -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include -I "$RUNNER_TEMP/math-rounding-output" \
+            decomp/reconstruction/tests/math_rounding.cpp -o "$RUNNER_TEMP/math-rounding-test"
+          "$RUNNER_TEMP/math-rounding-test" "$RUNNER_TEMP/math-rounding-output/math-rounding-fixtures.txt" \
+            | tee "$RUNNER_TEMP/math-rounding-output/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-math-rounding-candidates
+          path: ${{ runner.temp }}/math-rounding-output/
+          if-no-files-found: error
+          retention-days: 30
