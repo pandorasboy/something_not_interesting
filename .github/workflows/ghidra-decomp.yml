@@ -77,8 +77,8 @@ jobs:
         if: steps.input.outputs.ready == 'true'
         uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16210444111'
-          run-id: '48149707373'
+          artifact-ids: '16220482986'
+          run-id: '48154135393'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/gt403-baseline
           merge-multiple: true
@@ -104,7 +104,7 @@ jobs:
           assert (root/"functions/manifest.txt").read_text() == "sha256=594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52\nghidra=12.1.4\nimageBase=00100000\n"
           PY
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: Audit original unwind ranges and reconstruct candidate function bodies
+      - name: Audit all candidates and recover indirect control flow
         if: steps.restore.outputs.ready == 'true'
         env:
           GHIDRA_HEADLESS_MAXMEM: 5G
@@ -112,8 +112,8 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/gt403-project" "$RUNNER_TEMP/gt403-output"
           python3 decomp/tools/inventory.py "$RUNNER_TEMP/input/libgrowtopia.so" "$RUNNER_TEMP/gt403-output/symbols.tsv"
-          python3 decomp/tools/unwind_audit.py "$RUNNER_TEMP/input/libgrowtopia.so" "$RUNNER_TEMP/gt403-output" | tee -a "$GITHUB_STEP_SUMMARY"
-          timeout --signal=INT --kill-after=90s 300m "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/gt403-project" gt403 -import "$RUNNER_TEMP/input/libgrowtopia.so" -scriptPath "$GITHUB_WORKSPACE/decomp/tools" -postScript RecoverRanges.java "$RUNNER_TEMP/gt403-output"
+          python3 decomp/tools/audit_candidates.py "$RUNNER_TEMP/input/libgrowtopia.so" "$RUNNER_TEMP/gt403-output" | tee -a "$GITHUB_STEP_SUMMARY"
+          timeout --signal=INT --kill-after=90s 300m "$GHIDRA_HOME/support/analyzeHeadless" "$RUNNER_TEMP/gt403-project" gt403 -import "$RUNNER_TEMP/input/libgrowtopia.so" -scriptPath "$GITHUB_WORKSPACE/decomp/tools" -postScript RecoverControlFlow.java "$RUNNER_TEMP/gt403-output"
       - name: Optional independent ARM64 disassembly
         if: always() && steps.restore.outputs.ready == 'true'
         continue-on-error: true
@@ -167,14 +167,20 @@ jobs:
           from pathlib import Path
           import csv
           root=Path(sys.argv[1]).parent
-          p=root/"range-recovery/attempts.tsv"
-          assert p.is_file(), "No candidate recovery evidence; inspect logs"
+          p=root/"control-flow-recovery/attempts.tsv"
+          assert p.is_file(), "No control-flow recovery evidence; inspect logs"
           from collections import Counter
           rows=list(csv.DictReader(p.open(),delimiter="\t"))
           assert rows, "No candidate attempts recorded"
           counts=Counter(x["status"] for x in rows)
+          planned=sum(1 for _ in (root/"control-flow-targets.tsv").open())-1
+          assert len({x["entry"] for x in rows})==len(rows)
+          print(f"Control-flow targets attempted: {len(rows)}/{planned}")
           print("Baseline still incomplete; candidate output is not promoted.",dict(counts))
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"],"a") as f:
-              f.write("\n## Experimental range reconstruction (not validated C)\n\n")
-              for k,v in sorted(counts.items()):f.write(f"- {k}: {v}\n")
+              f.write("\n## Control-flow reconstruction (not validated C)\n\n")
+              f.write(f"Attempted: {len(rows)}/{planned}\\n\\n")
+              for k,v in sorted(counts.items()):f.write(f"- {k}: {v}\\n")
+              for x in rows:
+                  if int(x["verified_distinct_targets"]):f.write(f"- {x[\"entry\"]}: {x[\"verified_targets_in_decompiler_table\"]}/{x[\"verified_distinct_targets\"]} independently verified targets represented in decompiler table\\n")
           PY
