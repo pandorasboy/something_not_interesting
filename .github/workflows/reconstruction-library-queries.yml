@@ -1,0 +1,61 @@
+name: Library query semantic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/library_queries.py'
+      - 'decomp/reconstruction/include/gt403/library_queries.hpp'
+      - 'decomp/reconstruction/tests/library_queries.cpp'
+      - 'decomp/reconstruction/catalog/semantic-addresses.tsv'
+      - '.github/workflows/reconstruction-library-queries.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  predicates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16292745173'
+          run-id: '48316263345'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/queries-input/leaf
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16294342938'
+          run-id: '48321164968'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/queries-input/catalog
+          merge-multiple: true
+      - name: Capture guarded original library query cases
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/queries-venv"
+          "$RUNNER_TEMP/queries-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/queries-venv/bin/python" decomp/reconstruction/semantic/library_queries.py \
+            --leaf "$RUNNER_TEMP/queries-input/leaf" \
+            --catalog "$RUNNER_TEMP/queries-input/catalog" \
+            --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --out "$RUNNER_TEMP/queries-output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Replay captured native results against compiled C++
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include -I "$RUNNER_TEMP/queries-output" \
+            decomp/reconstruction/tests/library_queries.cpp -o "$RUNNER_TEMP/queries-test"
+          "$RUNNER_TEMP/queries-test" "$RUNNER_TEMP/queries-output/library-queries-fixtures.txt" \
+            | tee "$RUNNER_TEMP/queries-output/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-library-query-candidates
+          path: ${{ runner.temp }}/queries-output/
+          if-no-files-found: error
+          retention-days: 30
