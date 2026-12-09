@@ -574,8 +574,8 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None):
         r[31]=0
         r[32]=0x70000000
     assert len(r)==33 and r[31]==0
-    v=list(vectors) if vectors is not None else simd.seed_vectors(seed)
-    assert len(v)==32 and all(0<=x<=simd.VMASK for x in v)
+    vector_regs=list(vectors) if vectors is not None else simd.seed_vectors(seed)
+    assert len(vector_regs)==32 and all(0<=x<=simd.VMASK for x in vector_regs)
     mem = {}
     def reg(i):
         return 0 if i == 31 else r[i]
@@ -586,7 +586,7 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None):
         for a,b in sorted(mem.items()):
             h=((h^a)*1099511628211)&MASK
             h=((h^b)*1099511628211)&MASK
-        return r,h,len(mem),nzcv,v
+        return r,h,len(mem),nzcv,vector_regs
     while pc < len(ops):
         if not remaining:raise ExecutionBudgetExceeded(state())
         remaining-=1
@@ -624,7 +624,7 @@ def simulate(ops, seed, initial=None, nzcv=0, trace=None, vectors=None):
                 v |= mem.get(addr, (addr ^ (addr >> 8) ^ 0x5a) & 255) << (8 * j)
             return v
         if kind.startswith("v_"):
-            simd.execute(op,r,v,load_value,store_value,extended)
+            simd.execute(op,r,vector_regs,load_value,store_value,extended)
             continue
         if kind in ("writeback","pairwriteback"):
             if kind=="writeback":
@@ -984,6 +984,11 @@ def generate(data, out):
 
 def self_test():
     simd.self_test()
+    # Mixed integer/SIMD execution must retain independent vector state.
+    mixed,reason=decode_body([0x91000400,0x9e670000,0x9e660001,RET])
+    assert reason is None
+    result=simulate(mixed,0,[41]+[0]*17)
+    assert result[0][1]==42 and result[4][0]==42
     assert decode(0x320003e0) == ("const",0,0,1,32)
     assert decode(0x2a1f03e0) == ("move",0,31,0,32)
     assert decode(0xf9401000) == ("load",0,0,32,64)
