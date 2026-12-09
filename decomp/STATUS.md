@@ -466,3 +466,7 @@ Workflow 48353240069 passed diagnostic-only with artifact 16310175585 SHA-256 `a
 ### Acquire-load candidate support
 
 Added exact LDAR/LDAXR forms (8/16/32/64-bit) as single-threaded memory reads. `LDAXR` exclusive-monitor state and inter-thread acquire ordering are intentionally not modeled; STXR/STLXR remain unsupported and an explicit STXR negative fixture protects that boundary. Added an exact relocation-slot LDAXR provenance fixture. This may admit simple atomic reference-count reads but cannot establish concurrent or read-modify-write behavior. Leaf, calls, virtual and indirect workflows pending.
+
+### Acquire-load leaf extent outcome
+
+The first acquire-load leaf run 48355432395 passed generation, C++ build, independent Unicorn corpus replay, and compiled C++ replay, but correctly stopped at the retention gate because three newly admitted 16-byte leaf bodies use the new acquire-load opcode. They are `_ZSt13get_terminatev` (0x1778454, 0 complete native cases), `_ZSt14get_unexpectedv` (0x17784a0, 0), and `_ZSt15get_new_handlerv` (0x1778ab4, 2). All 9,987 previous rows remain unchanged; 90 earlier >256-byte additions remain; the new total is 10,080 leaf rows, 19,170 complete native/C++ comparisons, 123 budget prefixes. Retention now separately recognizes exact acquire-load bodies and verifies their exact case counts; catalog integration will validate all added rows, not only the extended-size subset. No leaf artifact is promoted until this retention rerun passes.
