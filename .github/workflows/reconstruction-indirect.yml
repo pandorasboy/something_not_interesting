@@ -4,6 +4,9 @@ on:
     branches: [decomp-4.03]
     paths:
       - 'decomp/reconstruction/indirect/**'
+      - 'decomp/reconstruction/leaf/**'
+      - 'decomp/reconstruction/calls/**'
+      - 'decomp/reconstruction/virtual/**'
       - '.github/workflows/reconstruction-indirect.yml'
   workflow_dispatch:
 permissions:
@@ -35,15 +38,15 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16300419281'
-          run-id: '48334428893'
+          artifact-ids: '16309185315'
+          run-id: '48352434168'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/indirect-input/previous
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16288926245'
-          run-id: '48311249872'
+          artifact-ids: '16308834562'
+          run-id: '48352980862'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/indirect-input/virtual
           merge-multiple: true

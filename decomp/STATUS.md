@@ -453,3 +453,7 @@ The first calls/immutable-data replay attempt exposed a tuple-construction typo 
 ### Closed-call TPIDR register state verified
 
 Calls workflow 48352434168 succeeded using the retained pre-expansion leaf dependency artifact 16300851094 and prior call artifact 16300419281. New calls artifact 16309185315 SHA-256 `966332c7628544af4bb24d5e8e9863902c9edfa92b8856222b4b9a430417ecf5`: 4,909 closed roots, 9,818 native/compiled cases, all 4,909 prior roots retained, 10,940 closure functions. No root or closure function in this batch reads TPIDR_EL0; the system register is nevertheless seeded and compared as part of all native/compiled call state. Guarded immutable FP replay 48352434421 also passed after correcting the TPIDR register-ID list. Virtual pass next uses the same retained baseline leaf set plus this new call artifact.
+
+### Conditional primary-vtable pass with explicit TPIDR state
+
+Virtual workflow 48352980862 passed with the retained baseline leaf artifact 16300851094, new closed-call artifact 16309185315, and catalog artifact 16305693216. Artifact 16308834562 SHA-256 `374656d8277216066e793e31e35d36611d296d0fd04f15c046962dd1fcd6db97`: 2,004 exact primary vtables, 2,450 exact-owner roots, 6 structurally closed roots, all 6 passed both native/compiled cases (12 cases), 11 closure functions. No virtual root contained MRS TPIDR_EL0; a dedicated decoder fixture proves an MRS to an unrelated register preserves the proven vtable-slot register. Indirect provenance scan next uses the same verified leaf/call/virtual inputs.

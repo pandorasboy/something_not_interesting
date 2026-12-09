@@ -32,7 +32,7 @@ def slots_for(image,starts):
     return slots
 
 # Explicit destination classes from the current reviewed decoders.
-GP_WRITES={"loads","logicimm","flagimm","flagreg","select","bitfield","madd","divide",
+GP_WRITES={"sysread","loads","logicimm","flagimm","flagreg","select","bitfield","madd","divide",
     "varshift","extended","unary","maddlong","mulhigh","insert","extract","v_extract",
     "fp_to_int","fp_to_int_round"}
 SIMD_ONLY={"v_const","v_dup_gp","v_dup_lane","v_gp","v_insert","v_lane","v_logic","v_not",
@@ -218,7 +218,7 @@ def generate(elf,leaf,previous,virtual,out):
     (out/"rejection-sites.json").write_text(json.dumps(diagnostics,indent=2)+"\n")
     accepted=[];skips=collections.Counter()
     with (out/"indirect-fixtures.txt").open("w") as f:
-        f.write("gt403-call-fixtures-v3\n")
+        f.write("gt403-call-fixtures-v4\n")
         for va in sorted(pending):
             cases=[]
             for seed in (0,1):
@@ -251,6 +251,10 @@ def self_test():
     # adrp x8, 0x1000; ldr x8,[x8,#8]; br x8
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0xd61f0100],slots,{0x2000:target})
     assert reason is None and row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
+    # An unrelated MRS destination must not destroy the relocation proof in x8.
+    row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0xd53bd049,0xd61f0100],slots,{0x2000:target})
+    assert reason is None and row["ops"][2]==("sysread",9,33,0,64)
+    assert row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
     assert decode_root(0x1000,[0x90000008,0xf9400508,0xd2800008,0xd61f0100],slots,{0x2000:target})[1]=="unproven_indirect_register"
     assert decode_root(0x1000,[0x90000008,0xf9400508,0xd61f0100],{}, {0x2000:target})[1]=="unproven_indirect_register"
 
