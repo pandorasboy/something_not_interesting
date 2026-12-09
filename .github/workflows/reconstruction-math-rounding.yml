@@ -43,7 +43,7 @@ jobs:
             --artifact "$RUNNER_TEMP/math-rounding-input/calls" \
             --catalog "$RUNNER_TEMP/math-rounding-input/catalog" \
             --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
-            --out "$RUNNER_TEMP/math-rounding-output" | tee -a "$GITHUB_STEP_SUMMARY"
+            --verify-promoted --out "$RUNNER_TEMP/math-rounding-output" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Replay captured native results against compiled C++
         run: |
           set -euo pipefail

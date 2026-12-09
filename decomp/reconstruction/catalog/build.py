@@ -219,12 +219,14 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     sem_records=disk_tsv(semantic)
     semantic_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in sem_records}
     assert len(sem_records)==len(semantic_rows) and set(semantic_rows)<=set(native)
-    library_prefixes=("PointerIteratorModel::","NodeLinksModel::","TreeHeaderModel::","VectorSpanModel::","NonOwningHelperModel::","LibraryQueryModel::")
+    library_prefixes=("PointerIteratorModel::","NodeLinksModel::","TreeHeaderModel::","VectorSpanModel::","NonOwningHelperModel::","LibraryQueryModel::","LibraryStateModel::")
     library_models={a for a,r in semantic_rows.items() if r["model"].startswith(library_prefixes)}
     nonowning_models={a for a,r in semantic_rows.items() if r["model"].startswith("NonOwningHelperModel::")}
     assert nonowning_models<=set(leaf_rows) and all(oracle[a]==2 for a in nonowning_models)
     library_queries={a for a,r in semantic_rows.items() if r["model"].startswith("LibraryQueryModel::")}
     assert library_queries<=set(leaf_rows) and all(oracle[a]==2 for a in library_queries)
+    library_state_models={a for a,r in semantic_rows.items() if r["model"].startswith("LibraryStateModel::")}
+    assert library_state_models<=set(leaf_rows) and all(oracle[a]==2 for a in library_state_models)
     avatar_models={a for a,r in semantic_rows.items() if r["model"].startswith("AvatarPropertyModel::")}
     assert avatar_models<=set(leaf_rows) and all(oracle[a]==2 for a in avatar_models)
     matrix_models={a for a,r in semantic_rows.items() if r["model"].startswith("MatrixModel<")}
@@ -239,6 +241,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     assert item_id_models<=set(leaf_rows) and all(oracle[a]==2 for a in item_id_models)
     font_particle_models={a for a,r in semantic_rows.items() if r["model"].startswith(("FontLineHeightModel::","ParticleModel::"))}
     assert font_particle_models<=set(call_rows) and all(oracle[a]==2 and call_guarded_fp[a] for a in font_particle_models)
+    math_rounding_models={a for a,r in semantic_rows.items() if r["model"].startswith("MathRoundingModel::")}
+    assert math_rounding_models<=set(call_rows) and all(oracle[a]==2 and call_guarded_fp[a] for a in math_rounding_models)
     vector_query_models={a for a,r in semantic_rows.items() if r["model"].startswith("VectorQueryModel::")}
     assert vector_query_models<=set(leaf_rows)|set(call_rows)
     assert all(oracle[a]==2 and (a in leaf_rows or call_guarded_fp[a]) for a in vector_query_models)
@@ -327,7 +331,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "immutable_elf_data_verified":int(a in immutable_data) if a in leaf_rows else "",
             "immutable_elf_data_read_bytes":immutable_data.get(a,""),
             "semantic_model":sem.get("model",""),
-            "semantic_kind":"standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "other_named_semantic_model" if sem else "",
+            "semantic_kind":"standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
             "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
             "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
@@ -409,6 +413,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "other_named_semantic_models":len(semantic_rows)-len(library_models),
         "nonowning_library_helper_models":len(nonowning_models),
         "library_query_models":len(library_queries),
+        "library_state_models":len(library_state_models),
+        "guarded_math_rounding_models":len(math_rounding_models),
         "avatar_render_property_models":len(avatar_models),
         "typed_matrix_models":len(matrix_models),
         "immutable_property_models":len(immutable_property_models),

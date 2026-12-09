@@ -196,3 +196,7 @@ The independent `semantic/core_fields.py` read/write passes generate named `core
 ## Vector query semantics
 
 `gt403/vector_queries.hpp` reconstructs CL_Vec3/4 raw unsigned-index address calculations and CL_Vec2/3/4 equal/not-equal queries. Exact native shape matching proves observed component widths, offsets and short-circuit structure; targeted original native execution tests every instruction and compares return words and read sets. Guarded FP equality treats signed zero as equal and rejects other exceptional values; address calculation alone does not establish a safe array index or native class layout.
+
+## Math rounding and library word-state models
+
+`gt403/math_rounding.hpp` preserves the reviewed GetFract and ModNearestInt arithmetic stages and incoming/cumulative IXC on the ordinary guarded FP domain. `gt403/library_state.hpp` preserves raw JobAsyncWait Step copy and deque iterator copy/zero field effects, including paired loads before stores. Independent original-byte native fixtures and compiled comparisons establish the tested domain only; no ownership, lifetime or ABI equivalence is inferred.
