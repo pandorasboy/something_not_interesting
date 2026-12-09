@@ -279,6 +279,7 @@ def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False):
     spills={}
     ops=[];used={};targets=set();sites=0
     slots_valid=True
+    pending_merges=collections.defaultdict(list)
     def fail(reason,**details):
         if diagnostic is not None:
             diagnostic.update(reason=reason,instruction_va=pc,word=f"{w:08x}",
@@ -381,6 +382,15 @@ def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False):
             known.clear();known[31]=("number",0);spills.clear();slots_valid=False
     for i,w in enumerate(words):
         pc=va+i*4
+        incoming=pending_merges.pop(i,[])
+        if incoming:
+            states=[(known,spills,slots_valid)]+incoming
+            first_known,first_spills,_=states[0]
+            known={reg:value for reg,value in first_known.items()
+                if all(state[0].get(reg)==value for state in states[1:])}
+            spills={address:value for address,value in first_spills.items()
+                if all(state[1].get(address)==value for state in states[1:])}
+            slots_valid=all(state[2] for state in states)
         key=w&0xfffffc1f
         if key in (0xd61f0000,0xd63f0000):
             reg=(w>>5)&31
@@ -410,63 +420,13 @@ def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False):
             if op is None:return fail("unsupported_word")
             kind,rd,rn,imm,width,*extra=op
             if kind in lift.BRANCHES:
-                # Acyclic forward branches are safe only when every skipped
-                # instruction cannot create GP, relocation, or spill provenance.
-                # Sequentially applying skipped invalidations is a conservative merge.
+                # Record the taken-edge state and merge it with the linear
+                # fall-through state when the target instruction is reached.
+                # Only facts identical on every incoming path survive.
                 target_index=i+imm
                 if target_index<=i or target_index>=len(words):
                     return fail("nonlinear_root",target_index=target_index)
-                for j in range(i+1,target_index):
-                    skipped=words[j]
-                    if skipped&0xfc000000==0x14000000:
-                        skip_target=va+j*4+4*lift.sign_value(skipped&0x3ffffff,26)
-                        if not va<=skip_target<va+len(words)*4:
-                            return fail("branch_skips_external_tail",skip_index=j,skip_target_va=skip_target)
-                    # Merge the fall-through path on private state. Closed
-                    # calls are permitted, but their register/spill effects
-                    # are conservatively invalidated before later skipped ops.
-                    saved_known,saved_spills,saved_slots_valid=known,spills,slots_valid
-                    known=known.copy();spills=spills.copy()
-                    before_known,before_spills=known.copy(),spills.copy()
-                    produced_registers={};produced_spills={}
-                    try:
-                        if skipped&0xfc000000==0x94000000:
-                            call_target=va+j*4+4*lift.sign_value(skipped&0x3ffffff,26)
-                            if va<=call_target<va+len(words)*4:
-                                return fail("branch_skips_internal_call",skip_index=j,skip_target_va=call_target)
-                            if call_target not in available and not allow_unclosed:
-                                return fail("branch_skips_unclosed_call",skip_index=j,skip_target_va=call_target)
-                            after_call()
-                            continue
-                        indirect_key=skipped&0xfffffc1f
-                        if indirect_key==0xd63f0000:
-                            call_register=(skipped>>5)&31
-                            call_value=known.get(call_register)
-                            if call_register>=30 or call_value is None or call_value[0]!="slot":
-                                return fail("branch_skips_unproven_indirect_call",skip_index=j,register=call_register)
-                            call_binding=slots.get(call_value[1])
-                            if call_binding is None or (
-                                call_binding["target_va"] not in available and not allow_unclosed):
-                                return fail("branch_skips_unclosed_indirect_call",skip_index=j,register=call_register,
-                                    binding=call_binding)
-                            after_call()
-                            continue
-                        if indirect_key==0xd61f0000:
-                            return fail("branch_skips_indirect_tail",skip_index=j,skip_word=f"{skipped:08x}")
-                        skipped_op=lift.decode(skipped)
-                        if skipped_op is None:skipped_op=fp.decode(skipped)
-                        if skipped_op is None:
-                            return fail("branch_skips_unsupported_instruction",skip_index=j,skip_word=f"{skipped:08x}")
-                        transfer(skipped_op,va+j*4)
-                        produced_registers={str(reg):value for reg,value in known.items()
-                            if value is not None and before_known.get(reg)!=value}
-                        produced_spills={str(address):value for address,value in spills.items()
-                            if before_spills.get(address)!=value}
-                    finally:
-                        known,spills,slots_valid=saved_known,saved_spills,saved_slots_valid
-                    if produced_registers or produced_spills:
-                        return fail("branch_skips_provenance_producer",skip_index=j,skip_word=f"{skipped:08x}",
-                            created_registers=produced_registers,created_spills=produced_spills)
+                pending_merges[target_index].append((known.copy(),spills.copy(),slots_valid))
             transfer(op,pc)
         ops.append(op)
         if op[0] in TERMINALS and i!=len(words)-1:return fail("early_terminal")
