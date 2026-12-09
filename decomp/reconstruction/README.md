@@ -192,3 +192,7 @@ The independent `semantic/core_fields.py` read/write passes generate named `core
 ## Guarded font/particle field methods
 
 `gt403/font_particle.hpp` reconstructs the six reviewed `RTFont::GetLineHeight` and `L_Particle` sizing/rotation methods against explicit byte-access contracts. The independent native replay varies signed field values, distinct float argument words and incoming IXC; compiled C++ checks all fixture bytes, read/write sets, return channel and exact FP status. Finite normal/zero successful domain only; native object layout and ABI are not asserted.
+
+## Vector query semantics
+
+`gt403/vector_queries.hpp` reconstructs CL_Vec3/4 raw unsigned-index address calculations and CL_Vec2/3/4 equal/not-equal queries. Exact native shape matching proves observed component widths, offsets and short-circuit structure; targeted original native execution tests every instruction and compares return words and read sets. Guarded FP equality treats signed zero as equal and rejects other exceptional values; address calculation alone does not establish a safe array index or native class layout.

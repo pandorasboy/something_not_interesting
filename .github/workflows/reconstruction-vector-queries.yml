@@ -51,7 +51,7 @@ jobs:
             --artifact "$RUNNER_TEMP/vector-queries-input/calls" \
             --catalog "$RUNNER_TEMP/vector-queries-input/catalog" \
             --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
-            --out "$RUNNER_TEMP/vector-queries-output" | tee -a "$GITHUB_STEP_SUMMARY"
+            --verify-promoted --out "$RUNNER_TEMP/vector-queries-output" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Replay captured native results against compiled C++
         run: |
           set -euo pipefail
