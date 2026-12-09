@@ -40,7 +40,7 @@ def classify(name,ops):
                 if a is not None and a==b:value=a
         if value is not None and value>0:return "allocator_max_size",value
     owner=split_owner(name,"std::_Select1st")
-    if owner and owner[1].startswith("std::pair<") and owner[2]==f"operator()({owner[1]} const&) const" and ops==P16+(ARG_SPILL,("load",0,32,0,64))+E16:
+    if owner and owner[1].startswith("std::pair<") and owner[2]==f"operator()({owner[1].strip()} const&) const" and ops==P16+(ARG_SPILL,("load",0,32,0,64))+E16:
         return "pair_first_reference",0
     if re.fullmatch(r"boost::detail::sp_counted_impl_\w+<.+>::(?:get_deleter\(std::type_info const&\)|get_local_deleter\(std::type_info const&\)|get_untyped_deleter\(\))",name) and ops==(("move",0,31,0,64),RET):
         return "null_deleter_query",0
