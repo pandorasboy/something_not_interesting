@@ -591,8 +591,9 @@ def static_image_accesses(va,row,image):
                 registers[register]=("address",target_va)
                 return
         if mode=="read" and register is not None and size==8:
-            symbols_at=[symbol for symbol in image.symbols if symbol["va"]==address and symbol["size"]==8
-                and symbol["section"] not in (0,0xfff1,0xfff2) and (symbol["info"]&15)!=2]
+            symbols_at=[symbol for symbol in image.symbols_by_va.get(address,[])
+                if symbol["size"]==8 and symbol["section"] not in (0,0xfff1,0xfff2)
+                and (symbol["info"]&15)!=2]
             names={symbol["name"] for symbol in symbols_at}
             pointer_name=any(name.startswith("g_p") or "s_instance" in name for name in names)
             if len(names)==1 and (pointer_name or next_base_use):
@@ -1002,6 +1003,8 @@ def generate(elf,leaf,previous,virtual,out):
     data=elf.read_bytes()
     if hashlib.sha256(data).hexdigest()!=lift.SHA:raise ValueError("ELF SHA-256 mismatch")
     image=Image(data)
+    image.symbols_by_va=collections.defaultdict(list)
+    for symbol in image.symbols:image.symbols_by_va[symbol["va"]].append(symbol)
     text,symbols=lift.read_elf(data)
     sections=elf_sections(data)
     executable_sections=[section for section in sections if section["type"]==1 and section["flags"]&4 and section["size"]]
