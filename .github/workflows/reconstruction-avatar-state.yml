@@ -1,0 +1,61 @@
+name: Avatar state semantic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/avatar_state.py'
+      - 'decomp/reconstruction/include/gt403/avatar_state.hpp'
+      - 'decomp/reconstruction/tests/avatar_state.cpp'
+      - 'decomp/reconstruction/catalog/semantic-addresses.tsv'
+      - '.github/workflows/reconstruction-avatar-state.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  predicates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16300851094'
+          run-id: '48334721725'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/avatar-state-input/leaf
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16302955281'
+          run-id: '48337592285'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/avatar-state-input/catalog
+          merge-multiple: true
+      - name: Capture original Avatar state effects
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/avatar-state-venv"
+          "$RUNNER_TEMP/avatar-state-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/avatar-state-venv/bin/python" decomp/reconstruction/semantic/avatar_state.py \
+            --leaf "$RUNNER_TEMP/avatar-state-input/leaf" \
+            --catalog "$RUNNER_TEMP/avatar-state-input/catalog" \
+            --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --out "$RUNNER_TEMP/avatar-state-output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Replay captured native results against compiled C++
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include -I "$RUNNER_TEMP/avatar-state-output" \
+            decomp/reconstruction/tests/avatar_state.cpp -o "$RUNNER_TEMP/avatar-state-test"
+          "$RUNNER_TEMP/avatar-state-test" "$RUNNER_TEMP/avatar-state-output/avatar-state-fixtures.txt" \
+            | tee "$RUNNER_TEMP/avatar-state-output/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-avatar-state-candidates
+          path: ${{ runner.temp }}/avatar-state-output/
+          if-no-files-found: error
+          retention-days: 30
