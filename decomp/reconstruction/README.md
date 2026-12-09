@@ -184,3 +184,7 @@ The independent `semantic/core_fields.py` read/write passes generate named `core
 ## Typed ItemInfo scalar ID predicates
 
 `gt403/item_id_predicates.hpp` contains 13 named C++17 predicates from reviewed complete original ItemInfo integer methods. Exact 32-bit modular range/parity/set behavior is preserved. The independent original-native test captures every low 16-bit input and ten other 32-bit bit patterns, then compiled C++ checks all results. This establishes no native ItemInfo object layout, signed declaration, or replacement ABI. See STATUS.md for evidence and exact manifest gate.
+
+## Library query and RTTI evidence
+
+`gt403/library_queries.hpp` models non-owning exact return contracts from allocator max_size, pair-first reference, Boost null-deleter query, nonnull stored-pointer and allocator comparison bodies. Independently replayed four native cases per entry, including null and high-bit pointer words. No inferred allocator element size or actual pointer validity. `elf_data/type_layout.py` and `elf_data/rtti_paths.py` preserve exact RTTI relocations, nonvirtual base paths and secondary address-point observations; these are static evidence, not complete class layouts or exhaustive dynamic dispatch sets. See STATUS.md for pinned artifacts, test results and counts.
