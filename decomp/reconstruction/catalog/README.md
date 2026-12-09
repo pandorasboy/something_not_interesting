@@ -14,3 +14,9 @@ Outputs:
 - catalog-summary.json: exact counts and deduplicated model overlap; never a source-equivalence percentage.
 
 Source generation and semantic reconstruction use separate counts. Original artifacts are immutable. The workflow never uploads the original ELF or a Ghidra database. Artifact IDs are deliberately pinned to known runs; update them only after verification. Save durable copies before the Actions retention period expires.
+
+## Automated reconstruction triage
+
+The inventory pass examines every native catalog entry, using exact nonoverlapping dynamic-symbol extents when the hash-verified ELF is available. It produces `automation-inventory.tsv` (instruction family counts, unsupported encoding families, branches, dependency metrics, symbol-spelling hints and recommended reconstruction route), `bulk-patterns.tsv` (exact identical whitelist-accepted bodies and their individual addresses), and `automation-summary.json`. Identical instruction words are only a candidate for shared implementation, not proof of equal source types or ABI. Unnamed entries and disputed extents remain separate. No Ghidra rerun or automatic semantic promotion.
+
+The previous catalog (artifact 16274605097) was classified locally in catalog-only mode: 55,038 native entries lacked either model, including 45,586 defined dynamic starts. The 9,452 entries without dynamic extents require boundary/type review. Of the remainder, 35,947 have extents of at most 256 bytes; 7,838 have extents 257–1024 bytes and 1,801 exceed 1024. Symbol spelling identifies candidate constructors, destructors, operators, and accessors; these are hints, not verified declarations. The runner's exact ELF classification provides the instruction-level breakdown.

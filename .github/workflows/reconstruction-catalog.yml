@@ -42,8 +42,8 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          artifact-ids: '16264696874'
-          run-id: '48265357196'
+          artifact-ids: '16275101275'
+          run-id: '48287625049'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/leaf
           merge-multiple: true
@@ -71,6 +71,13 @@ jobs:
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Classify whole native inventory for automated batches
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/catalog/inventory.py \
+            --catalog "$RUNNER_TEMP/native-catalog" \
+            --out "$RUNNER_TEMP/native-catalog" \
+            --elf "$RUNNER_TEMP/catalog-input/libgrowtopia.so" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Preserve catalog and bounded assembly evidence
         if: always()
         uses: actions/upload-artifact@v4
