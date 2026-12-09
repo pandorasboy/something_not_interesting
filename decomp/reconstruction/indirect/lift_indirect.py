@@ -341,9 +341,51 @@ def decode_root(va,words,slots,available,diagnostic=None,allow_unclosed=False):
         elif kind=="keep":
             old=known.get(rd)
             setreg(rd,("number",((old[1]&~(65535<<extra[0]))|imm)&((1<<width)-1)) if old and old[0]=="number" else None)
-        elif kind=="regop" and extra[0] in ("add","sub") and extra[1:]==[0,0]:
-            other=known.get(imm)
-            setreg(rd,shift(known.get(rn),other[1] if extra[0]=="add" else -other[1],width) if other and other[0]=="number" else None)
+        elif kind in ("regop","flagreg"):
+            name,shift_kind,amount=extra
+            left=known.get(rn);right=known.get(imm)
+            shifted=(lift.shift_value(right[1],width,shift_kind,amount)
+                if right and right[0]=="number" else None)
+            if left and left[0]=="number" and shifted is not None:
+                setreg(rd,("number",lift.logic(name,left[1],shifted)&((1<<width)-1)))
+            elif width==64 and name in ("add","sub") and left and left[0] in ("image","stack") and shifted is not None:
+                delta=lift.sign_value(shifted,width)
+                setreg(rd,shift(left,delta if name=="add" else -delta,width))
+            else:setreg(rd,None)
+        elif kind=="extended":
+            name,flags,option,amount=extra
+            base=known.get(rn);other=known.get(imm)
+            if name in ("add","sub") and other and other[0]=="number":
+                raw=lift.extended(other[1],option,amount)
+                delta=lift.sign_value(raw,64) if option&4 else raw
+                if base and base[0]=="number":
+                    result=lift.logic(name,base[1],delta)&((1<<width)-1)
+                    setreg(rd,("number",result))
+                elif width==64 and base and base[0] in ("image","stack"):
+                    setreg(rd,shift(base,delta if name=="add" else -delta,width))
+                else:setreg(rd,None)
+            else:setreg(rd,None)
+        elif kind=="flagimm":
+            name=extra[0];base=known.get(rn)
+            if base and base[0]=="number":
+                setreg(rd,("number",lift.logic(name,base[1],imm)&((1<<width)-1)))
+            elif width==64 and name in ("add","sub") and base and base[0] in ("image","stack"):
+                setreg(rd,shift(base,imm if name=="add" else -imm,width))
+            else:setreg(rd,None)
+        elif kind=="select":
+            if extra[1]==0 and known.get(rn)==known.get(imm):
+                setreg(rd,known.get(rn))
+            else:setreg(rd,None)
+        elif kind=="madd":
+            left=known.get(rn);right=known.get(imm);acc=known.get(extra[0])
+            if acc is not None and ((left and left[0]=="number" and left[1]==0)
+                    or (right and right[0]=="number" and right[1]==0)):
+                setreg(rd,acc)
+            elif left and right and acc and left[0]==right[0]==acc[0]=="number":
+                product=left[1]*right[1]
+                result=acc[1]+(-product if extra[1] else product)
+                setreg(rd,("number",result&((1<<width)-1)))
+            else:setreg(rd,None)
         elif kind=="acquireload":memory("load",rd,rn,imm,extra[0])
         elif kind=="exclusive_store":
             store(known.get(rn),0,width,known.get(imm))
@@ -1096,6 +1138,17 @@ def self_test():
     assert reason is None and row["ops"][2]==("sysread",9,33,0,64)
     assert row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
     assert decode_root(0x1000,[0x90000008,0xf9400508,0xd2800008,0xd61f0100],slots,{0x2000:target})[1]=="unproven_indirect_register"
+    # Affine register arithmetic and flag-setting immediate arithmetic retain
+    # image provenance only when the offset is statically known.
+    affine_words=[0x90000008,0xd280004a,0x8b0a0909,0xf9400129,0xd61f0120]
+    row,reason=decode_root(0x1000,affine_words,slots,{0x2000:target})
+    assert reason is None and row["ops"][-1]==("indirect_tail",9,0,0x2000,64),reason
+    extended_words=[0x90000008,0xd280004a,0x8b2a4909,0xf9400129,0xd61f0120]
+    row,reason=decode_root(0x1000,extended_words,slots,{0x2000:target})
+    assert reason is None and row["ops"][-1]==("indirect_tail",9,0,0x2000,64),reason
+    flagimm_words=[0x90000008,0xb1002109,0xf9400129,0xd61f0120]
+    row,reason=decode_root(0x1000,flagimm_words,slots,{0x2000:target})
+    assert reason is None and row["ops"][-1]==("indirect_tail",9,0,0x2000,64),reason
     assert decode_root(0x1000,[0x90000008,0xf9400508,0xd61f0100],{}, {0x2000:target})[1]=="unproven_indirect_register"
     # TBZ x0,#0,+8 skips a NOP on one input; x8's relocation proof survives.
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd503201f,0xd61f0100],slots,{0x2000:target})
