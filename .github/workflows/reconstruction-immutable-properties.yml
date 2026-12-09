@@ -1,0 +1,67 @@
+name: Immutable property semantic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/catalog/semantic-addresses.tsv'
+      - 'decomp/reconstruction/semantic/immutable_properties.py'
+      - 'decomp/reconstruction/include/gt403/immutable_properties.hpp'
+      - 'decomp/reconstruction/tests/immutable_properties.cpp'
+      - '.github/workflows/reconstruction-immutable-properties.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  properties:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16282161587'
+          run-id: '48298697199'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/immutable-input/leaf
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16287907113'
+          run-id: '48309832173'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/immutable-input/data
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16288991821'
+          run-id: '48311922935'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/immutable-input/catalog
+          merge-multiple: true
+      - name: Recover named properties from original immutable data
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/semantic/immutable_properties.py \
+            --leaf "$RUNNER_TEMP/immutable-input/leaf" \
+            --data "$RUNNER_TEMP/immutable-input/data" \
+            --catalog "$RUNNER_TEMP/immutable-input/catalog" \
+            --manifest decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --out "$RUNNER_TEMP/immutable-output" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile C++ properties and replay captured original native results
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include -I "$RUNNER_TEMP/immutable-output" \
+            decomp/reconstruction/tests/immutable_properties.cpp -o "$RUNNER_TEMP/immutable-tests"
+          "$RUNNER_TEMP/immutable-tests" "$RUNNER_TEMP/immutable-output/immutable-properties-fixtures.txt" \
+            | tee "$RUNNER_TEMP/immutable-output/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-immutable-property-candidates
+          path: ${{ runner.temp }}/immutable-output/
+          if-no-files-found: error
+          retention-days: 30
