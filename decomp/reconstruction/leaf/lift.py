@@ -265,6 +265,8 @@ def decode(word):
 BRANCHES = {"branch", "comparebranch", "testbranch", "flagbranch"}
 
 EXECUTION_BUDGET = 512
+# Up to 256 original instructions; retain the existing 512-step loop bound.
+MAX_LEAF_EXTENT = 1024
 CODE_BIAS = 0x40000000
 PC_OPERATIONS = {"pcaddr","pcload"}
 
@@ -346,7 +348,7 @@ def select(data):
             reasons["alias_extent_conflict"] += 1
             continue
         size = sizes.pop()
-        if size < 4 or size > 256 or size % 4 or va % 4:
+        if size < 4 or size > MAX_LEAF_EXTENT or size % 4 or va % 4:
             reasons["outside_small_aligned_extent"] += 1
             continue
         if not (text[3] <= va and va + size <= text[3] + text[5]):
@@ -974,6 +976,8 @@ def generate(data, out):
     report["simd_models"]=sum(any(op[0].startswith("v_") for op in row["ops"]) for row in rows)
     report["pc_relative_models"]=sum(has_pc_relative(row["ops"]) for row in rows)
     report["execution_budget"]=EXECUTION_BUDGET
+    report["max_extent_bytes"]=MAX_LEAF_EXTENT
+    report["roots_over_256_bytes"]=sum(row["size"]>256 for row in rows)
     report["generated_budget_exhaustions"]=0
     report["classification"] = "machine_effect_model_not_native_cpp_ABI_or_differential_validation"
     header = HEADER

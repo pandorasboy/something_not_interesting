@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   lift:
     runs-on: ubuntu-24.04
@@ -25,6 +26,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/leaf-input"
           curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/leaf-input/libgrowtopia.so"
           echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/leaf-input/libgrowtopia.so" | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16300851094'
+          run-id: '48334721725'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/leaf-previous
+          merge-multiple: true
       - name: Lift exact supported leaf functions
         run: |
           set -euo pipefail
@@ -49,6 +57,12 @@ jobs:
             "$RUNNER_TEMP/leaf-build/libgt403_leaf.a" -o "$RUNNER_TEMP/native-leaf-tests"
           "$RUNNER_TEMP/native-leaf-tests" "$RUNNER_TEMP/leaf-source/native-fixtures.txt" \
             | tee "$RUNNER_TEMP/leaf-source/native-cpp-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify all previous leaf records and native outcomes are retained
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/leaf/retention.py \
+            --previous "$RUNNER_TEMP/leaf-previous" --current "$RUNNER_TEMP/leaf-source" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Preserve generated source even if build fails
         if: always()
         uses: actions/upload-artifact@v4
