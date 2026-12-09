@@ -39,8 +39,6 @@ SIMD_ONLY={"v_const","v_dup_gp","v_dup_lane","v_gp","v_insert","v_lane","v_logic
     "v_scalar","v_multiply","v_narrow","v_wide_arithmetic","v_widen",
     "fp_bin","fp_ccmp","fp_cmp","fp_convert","fp_fma","fp_indexed","fp_lane_to_int",
     "fp_lane_to_int_round","fp_lane_from_int","fp_resize","fp_round","fp_select","fp_sqrt"}
-# In skipped forward-branch blocks these ops cannot manufacture GP/relocation/spill provenance.
-PROVENANCE_NONCREATING=(GP_WRITES | (SIMD_ONLY-{"fp_lane_to_int","fp_lane_to_int_round"}) | {"nop","ccmp"})
 
 def decode_root(va,words,slots,available,diagnostic=None):
     known={31:("number",0),32:("stack",0)}
@@ -96,6 +94,52 @@ def decode_root(va,words,slots,available,diagnostic=None):
         nonlocal slots_valid
         # The callee has not been proved to preserve registers or memory.
         known.clear();known[31]=("number",0);spills.clear();slots_valid=False
+    def transfer(op,instruction_pc):
+        kind,rd,rn,imm,width,*extra=op
+        if kind=="pcaddr":setreg(rd,("image",((instruction_pc&~4095) if extra[0] else instruction_pc)+imm))
+        elif kind in ("add","sub","move"):
+            value=known.get(rn)
+            if kind=="move":setreg(rd,value if width==64 else shift(value,0,width))
+            else:setreg(rd,shift(value,imm if kind=="add" else -imm,width))
+        elif kind=="const":setreg(rd,("number",imm))
+        elif kind=="keep":
+            old=known.get(rd)
+            setreg(rd,("number",((old[1]&~(65535<<extra[0]))|imm)&((1<<width)-1)) if old and old[0]=="number" else None)
+        elif kind=="regop" and extra[0] in ("add","sub") and extra[1:]==[0,0]:
+            other=known.get(imm)
+            setreg(rd,shift(known.get(rn),other[1] if extra[0]=="add" else -other[1],width) if other and other[0]=="number" else None)
+        elif kind=="acquireload":memory("load",rd,rn,imm,extra[0])
+        elif kind in ("load","store","loadpair","storepair"):
+            memory(kind,rd,rn,imm,width,extra[0] if extra else None)
+        elif kind in ("writeback","pairwriteback"):
+            if kind=="writeback":mode,pre=extra;rt2=None
+            else:rt2,mode,pre=extra
+            memory(mode,rd,rn,imm if pre else 0,width,rt2,imm)
+        elif kind=="pcload":
+            if not extra[1]:setreg(rd,load(("image",instruction_pc),imm,width) if not extra[0] else None)
+        elif kind=="indexed":
+            mode,bits,option,amount=extra
+            index=known.get(imm)
+            if index and index[0]=="number" and mode!="loads":
+                offset=lift.sign_value(lift.extended(index[1],option,amount),64)
+                memory(mode,rd,rn,offset,bits)
+            elif mode=="store":store(None,0,bits)
+            else:setreg(rd,None)
+        elif kind=="v_mem":
+            reading,mode,rt2,option,amount=extra
+            base=known.get(rn)
+            if not reading:
+                if mode==2:store(None,0,width)
+                else:
+                    offset=0 if mode==1 else imm
+                    store(base,offset,width)
+                    if rt2>=0:store(base,offset+width//8,width)
+            if mode in (1,3):setreg(rn,shift(base,imm,64))
+        elif kind in GP_WRITES or kind=="regop":setreg(rd,None)
+        elif kind in SIMD_ONLY or kind in ("nop","return","ccmp") or kind in lift.BRANCHES:pass
+        else:
+            # Unknown future decoder class: no preserved proof.
+            known.clear();known[31]=("number",0);spills.clear();slots_valid=False
     for i,w in enumerate(words):
         pc=va+i*4
         key=w&0xfffffc1f
@@ -142,54 +186,28 @@ def decode_root(va,words,slots,available,diagnostic=None):
                             return fail("branch_skips_external_tail",skip_index=j,skip_target_va=skip_target)
                     skipped_op=lift.decode(skipped)
                     if skipped_op is None:skipped_op=fp.decode(skipped)
-                    if skipped_op is None or (skipped_op[0] not in PROVENANCE_NONCREATING and skipped_op[0] not in lift.BRANCHES):
-                        return fail("branch_skips_provenance_producer",skip_index=j,skip_word=f"{skipped:08x}")
-            if kind=="pcaddr":setreg(rd,("image",((pc&~4095) if extra[0] else pc)+imm))
-            elif kind in ("add","sub","move"):
-                value=known.get(rn)
-                if kind=="move":
-                    setreg(rd,value if width==64 else shift(value,0,width))
-                else:setreg(rd,shift(value,imm if kind=="add" else -imm,width))
-            elif kind=="const":setreg(rd,("number",imm))
-            elif kind=="keep":
-                old=known.get(rd)
-                setreg(rd,("number",((old[1]&~(65535<<extra[0]))|imm)&((1<<width)-1)) if old and old[0]=="number" else None)
-            elif kind=="regop" and extra[0] in ("add","sub") and extra[1:]==[0,0]:
-                other=known.get(imm)
-                setreg(rd,shift(known.get(rn),other[1] if extra[0]=="add" else -other[1],width) if other and other[0]=="number" else None)
-            elif kind=="acquireload":
-                memory("load",rd,rn,imm,extra[0])
-            elif kind in ("load","store","loadpair","storepair"):
-                memory(kind,rd,rn,imm,width,extra[0] if extra else None)
-            elif kind in ("writeback","pairwriteback"):
-                if kind=="writeback":mode,pre=extra;rt2=None
-                else:rt2,mode,pre=extra
-                memory(mode,rd,rn,imm if pre else 0,width,rt2,imm)
-            elif kind=="pcload":
-                if not extra[1]:setreg(rd,load(("image",pc),imm,width) if not extra[0] else None)
-            elif kind=="indexed":
-                mode,bits,option,amount=extra
-                index=known.get(imm)
-                if index and index[0]=="number" and mode!="loads":
-                    offset=lift.sign_value(lift.extended(index[1],option,amount),64)
-                    memory(mode,rd,rn,offset,bits)
-                elif mode=="store":store(None,0,bits)
-                else:setreg(rd,None)
-            elif kind=="v_mem":
-                reading,mode,rt2,option,amount=extra
-                base=known.get(rn)
-                if not reading:
-                    if mode==2:store(None,0,width)
-                    else:
-                        offset=0 if mode==1 else imm
-                        store(base,offset,width)
-                        if rt2>=0:store(base,offset+width//8,width)
-                if mode in (1,3):setreg(rn,shift(base,imm,64))
-            elif kind in GP_WRITES or kind=="regop":setreg(rd,None)
-            elif kind in SIMD_ONLY or kind in ("nop","return","ccmp") or kind in lift.BRANCHES:pass
-            else:
-                # Unknown future decoder class: no preserved proof.
-                known.clear();known[31]=("number",0);spills.clear();slots_valid=False
+                    if skipped_op is None:
+                        return fail("branch_skips_unsupported_instruction",skip_index=j,skip_word=f"{skipped:08x}")
+                    # Simulate the fall-through block on a private copy. New
+                    # register or spill facts mean the two paths would differ,
+                    # so such producers remain rejected. Invalidations and
+                    # unknown stores are safe to apply to both paths later.
+                    saved_known,saved_spills,saved_slots_valid=known,spills,slots_valid
+                    known=known.copy();spills=spills.copy()
+                    before_known,before_spills=known.copy(),spills.copy()
+                    produced_registers={};produced_spills={}
+                    try:
+                        transfer(skipped_op,va+j*4)
+                        produced_registers={str(reg):value for reg,value in known.items()
+                            if value is not None and before_known.get(reg)!=value}
+                        produced_spills={str(address):value for address,value in spills.items()
+                            if before_spills.get(address)!=value}
+                    finally:
+                        known,spills,slots_valid=saved_known,saved_spills,saved_slots_valid
+                    if produced_registers or produced_spills:
+                        return fail("branch_skips_provenance_producer",skip_index=j,skip_word=f"{skipped:08x}",
+                            created_registers=produced_registers,created_spills=produced_spills)
+            transfer(op,pc)
         ops.append(op)
         if op[0] in TERMINALS and i!=len(words)-1:return fail("early_terminal")
     if not sites:return fail("no_indirect_site")
@@ -296,6 +314,12 @@ def self_test():
     assert row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
     # A skipped MOVZ can create a value on only one path, so reject it.
     row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xd2800029,0xd61f0100],slots,{0x2000:target})
+    assert reason=="branch_skips_provenance_producer"
+    # An ADD with unknown inputs only invalidates x9; it cannot establish provenance.
+    row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0x8b0b0149,0xd61f0100],slots,{0x2000:target})
+    assert reason is None and row["ops"][-1]==("indirect_tail",8,0,0x2000,64)
+    # Storing the proven relocation pointer to a stack spill creates path-specific provenance.
+    row,reason=decode_root(0x1000,[0x90000008,0xf9400508,0x36000040,0xf90003e8,0xd61f0100],slots,{0x2000:target})
     assert reason=="branch_skips_provenance_producer"
 
     # Exact original encoding fixtures: flag-only compare must not
