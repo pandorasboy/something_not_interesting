@@ -542,7 +542,96 @@ def scan_indirect_roots(data,text,symbols,slots,available,prior,executable_secti
     return dict(indirect_roots=indirect_roots,pending=pending,
         rejected=dict(rejected),diagnostics=diagnostics,direct_target_inventory=direct_target_inventory)
 
-def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,base_available,prior):
+def static_image_accesses(va,row,image):
+    registers={};accesses=[];immutable_loads=[]
+    def record(address,size,pc,mode,register=None):
+        classification=image.classify(address,size)
+        relocs=[]
+        for relocation in image.reloc_by_offset.get(address,[]):
+            symbol=image.symbols[relocation.symbol] if relocation.symbol<len(image.symbols) else None
+            relocs.append(dict(kind=relocation.kind,addend=relocation.addend,encoding=relocation.encoding,
+                symbol_name=symbol["name"] if symbol else None,
+                symbol_value=symbol["va"] if symbol else None,
+                symbol_size=symbol["size"] if symbol else None,
+                symbol_section=symbol["section"] if symbol else None))
+        item=dict(instruction_va=pc,address=address,size=size,mode=mode,
+            classification=classification,relocations=relocs)
+        accesses.append(item)
+        data=image.immutable(address,size) if mode=="read" else None
+        if data is not None:
+            immutable_loads.append(dict(target_va=address,size=size))
+            if register is not None:registers[register]=("number",int.from_bytes(data,"little"))
+        elif register is not None:registers.pop(register,None)
+    for index,op in enumerate(row["ops"]):
+        pc=va+index*4
+        kind,rd,rn,imm,width,*extra=op
+        if kind=="pcaddr":
+            registers[rd]=("address",((pc&~4095) if extra[0] else pc)+imm)
+        elif kind in ("const",):
+            registers[rd]=("number",imm)
+        elif kind in ("move",):
+            value=registers.get(rn)
+            if value is None:registers.pop(rd,None)
+            else:registers[rd]=value if width==64 else ("number",value[1]&((1<<width)-1))
+        elif kind in ("add","sub"):
+            value=registers.get(rn)
+            if value is None:registers.pop(rd,None)
+            elif value[0] in ("address","number"):
+                registers[rd]=(value[0],(value[1]+(imm if kind=="add" else -imm))&((1<<width)-1))
+            else:registers.pop(rd,None)
+        elif kind=="keep":
+            value=registers.get(rd)
+            if value and value[0]=="number":
+                registers[rd]=("number",((value[1]&~(65535<<extra[0]))|imm)&((1<<width)-1))
+            else:registers.pop(rd,None)
+        elif kind in ("load","loads","acquireload","pcload"):
+            if kind=="pcload":
+                address=pc+imm;size=width//8
+            else:
+                base=registers.get(rn)
+                if base is None or base[0] not in ("address","number"):
+                    registers.pop(rd,None);continue
+                address=base[1]+imm
+                size=(extra[1]//8 if kind=="acquireload" else width//8)
+            record(address,size,pc,"read",rd)
+        elif kind=="loadpair":
+            base=registers.get(rn)
+            if base is None or base[0] not in ("address","number"):
+                registers.pop(rd,None);registers.pop(extra[0],None);continue
+            address=base[1]+imm;size=width//8
+            record(address,size,pc,"read",rd)
+            record(address+size,size,pc,"read",extra[0])
+        elif kind in ("store","storepair"):
+            base=registers.get(rn)
+            if base is not None and base[0] in ("address","number"):
+                address=base[1]+imm;size=width//8
+                record(address,size,pc,"write")
+                if kind=="storepair":record(address+size,size,pc,"write")
+        elif kind in ("writeback","pairwriteback"):
+            if kind=="writeback":mode,pre=extra;rt2=None
+            else:rt2,mode,pre=extra
+            base=registers.get(rn)
+            if base is not None and base[0] in ("address","number"):
+                address=base[1]+(imm if pre else 0);size=width//8
+                if mode in ("load","loadpair"):
+                    record(address,size,pc,"read",rd)
+                    if rt2 is not None:record(address+size,size,pc,"read",rt2)
+                else:
+                    record(address,size,pc,"write")
+                    if rt2 is not None:record(address+size,size,pc,"write")
+            if base is not None and base[0] in ("address","number"):
+                registers[rn]=(base[0],base[1]+imm)
+        elif kind=="sysread":
+            registers[rd]=None
+        elif kind in GP_WRITES or kind=="regop":
+            registers.pop(rd,None)
+        elif kind in TERMINALS or kind in lift.BRANCHES or kind in SIMD_ONLY or kind=="nop":
+            pass
+        else:
+            if rd<=30:registers.pop(rd,None)
+    return accesses,immutable_loads
+
+def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,base_available,prior,image):
     targets=sorted({record["target_va"] for record in direct_target_inventory
         if text[3]<=record["target_va"]<text[3]+text[5]})
     target_references={record["target_va"]:record for record in direct_target_inventory}
@@ -652,7 +741,8 @@ def discover_fde_targets(data,text,symbols,fde_ranges,direct_target_inventory,ba
             if reason:
                 failure=reason
                 next(record for record in records if record["va"]==va).update(
-                    native_failure=dict(seed=seed,reason=reason,diagnostic=case_diagnostic))
+                    native_failure=dict(seed=seed,reason=reason,diagnostic=case_diagnostic),
+                    image_data_accesses=static_image_accesses(va,row,image)[0])
                 break
             cases.append(fixture)
         if failure is not None:
@@ -835,7 +925,8 @@ def discover_plt_symbol_dependencies(data,text,symbols,fde_ranges,first_rejectio
             if reason:
                 failure=reason
                 next(item for item in records if item["va"]==va).update(
-                    native_failure=dict(seed=seed,reason=reason,diagnostic=case_diagnostic))
+                    native_failure=dict(seed=seed,reason=reason,diagnostic=case_diagnostic),
+                    image_data_accesses=static_image_accesses(va,row,image)[0])
                 break
             cases.append(fixture)
         if failure is not None:
@@ -881,7 +972,7 @@ def generate(elf,leaf,previous,virtual,out):
         prior.update(r["va"] for r in rows)
     pre=scan_indirect_roots(data,text,symbols,slots,base_available,prior,executable_sections,image,fde_ranges)
     fde_available,fde_fixtures,fde_report,fde_records=discover_fde_targets(
-        data,text,symbols,fde_ranges,pre["direct_target_inventory"],base_available,prior)
+        data,text,symbols,fde_ranges,pre["direct_target_inventory"],base_available,prior,image)
     available.update(fde_available)
     assert all(available[va]==row for va,row in base_available.items())
     plt_available,plt_fixtures,plt_symbol_report,plt_symbol_records=discover_plt_symbol_dependencies(
