@@ -1135,7 +1135,7 @@ def self_test():
     assert decode(0xd51bd048) is None  # MSR TPIDR_EL0 remains unsupported
     assert decode(0xc85ffd00) == ("acquireload",0,8,0,64,64,True)
     assert decode(0x08dffc00) == ("acquireload",0,0,0,32,8,False)
-    assert decode(0xc8007c00) == ("exclusive_store",0,0,0,64)
+    assert decode(0xc8007c00) is None  # constrained-unpredictable status/base overlap
     assert decode(0xc809fd1f) == ("exclusive_store",9,8,31,64)
     assert decode(0x880bfd0a) == ("exclusive_store",11,8,10,32)
     assert decode(0xd5033f5f) == ("clear_exclusive",0,0,0,64)
