@@ -158,6 +158,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
     call_rows={}
     call_report={}
     call_local_binding={}
+    call_guarded_fp={}
     if calls is not None:
         call_report=json.loads((calls/"coverage.json").read_text())
         assert call_report["elf_sha256"]==SHA
@@ -177,10 +178,13 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
         # Verify exact original text words and all dependency edges in the
         # preserved closure. PLT dependencies do not count as text addresses.
         local={}
+        guarded_fp={}
         for row in sorted(closure_records,key=lambda r:r["depth"]):
             va=row["va"]
             assert all(t in local and closure[t]["depth"]<row["depth"] for t in row["targets"])
             local[va]=row["kind"]=="plt" or any(local[t] for t in row["targets"])
+            guarded_fp[va]=any(op[0].startswith("fp_") for op in row["ops"]) or any(guarded_fp[t] for t in row["targets"])
+            assert bool(row.get("contains_fp",False))==guarded_fp[va]
             if row["kind"]=="text":
                 assert va in symbols and {size for size,_ in symbols[va]}=={row["size"]}
                 off=text[4]+va-text[3]
@@ -188,8 +192,11 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
             else:
                 assert row["kind"]=="plt" and row["size"]==16 and "got_slot" in row
         for row in roots:
-            assert row==closure[row["va"]] and row["kind"]=="text" and row["targets"]
+            assert row==closure[row["va"]] and row["kind"]=="text" and (row["targets"] or guarded_fp[row["va"]])
             call_local_binding[row["va"]+IMAGE_BASE]=local[row["va"]]
+            call_guarded_fp[row["va"]+IMAGE_BASE]=guarded_fp[row["va"]]
+        assert sum(call_guarded_fp.values())==call_report.get("guarded_fp_roots",0)
+        assert sum(not row["targets"] for row in roots)==call_report.get("guarded_fp_standalone_roots",0)
     leaf_addresses=set(leaf_rows)
     machine_rows={**leaf_rows,**call_rows}
     leaf_native_cases=sum(oracle.values())
@@ -251,7 +258,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
     fields=["ghidra_address","elf_va","name","scope","defined_symbol","symbol_extent_bytes",
             "baseline_body_bytes","baseline_status","baseline_warning","baseline_path",
             "range_status","range_candidate_path","control_status","control_candidate_path",
-            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","closed_call_depth","closed_call_instruction_bound","closed_call_bound_kind","closed_call_local_binding","semantic_model","semantic_kind","direct_native_callees",
+            "machine_lift","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","closed_call_depth","closed_call_instruction_bound","closed_call_bound_kind","closed_call_local_binding","guarded_fp_domain","semantic_model","semantic_kind","direct_native_callees",
             "direct_native_callers","direct_reference_sites","unknown_direct_sites",
             "scc_size","dependency_depth","next_review"]
     rows=[]
@@ -273,13 +280,14 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
             "range_candidate_path":f"range-recovery/{k[:-3]}/{k}/candidate.c" if range_status=="candidate_c_exported" else "",
             "control_status":control_status,
             "control_candidate_path":f"functions/{k[:-3]}/{k}/candidate.c" if control_status in ("candidate_c_exported","verified_target_set_c_candidate") else "",
-            "machine_lift":"closed_call_local_binding" if call_local_binding.get(a) else "closed_call" if a in call_rows else "generated" if a in leaf_rows else "",
+            "machine_lift":(("closed_call_local_binding" if call_local_binding[a] else "closed_call") + ("_guarded_fp" if call_guarded_fp[a] else "")) if a in call_rows and call_rows[a]["targets"] else "guarded_fp_standalone" if a in call_rows else "generated" if a in leaf_rows else "",
             "native_oracle_cases":oracle.get(a,""),"compiled_native_oracle_cases":oracle.get(a,"") if native_cpp_verified or a in call_rows else "",
             "native_budget_prefix_cases":prefixes.get(a,""),
             "closed_call_depth":call_rows.get(a,{}).get("depth",""),
             "closed_call_instruction_bound":call_rows.get(a,{}).get("expanded_instruction_bound",""),
             "closed_call_bound_kind":("dynamic_execution_cap" if call_rows[a].get("contains_internal_loop") else "static_expanded_upper_bound") if a in call_rows else "",
             "closed_call_local_binding":int(call_local_binding[a]) if a in call_rows else "",
+            "guarded_fp_domain":int(call_guarded_fp[a]) if a in call_rows else "",
             "semantic_model":sem.get("model",""),
             "semantic_kind":"standard_library_helper" if a in library_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
@@ -333,8 +341,14 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None):
         "baseline_text_failures":sum(r["status"]!="exported" for r in native.values()),
         "machine_lifts":len(machine_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"]+call_report.get("lifted_instruction_bytes",0),
         "leaf_machine_lifts":len(leaf_rows),"leaf_machine_oracle_both_cases":leaf_both_cases,
-        "closed_call_machine_lifts":len(call_rows),"closed_call_local_binding_models":sum(call_local_binding.values()),
-        "closed_call_native_cases":2*len(call_rows),"closed_call_closure_functions":call_report.get("closure_functions",0),
+        "call_pipeline_machine_lifts":len(call_rows),
+        "closed_call_machine_lifts":sum(bool(row["targets"]) for row in call_rows.values()),"closed_call_local_binding_models":sum(call_local_binding.values()),
+        "closed_call_native_cases":2*sum(bool(row["targets"]) for row in call_rows.values()),"call_pipeline_native_cases":2*len(call_rows),"closed_call_closure_functions":call_report.get("closure_functions",0),
+        "guarded_fp_machine_models":sum(call_guarded_fp.values()),
+        "guarded_fp_standalone_models":sum(not row["targets"] for row in call_rows.values()),
+        "guarded_fp_local_binding_models":sum(call_guarded_fp[a] and call_local_binding[a] for a in call_rows),
+        "unique_modeled_without_local_binding_or_guarded_fp":len(set(leaf_rows)|set(semantic_rows)|{a for a in call_rows if not call_guarded_fp[a] and not call_local_binding[a]}),
+        "unique_modeled_without_local_binding":len(set(leaf_rows)|set(semantic_rows)|{a for a in call_rows if not call_local_binding[a]}),
         "closed_call_loop_containing_models":sum(bool(row.get("contains_internal_loop")) for row in call_rows.values()),
         "closed_call_roots_over_256_bytes":sum(row["size"]>256 for row in call_rows.values()),
         "machine_oracle_both_cases":sum(x==2 for x in oracle.values()),
