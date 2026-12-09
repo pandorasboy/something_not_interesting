@@ -33,6 +33,13 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/call-input/leaf
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16283086551'
+          run-id: '48300791569'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/call-input/previous
+          merge-multiple: true
       - name: Resolve closed exact call graphs and independently execute complete native chains
         run: |
           set -euo pipefail
@@ -41,6 +48,7 @@ jobs:
           "$RUNNER_TEMP/call-venv/bin/python" decomp/reconstruction/calls/lift_calls.py \
             --elf "$RUNNER_TEMP/call-input/libgrowtopia.so" \
             --leaf "$RUNNER_TEMP/call-input/leaf" \
+            --previous "$RUNNER_TEMP/call-input/previous" \
             --out "$RUNNER_TEMP/call-source" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compile C++ call chains and compare exact native traces and state
         run: |

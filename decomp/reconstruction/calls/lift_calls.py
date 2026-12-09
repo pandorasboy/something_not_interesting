@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Closed, bounded direct-call reconstruction from exact ELF extents.
 
-Only forward internal CFG edges, exact symbol-entry BL and external B tail
-transfers, and acyclic dependency graphs are admitted. All candidates must
+Internal CFGs with structural return routes, exact symbol-entry BL and
+external B tail transfers, and acyclic inter-function graphs are admitted.
+Loop-containing chains are bounded dynamically; no termination proof. All candidates must
 complete two independent native executions before generating C++ fixtures.
 Calls, return addresses, stack, vector state, memory writes and instruction
 trace are compared against compiled C++. Exact PLT stubs with JUMP_SLOT
@@ -24,8 +25,9 @@ import lift
 import native_fixtures
 from simd_lift import seed_vectors
 
-BUDGET=512
-DEPTH=8
+BUDGET=2048
+DEPTH=16
+MAX_EXTENT=1024
 MASK=lift.MASK
 PAGE=4096
 STOP=0x10000
@@ -46,11 +48,32 @@ def decode_extent(va,words):
             else:op=lift.decode(w)
         else:op=lift.decode(w)
         if op is None:return None,"unsupported_word"
-        if op[0] in lift.BRANCHES and not i<i+op[3]<len(words):
-            return None,"non_forward_internal_branch"
+        if op[0] in lift.BRANCHES and not 0<=i+op[3]<len(words):
+            return None,"external_internal_branch"
         ops.append(op)
     if not ops or ops[-1][0] not in ("return","tail"):
         return None,"no_final_return_or_tail"
+    # Each reachable CFG node must have a structural route to RET or tail.
+    if lift.has_back_edge(ops):
+        edges={}
+        reverse=collections.defaultdict(set)
+        exits=set()
+        for i,op in enumerate(ops):
+            if op[0] in ("return","tail"):
+                edges[i]=set()
+                exits.add(i)
+            elif op[0]=="branch":edges[i]={i+op[3]}
+            elif op[0] in lift.BRANCHES:edges[i]={i+1,i+op[3]}
+            else:edges[i]={i+1}
+            for dst in edges[i]:reverse[dst].add(i)
+        def reach(starts,graph):
+            seen=set(starts); todo=list(starts)
+            while todo:
+                for dst in graph.get(todo.pop(),()):
+                    if dst not in seen:seen.add(dst);todo.append(dst)
+            return seen
+        if not reach({0},edges)<=reach(exits,reverse):
+            return None,"no_structural_route_to_return"
     return (ops,targets),None
 
 def resolved_plt(data):
@@ -112,7 +135,7 @@ def resolved_plt(data):
     stats["resolved_exact_plt_stubs"]=len(stubs)
     return stubs,dict(stats)
 
-def collect(data,leaf):
+def collect(data,leaf,previous):
     report=json.loads((leaf/"coverage.json").read_text())
     if report["elf_sha256"]!=lift.SHA:
         raise ValueError("leaf provenance mismatch")
@@ -121,6 +144,12 @@ def collect(data,leaf):
     assert len(rows)==len(oracle)==report["lifted"]
     assert (leaf/"native-cpp-result.txt").read_text().strip()==f"{sum(oracle.values())} direct native/compiled C++ fixture cases passed"
     original={x["va"]:x for x in rows}
+    old_report=json.loads((previous/"coverage.json").read_text())
+    old_roots=json.loads((previous/"manifest.json").read_text())
+    assert old_report["elf_sha256"]==lift.SHA and len(old_roots)==old_report["lifted"]
+    assert (previous/"native-cpp-result.txt").read_text().strip()==f'{2*len(old_roots)} direct native/compiled C++ fixture cases passed'
+    previous_roots={x["va"]:x for x in old_roots}
+    assert len(previous_roots)==len(old_roots)
     text,symbols=lift.read_elf(data)
     starts=sorted(symbols)
     available={}
@@ -131,7 +160,7 @@ def collect(data,leaf):
         sizes={size for size,name in symbols[va]}
         if len(sizes)!=1:continue
         size=next(iter(sizes))
-        if not (4<=size<=256 and size%4==0 and va%4==0 and text[3]<=va<=va+size<=text[3]+text[5]):continue
+        if not (4<=size<=MAX_EXTENT and size%4==0 and va%4==0 and text[3]<=va<=va+size<=text[3]+text[5]):continue
         if i+1<len(starts) and starts[i+1]<va+size:continue
         off=text[4]+va-text[3]
         words=struct.unpack_from("<"+"I"*(size//4),data,off)
@@ -139,7 +168,7 @@ def collect(data,leaf):
             prior=original[va]
             if prior["words"]!=[f"{w:08x}" for w in words] or prior["size"]!=size:
                 raise ValueError(f"leaf extent mismatch at {va:x}")
-            if oracle[va]!=2 or lift.has_back_edge(prior["ops"]):continue
+            if oracle[va]!=2:continue
         result,reason=decode_extent(va,words)
         if reason:
             if va not in original:rejected[reason]+=1
@@ -150,10 +179,19 @@ def collect(data,leaf):
         if va in original:
             if targets or [list(o) for o in ops]!=prior["ops"]:
                 raise ValueError(f"leaf decoder mismatch at {va:x}")
-            row.update(expanded_instruction_bound=len(ops),depth=0)
+            cyclic=lift.has_back_edge(ops)
+            row.update(expanded_instruction_bound=BUDGET if cyclic else len(ops),
+                       depth=0,contains_internal_loop=cyclic)
             available[va]=row
         elif targets:
             pending[va]=row
+        else:
+            # Larger standalone dependencies are admitted only for complete
+            # call-chain testing, not as newly verified standalone roots.
+            cyclic=lift.has_back_edge(ops)
+            row.update(expanded_instruction_bound=BUDGET if cyclic else len(ops),
+                       depth=0,contains_internal_loop=cyclic)
+            available[va]=row
     base_count=len(available)
     initial_pending=len(pending)
     pending.update(stubs)
@@ -170,19 +208,25 @@ def collect(data,leaf):
         for va in sorted(ready):
             row=pending.pop(va)
             depth=1+max(available[t]["depth"] for t in row["targets"])
-            bound=len(row["ops"])+sum(available[op[3]]["expanded_instruction_bound"]
+            cyclic=lift.has_back_edge(row["ops"]) or any(available[t]["contains_internal_loop"] for t in row["targets"])
+            bound=BUDGET if cyclic else len(row["ops"])+sum(available[op[3]]["expanded_instruction_bound"]
                 for op in row["ops"] if op[0] in ("call","tail","plt_jump"))
             if depth>DEPTH or bound>BUDGET:
                 rejected["expanded_depth_or_budget"]+=1
                 continue
-            row.update(expanded_instruction_bound=bound,depth=depth)
+            row.update(expanded_instruction_bound=bound,depth=depth,contains_internal_loop=cyclic)
             available[va]=row
     rejected["unresolved_or_recursive_dependency"]+=len(pending)
-    candidates=sorted(va for va,row in available.items() if row["kind"]=="text" and va not in original)
+    candidates=sorted(va for va,row in available.items() if row["kind"]=="text" and row["targets"] and va not in original)
+    assert set(previous_roots)<=set(candidates), "previous closed-call roots lost structural eligibility"
+    for va,old in previous_roots.items():
+        assert available[va]["words"]==old["words"] and available[va]["targets"]==old["targets"]
     return available,candidates,dict(base_leaf_dependencies=base_count,
         syntactic_call_candidates=initial_pending,closed_call_candidates=len(candidates),
         closed_plt_dependencies=sum(r["kind"]=="plt" for r in available.values()),
-        plt_resolution=plt_report,rejected=dict(rejected))
+        plt_resolution=plt_report,rejected=dict(rejected),
+        previous_roots=len(previous_roots),max_extent_bytes=MAX_EXTENT,
+        execution_budget=BUDGET,depth_limit=DEPTH)
 
 def closure(va,available):
     seen=set()
@@ -373,7 +417,7 @@ def write_cpp(out,available,accepted):
         (out/name).write_text("\n".join(cpp+["}"])+"\n")
     # Reuse the exact fixture parser with a separate trace-extended schema.
     cpp=native_fixtures.CPP.replace("#include <utility>","#include <utility>\n#include <vector>")
-    cpp=cpp.replace("    std::map<Word,std::uint8_t> data;","    std::map<Word,std::uint8_t> data,initial;\n    std::vector<Word> trace;\n    void instruction(Word a) override {\n        if(trace.size()>=512)throw std::runtime_error(\"trace limit exceeded\");\n        trace.push_back(a);\n    }")
+    cpp=cpp.replace("    std::map<Word,std::uint8_t> data;","    std::map<Word,std::uint8_t> data,initial;\n    std::vector<Word> trace;\n    void instruction(Word a) override {\n        if(trace.size()>=2048)throw std::runtime_error(\"trace limit exceeded\");\n        trace.push_back(a);\n    }")
     old='const auto value=it==data.end()?static_cast<std::uint8_t>(a^(a>>8)^0x5a):it->second;'
     assert old in cpp
     cpp=cpp.replace(old,'const auto init=initial.find(a); const auto value=it!=data.end()?it->second:init!=initial.end()?init->second:static_cast<std::uint8_t>(a^(a>>8)^0x5a);')
@@ -381,7 +425,7 @@ def write_cpp(out,available,accepted):
     anchor="            const auto it=std::lower_bound"
     if anchor not in tail:raise ValueError("fixture runner anchor changed")
     tail=tail.replace(anchor,'''            Word got_count=0;read(f,got_count);
-            if(got_count>512)throw std::runtime_error("invalid GOT count");
+            if(got_count>2048)throw std::runtime_error("invalid GOT count");
             std::map<Word,std::uint8_t> initial_memory;
             for(Word i=0;i<got_count;++i) {
                 Word address=0,value=0;read(f,address);read(f,value);
@@ -390,7 +434,7 @@ def write_cpp(out,available,accepted):
                         throw std::runtime_error("overlapping GOT bindings");
             }
             Word trace_count=0;read(f,trace_count);
-            if(!trace_count||trace_count>512)throw std::runtime_error("invalid trace count");
+            if(!trace_count||trace_count>2048)throw std::runtime_error("invalid trace count");
             std::vector<Word> expected_trace(trace_count);
             for(auto& a:expected_trace)read(f,a);
 '''+anchor)
@@ -406,10 +450,10 @@ def write_cpp(out,available,accepted):
     (out/"closure-manifest.json").write_text(json.dumps([available[a] for a in all_needed],indent=2)+"\n")
     return len(all_needed)
 
-def generate(elf,leaf,out):
+def generate(elf,leaf,previous,out):
     data=elf.read_bytes()
     if hashlib.sha256(data).hexdigest()!=lift.SHA:raise ValueError("ELF SHA-256 mismatch")
-    available,candidates,report=collect(data,leaf)
+    available,candidates,report=collect(data,leaf,previous)
     print(json.dumps(report,indent=2),flush=True)
     out.mkdir(parents=True,exist_ok=False)
     accepted=[]
@@ -431,6 +475,8 @@ def generate(elf,leaf,out):
     if not accepted:
         print(json.dumps(dict(report,skipped_candidates=dict(skipped)),indent=2),flush=True)
         raise ValueError("no complete native direct-call candidates")
+    prior={x["va"] for x in json.loads((previous/"manifest.json").read_text())}
+    assert prior<=set(accepted), f"previous verified roots lost: {sorted(prior-set(accepted))[:20]}"
     needed=write_cpp(out,available,accepted)
     rows=[available[a] for a in accepted]
     (out/"manifest.json").write_text(json.dumps(rows,indent=2)+"\n")
@@ -438,6 +484,8 @@ def generate(elf,leaf,out):
     report.update(elf_sha256=lift.SHA,lifted=len(rows),lifted_instruction_bytes=sum(r["size"] for r in rows),
                   closure_functions=needed,native_cases_passed=2*len(rows),
                   max_depth=max(r["depth"] for r in rows),skipped_candidates=dict(skipped),
+                  new_roots=len(accepted)-len(prior),loop_containing_roots=sum(r["contains_internal_loop"] for r in rows),
+                  roots_over_256_bytes=sum(r["size"]>256 for r in rows),
                   classification="candidate_until_compiled_native_trace_and_state_replay_pass")
     (out/"coverage.json").write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps(report,indent=2))
@@ -446,13 +494,15 @@ def self_test():
     assert decode_extent(0x1000,[0x94000004,lift.RET])[0][1]=={0x1010}
     assert decode_extent(0x1000,[0x14000004])[0][0][0][0]=="tail"
     assert decode_extent(0x1000,[0x94000001,lift.RET])[1]=="internal_bl"
-    assert decode_extent(0x1000,[0x14000000,lift.RET])[1]=="non_forward_internal_branch"
+    assert decode_extent(0x1000,[0x14000000,lift.RET])[1]=="no_structural_route_to_return"
+    assert decode_extent(0x1000,[0x71000400,0x54ffffe1,lift.RET])[1] is None
 
 if __name__=="__main__":
     self_test()
     p=argparse.ArgumentParser()
     p.add_argument("--elf",required=True,type=pathlib.Path)
     p.add_argument("--leaf",required=True,type=pathlib.Path)
+    p.add_argument("--previous",required=True,type=pathlib.Path)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    generate(a.elf,a.leaf,a.out)
+    generate(a.elf,a.leaf,a.previous,a.out)
