@@ -1,5 +1,9 @@
 name: Inspect CL_Angle normalization ABI
 on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - '.github/workflows/reconstruction-angle-normalize-abi-inspect.yml'
   workflow_dispatch:
 permissions:
   contents: read
