@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exact compact AArch64 switch tables with exhaustive index replay.
+"""Exact signed-word and compact AArch64 switch tables with exhaustive index replay.
 
 Only an unsigned compare/HI guard and a compact immutable byte/halfword
 table with an explicit PC-relative code base are admitted. Each target must
@@ -47,18 +47,23 @@ def decode_switch(va,words,image):
         ops.append(op)
     if len(sites)!=1:return None,"not_single_indirect_jump"
     j=sites[0];reg=(words[j]>>5)&31
-    if j<6 or reg>=30:return None,"short_switch_prefix"
+    if j<5 or reg>=30:return None,"short_switch_prefix"
     add=ops[j-1];load=ops[j-2]
-    # add Xtarget,Xlabel,Xoffset,lsl #2; ldrb/ldrh Woffset,[Xtable,Windex,uxtw]
-    if add[0]!="regop" or add[1]!=reg or add[4:]!=(64,"add",0,2):return None,"not_scaled_code_offset"
-    label_reg,offset_reg=add[2:4]
-    if load[0]!="indexed" or load[1]!=offset_reg or load[4]!=32 or load[5]!="load" or load[6] not in (8,16):return None,"not_compact_table_load"
+    if add[0]!="regop" or add[1]!=reg or add[4:7]!=(64,"add",0):return None,"not_code_offset_add"
+    if load[0]!="indexed":return None,"not_table_load"
     table_reg,index_reg=load[2:4]
     bits,option,shift=load[6:9]
+    if load[4:6]==(64,"loads") and bits==32 and add[7]==0 and shift==2 and load[1] in add[2:4]:
+        # Actual compiler idiom: signed 32-bit byte offset from table base.
+        offset_reg=load[1]
+        label_reg=add[3] if add[2]==offset_reg else add[2]
+        if label_reg!=table_reg:return None,"word_offset_not_table_relative"
+        scale=1;signed=True
+    elif load[4:6]==(32,"load") and bits in (8,16) and add[7]==2 and load[1]==add[3]:
+        label_reg=add[2];scale=4;signed=False
+    else:return None,"unsupported_table_offset_encoding"
     if option not in (2,3) or shift!=(bits//8).bit_length()-1:return None,"unsupported_table_index_extend"
-    if len({table_reg,label_reg,index_reg})!=3 or index_reg not in (0,1,2,3):return None,"ambiguous_index_provenance"
-    # Permit scheduling of the two independent PC-relative address chains.
-    # Guard must dominate the entire dispatch sequence.
+    if index_reg in (table_reg,label_reg) or index_reg>=30:return None,"ambiguous_index_provenance"
     guard=None
     for k in range(j-3,max(-1,j-11),-1):
         if ops[k][0]=="flagbranch" and ops[k][5]==8 and k>0:
@@ -68,9 +73,20 @@ def decode_switch(va,words,image):
     if guard is None:return None,"no_unsigned_range_guard"
     limit=ops[guard-1][3];default=guard+ops[guard][3]
     if not 0<=limit<MAX_INDEX or not j<default<len(ops):return None,"range_or_default"
-    # The selector is an explicit entry GP argument. To avoid an unproved
-    # prefix, require entry compare or an initial harmless PC-address op.
-    if guard!=1:return None,"nonentry_range_guard"
+    # Explicit affine selector provenance: incoming 32-bit argument plus
+    # a constant modulo 2^32. Only a small straight-line arithmetic prefix
+    # is admitted; no guessed value for a memory-derived selector.
+    provenance={r:(r,0) for r in range(4)}
+    if guard>5:return None,"nonentry_range_guard"
+    for op in ops[:guard-1]:
+        if op[0] not in ("add","sub","move") or op[4]!=32:return None,"unproved_selector_prefix"
+        src=provenance.get(op[2])
+        if src is None:provenance.pop(op[1],None)
+        else:
+            delta=0 if op[0]=="move" else op[3] if op[0]=="add" else -op[3]
+            provenance[op[1]]=(src[0],(src[1]+delta)&0xffffffff)
+    if index_reg not in provenance:return None,"unproved_selector_argument"
+    entry_reg,delta=provenance[index_reg]
     vals={}
     for k in range(guard+1,j-2):
         op=ops[k]
@@ -83,17 +99,11 @@ def decode_switch(va,words,image):
         if op[1]==index_reg:return None,"overwritten_index"
     if table_reg not in vals or label_reg not in vals:return None,"unknown_table_or_label"
     table=vals[table_reg];base=vals[label_reg];width=bits//8
-    if option==3 and ops[guard-1][4]==32:
-        # Native compares Windex but uses Xindex. The admitted domain is
-        # zero-extended inputs; the runtime checks exact in-range target.
-        index_width=64
-    else:index_width=32
+    index_width=64 if option==3 else 32
     raw=image.immutable(table,(limit+1)*width)
     if raw is None:return None,"not_exact_immutable_table"
-    destinations=[base+4*int.from_bytes(raw[i:i+width],"little") for i in range(0,len(raw),width)]
+    destinations=[base+scale*int.from_bytes(raw[i:i+width],"little",signed=signed) for i in range(0,len(raw),width)]
     if not all(va+4*j<d<va+4*len(words) and d%4==0 for d in destinations):return None,"table_target_outside_extent"
-    # No route back into dispatch prefix, and all reachable nodes must
-    # have a path to an actual return or closed external tail.
     ops[j]=("switch",reg,index_reg,table,64,tuple(destinations),default,limit,index_width)
     edges={};reverse=collections.defaultdict(set);exits=set()
     for i,op in enumerate(ops):
@@ -114,11 +124,11 @@ def decode_switch(va,words,image):
         return seen
     reachable=reach({0},edges)
     if not reachable<=reach(exits,reverse) or j not in reachable:return None,"incomplete_cfg"
-    if any(d<=i for i in reachable for d in edges[i]):return None,"cyclic_switch_body"
     return dict(ops=ops,targets=sorted(targets),switch_evidence=dict(
-        instruction_index=j,index_register=index_reg,index_width=index_width,limit=limit,
+        instruction_index=j,load_index=j-2,index_register=index_reg,index_width=index_width,
+        entry_index_register=entry_reg,selector_delta=delta,limit=limit,
         default_va=va+4*default,table_va=table,element_bytes=width,table_hex=raw.hex(),
-        code_base_va=base,destinations=destinations)),None
+        code_base_va=base,offset_signed=signed,offset_scale=scale,destinations=destinations)),None
 
 def switch_emit():
     source=inspect.getsource(calls.emit)
@@ -132,18 +142,37 @@ def switch_emit():
         '            for d in sorted(set(extra[0])):\n'
         '                yield f"    if(r.x[{rd}]==base+{d-va}ULL)goto L{(d-va)//4};"\n'
         '            yield \'    throw std::runtime_error("unexpected switch target");\'\n'+anchor)
+    anchor='    yield "    const auto base=r.code_base;"\n'
+    assert source.count(anchor)==1
+    source=source.replace(anchor,anchor+
+        '    if "switch_evidence" in row:yield "    std::uint64_t switch_index=0;"\n')
+    anchor='        yield f"    m.instruction(base+{i*4}ULL);"\n'
+    assert source.count(anchor)==1
+    source=source.replace(anchor,anchor+
+        '        if "switch_evidence" in row and i==row["switch_evidence"]["load_index"]:\n'
+        '            e=row["switch_evidence"]\n'
+        '            yield f"    switch_index=r.x[{e[\'index_register\']}] & bitmask({e[\'index_width\']});"\n')
+    source=source.replace('for d in sorted(set(extra[0])):', 'for index,d in enumerate(extra[0]):').replace('if(r.x[{rd}]==base+{d-va}ULL)goto','if(switch_index=={index}ULL && r.x[{rd}]==base+{d-va}ULL)goto')
     scope=dict(vars(calls));exec(compile(source,"<switch emitter>","exec"),scope)
     return scope["emit"]
 
-def make_replay(image,actual_bytes,profile,index,index_reg):
+def make_replay(image,actual_bytes,profile,index,e):
     native=inspect.getsource(calls.native_case)
+    native=native.replace("    last_fp=None\n","    last_fp=None\n    switch_index=None\n",1)
+    native=native.replace("        nonlocal expected,last_fp\n","        nonlocal expected,last_fp,switch_index\n",1)
+    anchor='        kind=op[0]\n'
+    assert native.count(anchor)==1
+    native=native.replace(anchor,anchor+
+        '        e=available[va]["switch_evidence"]\n'
+        '        if addr==root+4*e["load_index"]:\n'
+        '            switch_index=uc.reg_read(ids[e["index_register"]]) & ((1<<e["index_width"])-1)\n')
     anchor='        if kind in ("virtual_call","virtual_tail","indirect_call","indirect_tail"):\n'
     assert native.count(anchor)==1
     native=native.replace(anchor,
         '        if kind=="switch":\n'
-        '            index_value=uc.reg_read(ids[op[2]]) & ((1<<op[8])-1)\n'
+        '            index_value=switch_index\n'
         '            target=uc.reg_read(ids[op[1]])\n'
-        '            if index_value>op[7] or target!=bias+op[5][index_value]:\n'
+        '            if index_value is None or index_value>op[7] or target!=bias+op[5][index_value]:\n'
         '                block("unexpected_switch_target",pc=addr,index=index_value,target=target);uc.emu_stop();return\n'
         '            expected={target};return\n'+anchor)
     source=inspect.getsource(prov.compile_replay)
@@ -152,7 +181,7 @@ def make_replay(image,actual_bytes,profile,index,index_reg):
     source=source.replace(anchor,"source=native")
     def overlay(initial,seed,profile):
         words=prov.overlay(initial,seed,profile)
-        initial[index_reg]=index
+        initial[e["entry_index_register"]]=(index-e["selector_delta"])&0xffffffff
         return words
     # The provenance adapter captures the supplied overlay from its globals.
     scope=dict(vars(prov),native=native,overlay=overlay)
@@ -164,7 +193,7 @@ def discover(image,profile,va,available,seed,index,e):
     bias=lift.CODE_BIAS+(seed<<32)
     for attempt in range(65):
         diag={}
-        case,why=make_replay(image,actual,profile,index,e["index_register"])(va,available,seed,diagnostic=diag)
+        case,why=make_replay(image,actual,profile,index,e)(va,available,seed,diagnostic=diag)
         if why is None:return case,None,diag,attempt
         if why!="unproved_image_access" or diag.get("access")==17:return None,why,diag,attempt
         missing=[at-bias for at in diag.get("missing",[])]
@@ -206,7 +235,7 @@ def generate(a):
             continue
         row.update(va=va,size=n,words=[f"{w:08x}" for w in words],aliases=sorted({s for _,s in symbols[va]}),kind="text")
         depth=1+max(available[t]["depth"] for t in row["targets"]) if row["targets"] else 0
-        cyclic=any(available[t]["contains_internal_loop"] for t in row["targets"])
+        cyclic=lift.has_back_edge(row["ops"]) or any(available[t]["contains_internal_loop"] for t in row["targets"])
         bound=fde.BUDGET if cyclic else len(row["ops"])+sum(available[o[3]]["expanded_instruction_bound"] for o in row["ops"] if o[0] in ("call","tail"))
         if depth>fde.DEPTH or bound>fde.BUDGET:failures["closure_budget"]+=1;continue
         row.update(depth=depth,contains_internal_loop=cyclic,expanded_instruction_bound=bound,
