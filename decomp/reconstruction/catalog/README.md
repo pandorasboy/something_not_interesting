@@ -60,3 +60,13 @@ Guarded FP actual-file-data evidence is separate from previous leaf immutable-da
 Immutable named math and pixel-unpack models require the original guarded FP actual-data verification dimension, not just ordinary two-case machine evidence. The two exact promoted-manifest gates independently re-execute original bodies with the original immutable bytes and compare targeted return, memory, read/write and cumulative IXC contracts. Pixel functions remain separate from the existing standard-library helper classification.
 
 The extended leaf extent batch admits exact aligned nonoverlapping 260–1024-byte standalone bodies under the unchanged decoder and loop budget. Catalog import verifies the original bytes and exact native symbol extent for every extended leaf record plus its prior retention artifact. Counts explicitly distinguish two completed native cases, one, zero, and separate execution-budget prefixes. A generated model with no complete native case is not runtime-verified. The short-inventory histogram remains scoped to extents at most 256 bytes. Older call/semantic evidence remains independently pinned rather than silently changing dependency closure.
+
+
+## CL_Vec2 scalar arithmetic semantic replay
+
+The `VectorArithmeticModel::` entries are separately verified named semantic reconstructions, not general leaf machine lifts. Their exact original bodies are executed under AArch64 emulation and compared with compiled C++ over 16 cases per function. The admitted domain is FPCR=0, finite normal values and signed zeros, with cumulative FPSR.IXC only. The scalar dot result is compared in D0's low lane; no ABI or unused high-lane claim is made. The in-place multiply model records mutation only and does not infer the original operator return type. See `vector-arithmetic-semantic-batch-2026-12-10.md` and `vector-arithmetic-evidence.tsv`.
+
+
+## CL_Vec2 arithmetic semantic replay
+
+Five named vector arithmetic functions were promoted after exact-ELF Unicorn execution and compiled C++ replay: both double dot overloads, double component-wise multiplication, and float/double in-place component multiplication. Each has 16 native cases; all 80 compiled comparisons passed. The dedicated artifact is pinned in the catalog workflow and validated by `build.py`. These are semantic source models only; they do not add machine lifts or assert original ABI/layout. The admitted FP domain is FPCR=0, finite normal values/signed zeros, and cumulative FPSR.IXC only. Per-address evidence is in `vector-arithmetic-evidence.tsv`.

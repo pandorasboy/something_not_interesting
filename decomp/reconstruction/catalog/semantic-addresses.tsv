@@ -4793,3 +4793,8 @@ elf_va	model
 017656b4	PixelUnpackModel::Rgb10A2
 01765a38	PixelUnpackModel::R24
 01765b44	PixelUnpackModel::R24G8
+00a04b10	VectorArithmeticModel::multiply_assign
+00a04dac	VectorArithmeticModel::dot
+00a05014	VectorArithmeticModel::dot
+00a051ec	VectorArithmeticModel::multiply_assign
+00a0521c	VectorArithmeticModel::componentwise_multiply
