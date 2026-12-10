@@ -3,7 +3,9 @@ on:
   push:
     branches: [decomp-4.03]
     paths:
-      - 'decomp/reconstruction/bulk/**'
+      - 'decomp/reconstruction/bulk/local_fp.py'
+      - 'decomp/reconstruction/calls/**'
+      - 'decomp/reconstruction/leaf/**'
       - '.github/workflows/reconstruction-bulk-fp.yml'
   workflow_dispatch:
 permissions:
