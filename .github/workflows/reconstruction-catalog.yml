@@ -222,6 +222,13 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/avatar-tile-fields
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16411540172'
+          run-id: '48557478932'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/bulk-fde
+          merge-multiple: true
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -268,6 +275,7 @@ jobs:
             --bulk-global "$RUNNER_TEMP/catalog-input/bulk-global" \
             --bulk-provenance "$RUNNER_TEMP/catalog-input/bulk-provenance" \
             --avatar-tile-fields "$RUNNER_TEMP/catalog-input/avatar-tile-fields" \
+            --bulk-fde "$RUNNER_TEMP/catalog-input/bulk-fde" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"
