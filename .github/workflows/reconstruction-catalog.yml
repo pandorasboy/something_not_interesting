@@ -166,6 +166,13 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/bulk-closed-tail
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16403481382'
+          run-id: '48542259374'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/bulk-extended
+          merge-multiple: true
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -204,6 +211,7 @@ jobs:
             --bulk-local-fp "$RUNNER_TEMP/catalog-input/bulk-local-fp" \
             --bulk-closed "$RUNNER_TEMP/catalog-input/bulk-closed" \
             --bulk-closed-tail "$RUNNER_TEMP/catalog-input/bulk-closed-tail" \
+            --bulk-extended "$RUNNER_TEMP/catalog-input/bulk-extended" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"
