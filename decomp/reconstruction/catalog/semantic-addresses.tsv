@@ -4833,3 +4833,7 @@ elf_va	model
 00a04d44	VectorNormalizeModel::normalize
 00a03818	VectorIntegerNormalizeModel::normalize_u32
 00a03f3c	VectorIntegerNormalizeModel::normalize_i32
+00a0163c	VectorSmallIntegerNormalizeModel::normalize_u8
+00a01e98	VectorSmallIntegerNormalizeModel::normalize_u8
+00a026f4	VectorSmallIntegerNormalizeModel::normalize_u16
+00a02f7c	VectorSmallIntegerNormalizeModel::normalize_i16

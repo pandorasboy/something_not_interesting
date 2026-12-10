@@ -105,3 +105,8 @@ The in-place float and double `CL_Vec2::normalize()` bodies were promoted after 
 ### CL_Vec2 signed and unsigned integer normalize semantic replay
 
 The in-place `CL_Vec2<int>::normalize()` and `CL_Vec2<unsigned int>::normalize()` bodies were promoted after exact-ELF AArch64 emulation and compiled C++ replay. Each has 16 fixtures; all 32 native executions and compiled C++ output comparisons passed. The models preserve the 32-bit square/sum, source-specific signed/unsigned float conversion, binary64 square root and add-half divisor, zero-divisor no-write path, and signed/unsigned integer division. Inputs are bounded to avoid square/sum overflow and binary32 rounding. The NaN-only external sqrt fallback is excluded. No machine-lift or ABI credit is added.
+
+
+### CL_Vec2 byte and short normalize semantic replay
+
+Four in-place byte/short normalize overloads were promoted: char, unsigned char, short and unsigned short. Each has 16 exact-native fixtures; all 64 native executions and compiled C++ output comparisons passed. Both char overloads use zero-extending LDRB and share the unsigned-byte model; short uses sign-extending LDRSH and unsigned short uses LDRH. The bounded model preserves the 32-bit square/sum, binary32 conversion, binary64 square root and add-half divisor, and the appropriate signed/unsigned division and 8/16-bit stores. Overflow, NaN fallback, non-finite and subnormal cases are excluded. No machine-lift or ABI credit is added.
