@@ -1,0 +1,44 @@
+name: Native CL_Vec2 integer const-source normalize
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - '.github/workflows/reconstruction-vector-integer-normalize-copy.yml'
+      - 'decomp/reconstruction/semantic/vector_integer_normalize_copy.py'
+      - 'decomp/reconstruction/include/gt403/vector_integer_normalize_copy.hpp'
+      - 'decomp/reconstruction/tests/vector_integer_normalize_copy*.cpp'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integer-normalize-copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire and verify exact authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 \
+            "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Download verified catalog 86
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16429247575'
+          run-id: '48595108415'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-86
+          merge-multiple: true
+      - name: Inspect unmodeled integer const-source normalize symbols
+        run: |
+          set -euo pipefail
+          llvm-objdump --version | head -n 2
+          python3 decomp/reconstruction/semantic/vector_integer_normalize_copy.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog-86"
