@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `02bde82556368da2eb40ee5b544a11b85542d437709e86a102ca1920887debf0` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 19:30:22 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Nine prior roots integrated. Broad parallel batch: expanded exact dependency graph (16 KiB extent, depth 48, 16,384 instructions; maximum 400 new roots), and independent integer dot/atomic word semantics. Clock literal remains uncredited. No new batch credit until native/compiled proof. |
+| Pending integration or verification | Broad run 48630790632 passed seven newly closed roots (14 comparisons) and 48 dot models (768 cases); catalog promotion pending. Next parallel jobs: complete reachable CFG decoder, 400-root limit, and exact leaf family semantic reconstruction across allocator/iterator/field/atomic variants. |
 
 | Measure | Verified count |
 |---|---:|
