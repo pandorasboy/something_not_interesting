@@ -1,0 +1,57 @@
+name: Native clothing query semantic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/clothing_queries.py'
+      - 'decomp/reconstruction/include/gt403/clothing_queries.hpp'
+      - 'decomp/reconstruction/tests/clothing_queries_native.cpp'
+      - '.github/workflows/reconstruction-clothing-queries.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  clothing-queries:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire and verify the exact authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 \
+            "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16410486587'
+          run-id: '48555235026'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/source-machine
+          merge-multiple: true
+      - name: Run exact AArch64 closures and compare compiled C++
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/clothing_queries.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --machine "$RUNNER_TEMP/source-machine" --out "$RUNNER_TEMP/clothing-queries"
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror \
+            -fno-fast-math -ffp-contract=off -frounding-math -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/clothing_queries_native.cpp -o "$RUNNER_TEMP/clothing-queries-native"
+          "$RUNNER_TEMP/clothing-queries-native" "$RUNNER_TEMP/clothing-queries/clothing-query-fixtures.tsv" \
+            | tee "$RUNNER_TEMP/clothing-queries/compiled-native-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -Fx '1302 direct native/compiled C++ clothing query cases passed' \
+            "$RUNNER_TEMP/clothing-queries/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-clothing-queries-semantic-candidates
+          path: ${{ runner.temp }}/clothing-queries/
+          if-no-files-found: error
+          retention-days: 30
