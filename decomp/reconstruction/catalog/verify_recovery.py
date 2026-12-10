@@ -22,6 +22,7 @@ import ui_query_recovery as uq
 import display_object_recovery as dr
 import world_count_recovery as wc
 import remaining_query_recovery as rq
+import hud_object_recovery as hr
 from local_fp import calls, lift
 from elf_image import Image
 
@@ -56,6 +57,8 @@ PINS = {
               "646522943f4d86e0b6d4dae211871a40898428e66d90584013e243d2265d678b"),
     "remaining_query": (set(rq.GLOBAL),set(rq.ROOTS),19,
               "2bfd80e63e27aea0d141fa1b905393ad5a6062fb4ffc17b3be159ebe5a5ed08d"),
+    "hud_object": (set(hr.ROOTS),set(hr.ROOTS),6,
+              "8ff7d0ea7e4a3c4fd909c4e1d3922ecca7f9699935505378b9fb4cbbc7751298"),
 }
 
 
@@ -72,7 +75,11 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     is_display=kind=="display_object"
     is_world=kind=="world_count"
     is_remaining=kind=="remaining_query"
-    if is_remaining:
+    is_hud=kind=="hud_object"
+    if is_hud:
+        assert report["source_catalog_artifact"]==hr.CATALOG and report["source_inspection_artifact"]==16443814116
+        assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()=="f496e1afeb8e5723b6177e7edb95703fee4838035ceb65c0ea3c2294ae18aa25"
+    elif is_remaining:
         assert report["source_catalog_artifact"]==rq.CATALOG and report["source_inspection_artifact"]==rq.INSPECTION
         assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()=="c6ba23c1cf1fa9328f6bcb2bedc6860dbf8eb2d91964e8eba0fbec976b6deb26"
     elif is_world:
@@ -199,6 +206,11 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     if is_display:
         assert display_records==json.loads((batch/"display-bindings.json").read_text())
         assert display_records["gui"]["symbol"]=="g_inventoryInfo" and display_records["gui"]["size"]==376
+    hud_records=hr.records(image) if is_hud else {}
+    if is_hud:
+        assert hud_records==json.loads((batch/"hud-bindings.json").read_text())
+        assert hud_records["pointer"]["symbol"]=="g_inventoryComponent" and hud_records["pointer"]["symbol_index"]==44284
+        assert hud_records["gui"]["symbol"]=="g_inventoryInfo" and hud_records["gui"]["symbol_index"]==36548
     pointer_names = {}
     raw = (batch/"call-fixtures.txt").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == digest
@@ -248,12 +260,31 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         allowed = {bias+closure[t]["got_slot"]:bias+closure[t]["targets"][0] for t in deps if closure[t]["kind"]=="plt"}
         assert all(got[a]==v for a,v in allowed.items())
         copy = list(initial)
-        if is_ui or is_display or is_world or is_remaining:
+        if is_ui or is_display or is_world or is_remaining or is_hud:
             vectors=[lo|(hi<<64) for lo,hi in zip(w[39:103:2],w[40:103:2])]
             state=dict(trace=trace,got=list(got.items()),image_bytes=list(immutable.items()),reads=reads,
                        writes=list(writes.items()),registers=w[105:139],fpsr=w[104],
                        vectors=[lo|(hi<<64) for lo,hi in zip(w[139:203:2],w[140:203:2])])
-            if is_remaining:
+            if is_hud:
+                assert r["bulk_fixture_profile"]=="hud_object_fields" and not global_bound
+                overlay=hr.overlay(copy,seed,va,hud_records)
+                p=hud_records["pointer"]
+                slot=bias+p["slot_va"];target=bias+p["target_va"]
+                assert overlay[slot]==target and slot not in allowed and target not in allowed
+                bound={slot,target}
+                names=[p["symbol"]]
+                if va==hr.ROOTS[1]:
+                    g=hud_records["gui"]
+                    gs=bias+g["slot_va"];gt=bias+g["target_va"]
+                    assert overlay[gs]==gt
+                    bound.update({gs,gt+16})
+                    names.append(g["symbol"])
+                assert not bound&allowed.keys()
+                for a in bound:
+                    allowed[a]=overlay.pop(a)
+                object_names[va]=sorted(names)
+                assert hr.validate(va,seed,(initial,flags,vectors,state,root),hud_records) is None
+            elif is_remaining:
                 assert r["bulk_fixture_profile"]=="remaining_query_fields" and global_bound and global_record is not None
                 app,overlay=rq.payload(copy,seed,"app_zero")
                 extra=rq.overlay(copy,seed,va)

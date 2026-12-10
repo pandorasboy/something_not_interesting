@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `9dc81707e0816759e7d7d9f95eee13d99714e7f70c8c26b15869d24d75a0d80a` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 19:23:01 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Seven metadata, emitter and tile geometry roots passed 14 exact native/compiled comparisons; catalog promotion committed, pending verification. Clock root rejected on executable-section literal provenance (no credit). Two HUD-object roots running in CI. |
+| Pending integration or verification | Seven metadata, emitter and tile geometry roots and two HUD-object roots passed 18 native/compiled comparisons; catalog promotion committed, pending verification. Clock root rejected on executable-section literal provenance (no credit). |
 
 | Measure | Verified count |
 |---|---:|
