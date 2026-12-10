@@ -4798,3 +4798,8 @@ elf_va	model
 00a05014	VectorArithmeticModel::dot
 00a051ec	VectorArithmeticModel::multiply_assign
 00a0521c	VectorArithmeticModel::componentwise_multiply
+00a0146c	VectorGeometryModel::length
+00a01494	VectorGeometryModel::length
+00a04634	VectorGeometryModel::from_double_point
+00a04dc4	VectorGeometryModel::round
+00a04de4	VectorGeometryModel::round_in_place

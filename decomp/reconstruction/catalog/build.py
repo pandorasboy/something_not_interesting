@@ -182,7 +182,7 @@ def verify_indirect(data,indirect,text,native,image_base):
     assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
     return {row["va"]+image_base:row for row in roots},report
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -378,6 +378,44 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         vector_arithmetic_cpp_verified=True
     vector_arithmetic_models={a for a,r in semantic_rows.items() if r["model"].startswith("VectorArithmeticModel::")}
     assert vector_arithmetic_models==set(vector_arithmetic_rows)
+    vector_geometry_rows={}
+    vector_geometry_cpp_verified=False
+    vector_geometry_fixture_cases=collections.Counter()
+    if vector_geometry is not None:
+        geometry_report=json.loads((vector_geometry/"vector-geometry-summary.json").read_text())
+        assert geometry_report["elf_sha256"]==SHA and geometry_report["catalog_artifact_id"]==16379496932
+        assert geometry_report["catalog_run_id"]==48499518208
+        assert geometry_report["candidate_functions"]==5 and geometry_report["native_cases"]==80
+        assert geometry_report["machine_lift_coverage_credit"]==0
+        assert (vector_geometry/"compiled-native-result.txt").read_text().strip()=="80 direct native/compiled C++ vector geometry cases passed"
+        vector_geometry_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in disk_tsv(vector_geometry/"vector-geometry-evidence.tsv")}
+        geometry_candidates={int(r["elf_va"],16)+IMAGE_BASE:r["model"] for r in disk_tsv(vector_geometry/"semantic-addresses-candidate.tsv")}
+        assert len(vector_geometry_rows)==5 and geometry_candidates=={a:r["semantic_model"] for a,r in vector_geometry_rows.items()}
+        geometry_fixtures=disk_tsv(vector_geometry/"vector-geometry-fixtures.tsv")
+        vector_geometry_fixture_cases=collections.Counter(int(r["elf_va"],16)+IMAGE_BASE for r in geometry_fixtures)
+        assert len(geometry_fixtures)==80 and set(vector_geometry_fixture_cases)==set(vector_geometry_rows)
+        assert all(count==16 for count in vector_geometry_fixture_cases.values())
+        for a,row in vector_geometry_rows.items():
+            va=a-IMAGE_BASE
+            size=int(row["extent_bytes"])
+            assert a in native and a in boundaries and native[a]["defined_symbol"]=="1"
+            assert int(boundaries[a]["max_alias_size"])==size
+            assert row["native_symbol"] and row["machine_lift"]=="not_claimed"
+            assert row["native_cases"]=="16"
+            assert row["fp_domain"]=="FPCR=0; finite normal/signed-zero inputs, intermediates and outputs; FPSR.IXC only"
+            assert row["fpsr_compiled_comparison"] in ("checked","not_claimed_for_round")
+            assert semantic_rows[a]["model"]==row["semantic_model"]
+            off=text[4]+va-text[3]
+            assert hashlib.sha256(data[off:off+size]).hexdigest()==row["exact_words_sha256"]
+        vector_geometry_cpp_verified=True
+    vector_geometry_models={a for a,r in semantic_rows.items() if r["model"].startswith("VectorGeometryModel::")}
+    assert vector_geometry_models==set(vector_geometry_rows)
+    semantic_replay_rows={**vector_arithmetic_rows,**vector_geometry_rows}
+    semantic_compiled_replay_rows={}
+    if vector_arithmetic_cpp_verified:
+        semantic_compiled_replay_rows.update(vector_arithmetic_rows)
+    if vector_geometry_cpp_verified:
+        semantic_compiled_replay_rows.update(vector_geometry_rows)
     native_cpp_result=leaf/"native-cpp-result.txt"
     native_cpp_verified=False
     if native_cpp_result.is_file():
@@ -469,11 +507,11 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "guarded_fp_immutable_data_verified":int(a in fp_immutable_data) if a in call_rows and call_guarded_fp[a] else "",
             "guarded_fp_immutable_data_read_bytes":fp_immutable_data.get(a,""),
             "semantic_model":sem.get("model",""),
-            "semantic_native_replay_cases":vector_arithmetic_rows.get(a,{}).get("native_cases",""),
-            "semantic_compiled_cpp_replay_cases":vector_arithmetic_rows.get(a,{}).get("native_cases","") if vector_arithmetic_cpp_verified else "",
-            "semantic_replay_source":"unicorn_original_body_and_compiled_cpp" if a in vector_arithmetic_rows else "",
-            "semantic_replay_fp_domain":vector_arithmetic_rows.get(a,{}).get("fp_domain",""),
-            "semantic_kind":"vector_arithmetic" if a in vector_arithmetic_models else "standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "immutable_guarded_math" if a in immutable_math_models else "immutable_pixel_unpack" if a in pixel_unpack_models else "other_named_semantic_model" if sem else "",
+            "semantic_native_replay_cases":semantic_replay_rows.get(a,{}).get("native_cases",""),
+            "semantic_compiled_cpp_replay_cases":semantic_compiled_replay_rows.get(a,{}).get("native_cases",""),
+            "semantic_replay_source":"unicorn_original_body_and_compiled_cpp" if a in semantic_replay_rows else "",
+            "semantic_replay_fp_domain":semantic_replay_rows.get(a,{}).get("fp_domain",""),
+            "semantic_kind":"vector_geometry" if a in vector_geometry_models else "vector_arithmetic" if a in vector_arithmetic_models else "standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "immutable_guarded_math" if a in immutable_math_models else "immutable_pixel_unpack" if a in pixel_unpack_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
             "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
             "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
@@ -591,6 +629,10 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "vector_arithmetic_semantic_models":len(vector_arithmetic_models),
         "vector_arithmetic_native_replay_cases":sum(int(r["native_cases"]) for r in vector_arithmetic_rows.values()),
         "vector_arithmetic_compiled_cpp_replay_cases":sum(vector_arithmetic_fixture_cases.values()) if vector_arithmetic_cpp_verified else 0,
+        "vector_geometry_semantic_models":len(vector_geometry_models),
+        "vector_geometry_native_replay_cases":sum(int(r["native_cases"]) for r in vector_geometry_rows.values()),
+        "vector_geometry_compiled_cpp_replay_cases":sum(vector_geometry_fixture_cases.values()) if vector_geometry_cpp_verified else 0,
+        "vector_geometry_fpsr_compared_cases":sum(int(r["fpsr_checked"]) for r in disk_tsv(vector_geometry/"vector-geometry-fixtures.tsv")) if vector_geometry_cpp_verified else 0,
         "model_overlap":len(set(machine_rows)&set(semantic_rows)),
         "unique_modeled_entries":len(unique_modeled),
         "unique_modeled_dynamic_starts":sum(native[a]["defined_symbol"]=="1" for a in unique_modeled),
@@ -661,10 +703,11 @@ if __name__=="__main__":
     p.add_argument("--fp-data",type=pathlib.Path)
     p.add_argument("--indirect",type=pathlib.Path)
     p.add_argument("--vector-arithmetic",type=pathlib.Path)
+    p.add_argument("--vector-geometry",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")

@@ -70,3 +70,8 @@ The `VectorArithmeticModel::` entries are separately verified named semantic rec
 ## CL_Vec2 arithmetic semantic replay
 
 Five named vector arithmetic functions were promoted after exact-ELF Unicorn execution and compiled C++ replay: both double dot overloads, double component-wise multiplication, and float/double in-place component multiplication. Each has 16 native cases; all 80 compiled comparisons passed. The dedicated artifact is pinned in the catalog workflow and validated by `build.py`. These are semantic source models only; they do not add machine lifts or assert original ABI/layout. The admitted FP domain is FPCR=0, finite normal values/signed zeros, and cumulative FPSR.IXC only. Per-address evidence is in `vector-arithmetic-evidence.tsv`.
+
+
+## CL_Vec2 geometry semantic replay
+
+Five further named functions were promoted after exact-ELF AArch64 emulation and compiled C++ replay: both double `round` overloads, float/double `length()`, and the float-from-double-point constructor. Each has 16 native cases; all 80 compiled output comparisons passed. FPSR.IXC was compared for the 32 length/conversion cases; round output bits were checked without treating host floor exception signaling as an FPSR oracle. Length models exclude the native NaN-only external sqrt fallback. These semantic models add no machine-lift credit and make no original ABI/layout claim. See `vector-geometry-semantic-batch-2026-12-10.md` and `vector-geometry-evidence.tsv`.

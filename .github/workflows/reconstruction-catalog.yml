@@ -89,6 +89,13 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/vector-arithmetic
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16379209123'
+          run-id: '48501624533'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/vector-geometry
+          merge-multiple: true
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -116,6 +123,7 @@ jobs:
             --fp-data "$RUNNER_TEMP/catalog-input/fp-data" \
             --indirect "$RUNNER_TEMP/catalog-input/indirect" \
             --vector-arithmetic "$RUNNER_TEMP/catalog-input/vector-arithmetic" \
+            --vector-geometry "$RUNNER_TEMP/catalog-input/vector-geometry" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"
