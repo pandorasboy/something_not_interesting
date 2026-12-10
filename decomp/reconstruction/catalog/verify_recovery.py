@@ -20,6 +20,7 @@ import global_batch as glob
 import linear_fit_recovery as lf
 import ui_query_recovery as uq
 import display_object_recovery as dr
+import world_count_recovery as wc
 from local_fp import calls, lift
 from elf_image import Image
 
@@ -50,6 +51,8 @@ PINS = {
               "a4a367afd9400637f6d16f80daf6565e8ef95777017cf8076c932dea71394889"),
     "display_object": (set(dr.ROOTS),set(dr.ROOTS),24,
               "47cff21eadc87856116a0148abdfc80ee9201e5fd873a3e0b4c244ddc88cd00f"),
+    "world_count": (set(wc.ROOTS),set(wc.ROOTS),1,
+              "646522943f4d86e0b6d4dae211871a40898428e66d90584013e243d2265d678b"),
 }
 
 
@@ -64,7 +67,11 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     is_fit=kind=="linear_fit"
     is_ui=kind=="ui_query"
     is_display=kind=="display_object"
-    if is_ui or is_display:
+    is_world=kind=="world_count"
+    if is_world:
+        assert report["source_catalog_artifact"]==wc.CATALOG and report["source_inspection_artifact"]==16444606147
+        assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()=="c8f5bd5e9c5aa13e9cc4ee310fb0fc9cec8f968282a22ece80b6864ac96f7341"
+    elif is_ui or is_display:
         assert report["source_catalog_artifact"]==(uq.CATALOG if is_ui else dr.CATALOG)
         assert report["source_inspection_artifact"]==16444606147
         evidence_sha="4bf4d2d2d9abb023b0903b6bbc866ffe62e0259716ed26f79039db2aa837ff24" if is_ui else "7636d39ceccfee099919295586f5c72460152e8493a1f6754af83c80147bf8c3"
@@ -234,12 +241,16 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         allowed = {bias+closure[t]["got_slot"]:bias+closure[t]["targets"][0] for t in deps if closure[t]["kind"]=="plt"}
         assert all(got[a]==v for a,v in allowed.items())
         copy = list(initial)
-        if is_ui or is_display:
+        if is_ui or is_display or is_world:
             vectors=[lo|(hi<<64) for lo,hi in zip(w[39:103:2],w[40:103:2])]
             state=dict(trace=trace,got=list(got.items()),image_bytes=list(immutable.items()),reads=reads,
                        writes=list(writes.items()),registers=w[105:139],fpsr=w[104],
                        vectors=[lo|(hi<<64) for lo,hi in zip(w[139:203:2],w[140:203:2])])
-            if is_ui:
+            if is_world:
+                assert r["bulk_fixture_profile"]=="world_count_predicate" and not global_bound and set(deps)=={va}
+                overlay=wc.overlay(copy,seed,va)
+                assert wc.validate(va,seed,(initial,flags,vectors,state,root)) is None
+            elif is_ui:
                 assert r["bulk_fixture_profile"]=="ui_correlated" and not global_bound
                 overlay=uq.overlay(copy,seed,va)
                 assert uq.validate(va,seed,(initial,flags,vectors,state,root)) is None
