@@ -4831,3 +4831,5 @@ elf_va	model
 00a03454	VectorIntegerDistanceModel::distance_i16
 00a046c4	VectorNormalizeModel::normalize
 00a04d44	VectorNormalizeModel::normalize
+00a03818	VectorIntegerNormalizeModel::normalize_u32
+00a03f3c	VectorIntegerNormalizeModel::normalize_i32
