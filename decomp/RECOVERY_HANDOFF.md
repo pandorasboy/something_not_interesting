@@ -1,6 +1,6 @@
 # GT 4.03 reconstruction handoff
 
-> **Resume from [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md) and [../AGENTS.md](../AGENTS.md).** This file is the chronological audit history. Earlier "current", "pending", projected, or next-task statements describe their historical checkpoint and may be superseded by later verified entries. Do not repeat old batches merely because an older section recommends them. Update the compact checkpoint in place and append new verified or pending evidence here.
+> **Resume from [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md) and [../AGENTS.md](../AGENTS.md).** The latest verified aggregate is [catalog 84](#catalog-84-and-remaining-work). This file is the chronological audit history. Earlier "current", "pending", projected, or next-task statements describe their historical checkpoint and may be superseded by later verified entries. Do not repeat old batches merely because an older section recommends them. Update the compact checkpoint in place and append new verified or pending evidence here.
 
 Branch: `decomp-4.03`. Read `decomp/STATUS.md` and the latest successful whole-native catalog before selecting a batch. The authoritative binary SHA-256 is `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52`.
 
@@ -116,3 +116,35 @@ Catalog run 48570804237 passed at 2e16f07b17caf63118df5d7b9f0134dc59c5459f. Down
 ### Verified aggregate checkpoint — catalog 81
 
 Catalog run 48571462673 (run 81) and semantic regression run 48571462607 both succeeded on 022628ad821ab0693a71c2e5d8a808fd9880a48d. Downloaded artifact 16417383631 independently matches ZIP SHA-256 fcbade4a636e7707556c5cb924a77374bf91fbc43c625c18729567011d73263d and authorized ELF SHA-256 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52. Confirmed 17,065 / 48,120 distinct modeled defined dynamic starts (35.46%), 16,859 machine lifts, 4,903 semantic models (1,481 non-library named), 33,712 machine comparisons, 192 actual immutable-backed models. Since the previous 17,030-start checkpoint: 35 additional machine roots, 13 independently verified named semantics overlapping machine roots, 1,238 new machine cases and 2,451 independent typed semantic cases (3,689 total). 13 switch roots with 1,194 full-state comparisons including 1,168 table-entry cases and 26 default cases. 1,832 distinct bulk candidates, 1,601 accepted, 231 rejected. No pending promotion. Leading remaining shared rejections are the facade/configuration helper at 0x15218b0 (nine roots), configuration access at 0x15261b4 (five), guarded avatar punch dependency at 0xa55e78 (five), linked-list distance/size and deque iterator fixtures, plus unproved original image relocation and data dependencies. Future indirect work should target exact inherited primary-vtable provenance or memory-derived selectors with bounded object fields; do not repeat unchanged failed compact-only or exact-relocation closure experiments. Coverage is modeled dynamic starts, not full original source or ABI.
+
+
+## Verified tile and clothing queries and aggregate checkpoint
+
+Catalog 82 run 48574604318 on `5d9519635d9b701728c8fd0afad8359127636273`, artifact 16417709412, downloaded ZIP SHA-256 `edb5f1a58cb8a716a3cf3ca40d6d38208e3567f6aa27cf031cb6e2702ed14a3c`, reproduced the catalog 81 counts. Regression run 48574604327 passed.
+
+### Tile queries
+
+Run [48576923235](https://github.com/pandorasboy/something_not_interesting/actions/runs/48576923235) on `17b59b2dba88babbbb615c53a60c81a802d0b321` passed 872 independent native/compiled cases. Artifact 16420167912 ZIP SHA-256 `15c8ae39114803ac791674013d0feab2fd298c648859fba1e4ce83804be14b76`, fixture TSV SHA-256 `8a4be235889d81b8ff8545389e275acf8f232b4592909763ed5896f344a8ecd4`. Regression run 48576923166 passed. The catalog verifies the ELF body hashes, defined extents, direct transfer targets and exact PLT symbol identities. Native replay executes the original bodies and PLT stubs and supplies explicit callback results at the resolved callee entry points. Timing, item-manager and collision callback implementations remain outside this proof.
+
+| ELF VA | Method | Cases | Observed behavior |
+|---|---|---:|---|
+| `0xb78358` | `Tile::DidEffectJustEnd` | 108 | Unsigned strict expiry comparison, field reload after timing calls, conditional 32-bit clear. |
+| `0xb783a4` | `Tile::DidBGEffectJustEnd` | 108 | Inclusive equality, field reload, conditional 32-bit clear. |
+| `0xb709f0` | `Tile::GetHealthPercent` | 512 | No-damage fast return, exact expiry write set, foreground/background item selection, binary32 damage ratio and cumulative IXC. Positive byte capacity and FPCR 0. |
+| `0xb782fc` | `Tile::IsCollidableHoriz` | 144 | Direction and flip-flag predicate for collision type 5, exact masked option and argument forwarding on the delegated route. Finite normal or signed-zero direction. |
+
+Catalog 83 run [48577265140](https://github.com/pandorasboy/something_not_interesting/actions/runs/48577265140) succeeded on `cec5b4fe51080be711ef376870062fb1e281bb2e`. Artifact 16419584731 ZIP SHA-256 `edba6766dda3d7b95835248a824a2400859b66af87dcc145a9aaa9e7daf864ad` verified 17,069 modeled dynamic starts and 4,907 semantic models. All four Tile entries add semantic-only starts.
+
+### Clothing rendering queries
+
+Run [48577759034](https://github.com/pandorasboy/something_not_interesting/actions/runs/48577759034) on `47794e0ced823c4e6fb3bb78145797d6c1675c1c` passed 1,302 independent native/compiled cases. Artifact 16421035060 ZIP SHA-256 `a2299c86c229d7979af30b94ce8c5bf3cf6b4ca0d54a662afe9d38598b407fea`, fixture TSV SHA-256 `53d912e25e8eb62afcb1d5648e8a051c21d2a47217ef65e5b05ab8cd603bd22f`. Regression run 48577758771 passed.
+
+The six matching `GetGrowformerOffset` roots are `0x1093b6c` FireChakram, `0x10a5648` MysticalLamp, `0x10a9978` AstralAuraBase, `0x10ac674` GatlingGum, `0x11f5f0c` NocturnalCrown, and `0x11fe098` LightningBoots. Each has 216 cases over inline/linked clothing, boundary item IDs and facing bits. `NeonWingsRenderObject::IsAllowedToRender` at `0x110cdd8` has six cases covering the hair predicate. The offset queries write exactly two 32-bit output words, including signed vertical offset -6 on the selected route. Neon Wings returns a boolean and writes only scratch stack. The initial local comparison rejected a misread zero-offset branch. The corrected branch passed every case before commit.
+
+The native run validates each exact closure from machine artifact 16410486587 against the authorized ELF, including the local PLT and JUMP_SLOT bindings. It executes GetClothingItems, ShoesAreOfType and the linked NetAvatar storage accessor as reached. The fixture uses isolated synthetic object storage. Evidence covers the tested field offsets and finite input matrix. The seven named roots already have machine lifts and add zero distinct starts.
+
+### Catalog 84 and remaining work
+
+Catalog [48578035640](https://github.com/pandorasboy/something_not_interesting/actions/runs/48578035640) and regression [48578035234](https://github.com/pandorasboy/something_not_interesting/actions/runs/48578035234) passed on `f150831efa51bf036151d9632ab22fdd264658b6`. Catalog ZIP artifact 16421755083 independently matches SHA-256 `ed67249380cfd1da01561147295586065c5a140558a18be416cfa1ff76bc428d`. It confirms **17,069 / 48,120 modeled dynamic starts (35.47%)**, 16,859 machine lifts, 4,914 semantic models (1,492 other named), 33,712 machine cases and 192 immutable-data-backed models. This session added four distinct modeled starts and eleven named semantic models with 2,174 native/compiled semantic cases. Both new runners passed again against the downloaded files and the local Release build passed 21/21 CTest tests. Evidence is bounded to the recorded call bindings and fixtures.
+
+The pinned rejection artifacts reconstruct the same 231 pending bulk rejects after accepted roots are removed. The five guarded punch failures at `0xa55e78` and eight incomplete-return roots at `0xa55ecc`, `0xa55ed0`, and `0xa55ed4` point into the same exact `TurnAngleToward_Degrees` body. Next, trace the root call sites and seed the proven finite angle inputs and per-object fields using `bulk/provenance_batch.py` as the replay machinery. Keep the original bytes, immutable reads, FP guards and budgets in the proof. The facade/configuration and container failures stay pending. No additional machine coverage claimed for this diagnosis.
