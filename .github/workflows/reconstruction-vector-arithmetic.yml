@@ -1,0 +1,70 @@
+name: Native CL_Vec2 arithmetic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/vector_arithmetic.py'
+      - 'decomp/reconstruction/include/gt403/vector_arithmetic.hpp'
+      - 'decomp/reconstruction/tests/vector_arithmetic_native.cpp'
+      - '.github/workflows/reconstruction-vector-arithmetic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  vector-arithmetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire and verify the exact authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/vector-arithmetic-input"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 \
+            "$BINARY_URL" -o "$RUNNER_TEMP/vector-arithmetic-input/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/vector-arithmetic-input/libgrowtopia.so" | sha256sum -c -
+      - name: Download the pinned run-50 exact native catalog
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16367318513'
+          run-id: '48476731125'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/vector-arithmetic-catalog
+          merge-multiple: true
+      - name: Execute exact original CL_Vec2 bodies under AArch64 emulation
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/vector-arithmetic-venv"
+          "$RUNNER_TEMP/vector-arithmetic-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/vector-arithmetic-venv/bin/python" decomp/reconstruction/semantic/vector_arithmetic.py \
+            --elf "$RUNNER_TEMP/vector-arithmetic-input/libgrowtopia.so" \
+            --catalog "$RUNNER_TEMP/vector-arithmetic-catalog" \
+            --out "$RUNNER_TEMP/vector-arithmetic-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile semantic C++ and compare every native fixture
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror \
+            -fno-fast-math -ffp-contract=off -frounding-math \
+            -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/vector_arithmetic_native.cpp \
+            -o "$RUNNER_TEMP/vector-arithmetic-native"
+          "$RUNNER_TEMP/vector-arithmetic-native" \
+            "$RUNNER_TEMP/vector-arithmetic-source/vector-arithmetic-fixtures.tsv" \
+            | tee "$RUNNER_TEMP/vector-arithmetic-source/compiled-native-result.txt" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -Fx '80 direct native/compiled C++ vector arithmetic cases passed' \
+            "$RUNNER_TEMP/vector-arithmetic-source/compiled-native-result.txt"
+      - name: Preserve exact semantic candidates and native evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-vector-arithmetic-semantic-candidates
+          path: ${{ runner.temp }}/vector-arithmetic-source/
+          if-no-files-found: error
+          retention-days: 30
