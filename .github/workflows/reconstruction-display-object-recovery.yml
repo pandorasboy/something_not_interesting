@@ -1,0 +1,70 @@
+name: Conditional display object recovery
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/bulk/display_object_recovery.py'
+      - '.github/workflows/reconstruction-display-object-recovery.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16445300742 8dbec47f6936fd8fcd1250ce7ea545a966a76f851cfbbe563045486a96ba309c catalog
+          fetch 16444606147 cf88c09213be36f7f5c9537c94fad09a826c394661375a759c9b84d03c783ab4 inspection
+          fetch 16325867956 d89bfb12357aeda42b48959088c652b523e59efcc79214e55753546aa205055b leaf
+          fetch 16328670471 edf7ed70bd9d82e0d2c35a018a24f56751b93b663aacb9f4ad06282d249cd8b2 calls
+      - name: Replay targeted roots
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" -m py_compile decomp/reconstruction/bulk/display_object_recovery.py
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/bulk/display_object_recovery.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
+            --leaf "$RUNNER_TEMP/leaf" --previous "$RUNNER_TEMP/calls" \
+            --inspection "$RUNNER_TEMP/inspection" \
+            --out "$RUNNER_TEMP/recovery-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile and compare native trace and state
+        run: |
+          set -euo pipefail
+          count="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["native_cases_passed"])' "$RUNNER_TEMP/recovery-source/coverage.json")"
+          if [[ "$count" == 0 ]]; then exit 0; fi
+          cmake -S "$RUNNER_TEMP/recovery-source" -B "$RUNNER_TEMP/recovery-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/recovery-build" --parallel 2
+          "$RUNNER_TEMP/recovery-build/call_tests" "$RUNNER_TEMP/recovery-source/call-fixtures.txt" \
+            | tee "$RUNNER_TEMP/recovery-source/native-cpp-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -Fx "$count direct native/compiled C++ fixture cases passed" "$RUNNER_TEMP/recovery-source/native-cpp-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-display-object-recovery
+          path: ${{ runner.temp }}/recovery-source/
+          if-no-files-found: ignore
+          retention-days: 30
