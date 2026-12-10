@@ -1,0 +1,71 @@
+name: Native CL_Vec2 integer distance reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/vector_integer_distance.py'
+      - 'decomp/reconstruction/include/gt403/vector_integer_distance.hpp'
+      - 'decomp/reconstruction/tests/vector_integer_distance_native.cpp'
+      - 'decomp/reconstruction/tests/vector_integer_distance.cpp'
+      - '.github/workflows/reconstruction-vector-integer-distance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integer-distance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire and verify exact authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/integer-distance-input"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 \
+            "$BINARY_URL" -o "$RUNNER_TEMP/integer-distance-input/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/integer-distance-input/libgrowtopia.so" | sha256sum -c -
+      - name: Download pinned run-56 native catalog
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16384846038'
+          run-id: '48506800020'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/integer-distance-catalog
+          merge-multiple: true
+      - name: Execute exact original integer distance bodies under AArch64 emulation
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/integer-distance-venv"
+          "$RUNNER_TEMP/integer-distance-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/integer-distance-venv/bin/python" decomp/reconstruction/semantic/vector_integer_distance.py \
+            --elf "$RUNNER_TEMP/integer-distance-input/libgrowtopia.so" \
+            --catalog "$RUNNER_TEMP/integer-distance-catalog" \
+            --out "$RUNNER_TEMP/integer-distance-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile semantic C++ and compare every native fixture
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror \
+            -fno-fast-math -ffp-contract=off -frounding-math \
+            -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/vector_integer_distance_native.cpp \
+            -o "$RUNNER_TEMP/vector-integer-distance-native"
+          "$RUNNER_TEMP/vector-integer-distance-native" \
+            "$RUNNER_TEMP/integer-distance-source/vector-integer-distance-fixtures.tsv" \
+            | tee "$RUNNER_TEMP/integer-distance-source/compiled-native-result.txt" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -Fx '96 direct native/compiled C++ integer distance cases passed' \
+            "$RUNNER_TEMP/integer-distance-source/compiled-native-result.txt"
+      - name: Preserve integer distance candidates and native evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-vector-integer-distance-semantic-candidates
+          path: ${{ runner.temp }}/integer-distance-source/
+          if-no-files-found: ignore
+          retention-days: 30
