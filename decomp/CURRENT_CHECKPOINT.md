@@ -1,4 +1,4 @@
-| Shared fixture recovery | Final facade root 0x14ec9e4 | Explicit manager +0x628 status 0/1, exact pointer storage from proven slots 0x1dff378 and 0x1df8f80. Retry only this root. |nt reconstruction checkpoint — resume here
+# Current reconstruction checkpoint — resume here
 
 **Updated:** 2026-12-10 (catalog 88). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `8dd907fd899a0a6cb05a87c41cbad8dbed7693ad993c8572e6e92d4072352b69` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 17:44:24 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | 24/25 targeted facade/deque roots passed 48 native/compiled comparisons (artifact 16434867307), pending catalog integration; one remaining facade root retried independently. |
+| Pending integration or verification | 25/25 targeted facade/deque roots passed 50 native/compiled comparisons (artifacts 16434867307, 16436301163), pending catalog integration. |
 
 | Measure | Verified count |
 |---|---:|
@@ -44,15 +44,15 @@ All six are semantic-only dynamic starts. The fixture covers a guarded modular 3
 
 ### New native evidence pending integration
 
-Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actions/runs/48609734518) on `990cbf05fba5c6c39ee8b510fb6c0c5e8b24c4b3`: 24 roots, 48 comparisons, artifact 16434867307, ZIP SHA-256 `3e3c99c42f1e55864409ebcb245fb628aa8d9157ea7a1ddfe2a1bb0c535131b3` (locally rehashed), fixture SHA-256 `2f6ea0f1e7f9e1e46869005bce242ad706890b8ea37b5f36b52daa3f2c6a96b3`. All 21 deque and two feature-switch roots passed, as did JobAggregatePrimaryStoreUpdatesAndSync::startRequest. One remaining root 0x14ec9e4 needs manager +0x628 (status 0/1) and exact function-pointer storage verification. Next run only that root, then consolidate catalog. Expected aggregate from the 24 alone is 17,124 modeled dynamic starts, 16,906 lifts and 33,806 comparisons; not yet catalog credit.
+Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actions/runs/48609734518) on `990cbf05fba5c6c39ee8b510fb6c0c5e8b24c4b3`: 24 roots, 48 comparisons, artifact 16434867307, ZIP SHA-256 `3e3c99c42f1e55864409ebcb245fb628aa8d9157ea7a1ddfe2a1bb0c535131b3` (locally rehashed), fixture SHA-256 `2f6ea0f1e7f9e1e46869005bce242ad706890b8ea37b5f36b52daa3f2c6a96b3`. All 21 deque and two feature-switch roots passed, as did JobAggregatePrimaryStoreUpdatesAndSync::startRequest. Final root 0x14ec9e4 passed both seeds in [48610299958](https://github.com/pandorasboy/something_not_interesting/actions/runs/48610299958), artifact 16436301163, ZIP SHA-256 `5b5e69dbb63c102b82879bf96039797b6e22d3e3be557035db449b684300be6e`, fixture SHA-256 `4503f3f3d360188a25e4d94e32c43634e5565b36b7bfb89ca4779a7667c85917`. Both ZIPs independently rehashed and passed CRC checks. Expected aggregate is 17,125 modeled dynamic starts, 16,907 lifts, 33,808 comparisons and 183 remaining bulk rejections; not yet catalog credit.
 
 ## 2. Resume priorities
 
 | Priority | Target | Next action |
 |---|---|---|
-| Shared fixture recovery | Four remaining facade/configuration roots | 0x1489a98 and 0x14a9454: prove manager +0x358. 0x14d5f30 and 0x14ec9e4: establish exact image/relocation provenance. Read retry diagnostics; do not rerun unchanged 23 successful roots. |
+| Shared fixture recovery | All 25 facade/deque roots verified | Verify both new pinned batches in consolidated catalog; no repeated native runs. |
 | Guarded FP recovery | 13 punch callers verified | Do not repeat the successful bounded fixtures; select new game-specific independent semantic candidates and prove domains. |
-| Containers | Remaining deque fixtures | Three linked-list roots are verified; next 21 deque operator-= and operator- roots selected from pinned provenance diagnostics and current catalog. See bulk/facade_deque_recovery.py. |
+| Containers | Remaining deque fixtures | Three linked-list roots and 21 deque subtraction roots verified. Select a new family from remaining rejection inventory after catalog integration. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
 | Durable inputs | Pinned baseline and historic artifacts | Keep private copies outside the tracked tree and verify hashes and expiry before reuse. |
 

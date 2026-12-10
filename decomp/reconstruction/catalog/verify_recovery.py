@@ -1,4 +1,4 @@
-"""Catalog promotion for the two pinned targeted-recovery batches.
+"""Catalog promotion for the four pinned targeted-recovery batches.
 
 Verify exact bodies, decoded closures, PLT relocation identity and full
 fixture provenance against the authorized image. Only root addresses count.
@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]/"bulk"))
 import recovery_targets as rt
+import facade_deque_recovery as fd
 from local_fp import calls, lift
 from elf_image import Image
 
@@ -24,6 +25,10 @@ PINS = {
               "f4cdf20dc6d2d0699ee784aa410cc14b62590c683490b8667b6b629e6f7ac523"),
     "retry": (PUNCH | (FACADE - REJECTED), PUNCH | FACADE, 67,
               "0b4b99894bc94d1a2c57c7f3c530de6c46da96fafdcfe88a269f440f3cccfdda"),
+    "facade_deque": (set(fd.ROOTS)-{fd.JOBS[1]}, set(fd.ROOTS), 167,
+              "2f6ea0f1e7f9e1e46869005bce242ad706890b8ea37b5f36b52daa3f2c6a96b3"),
+    "last_facade": ({fd.JOBS[1]}, {fd.JOBS[1]}, 25,
+              "4503f3f3d360188a25e4d94e32c43634e5565b36b7bfb89ca4779a7667c85917"),
 }
 
 
@@ -31,9 +36,14 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     expected, considered, closure_count, digest = PINS[kind]
     report = json.loads((batch/"coverage.json").read_text())
     assert report["elf_sha256"] == lift.SHA
-    assert report["source_catalog_artifact"] == rt.CATALOG
-    assert report["source_leaf_artifact"] == 16325867956
-    assert report["source_calls_artifact"] == 16328670471
+    new = kind in ("facade_deque","last_facade")
+    if new:
+        assert report["source_catalog_artifact"] == fd.CATALOG
+        assert report["source_rejection_artifacts"] == [16432673233,16410486587]+([16434867307] if kind=="last_facade" else [])
+    else:
+        assert report["source_catalog_artifact"] == rt.CATALOG
+        assert report["source_leaf_artifact"] == 16325867956
+        assert report["source_calls_artifact"] == 16328670471
     assert report["considered"] == len(considered)
     assert report["lifted"] == len(expected)
     assert report["native_cases_passed"] == 2*len(expected)
@@ -99,6 +109,12 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     finally:
         calls.MAX_EXTENT,calls.DEPTH,calls.BUDGET = old
     image = Image(data)
+    function_slots = fd.function_slots(image,text,symbols) if new else {}
+    if new:
+        recorded = json.loads((batch/"function-slots.json").read_text())
+        assert len(recorded)==len(function_slots)==3
+        assert {r["slot_va"]:r for r in recorded}==function_slots
+    pointer_names = {}
     raw = (batch/"call-fixtures.txt").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == digest
     lines = raw.decode().splitlines()
@@ -146,7 +162,26 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         allowed = {bias+closure[t]["got_slot"]:bias+closure[t]["targets"][0] for t in deps if closure[t]["kind"]=="plt"}
         assert all(got[a]==v for a,v in allowed.items())
         copy = list(initial)
-        if va in LIST:
+        if new:
+            deque = va in fd.DEQUE_ASSIGN+fd.DEQUE_VALUE
+            spec = fd.deque_spec(va,closure) if deque else None
+            assert (list(spec) if spec else None)==e["deque_spec"]
+            assert (not deque or spec is not None) and r["bulk_fixture_profile"] == ("deque_subtract" if deque else "facade_chain")
+            bindings = s["bindings"]
+            assert bool(bindings)==(va in fd.JOBS)
+            assert len(bindings)==len({q["slot_va"] for q in bindings})
+            for q in bindings:
+                assert q==function_slots[q["slot_va"]]
+                slot=bias+q["slot_va"]
+                assert slot not in allowed
+                allowed[slot]=bias+q["target_va"]
+                pointer_names.setdefault(va,set()).add(q["symbol"])
+            assert not immutable
+            overlay = fd.overlay(copy,seed,va,r["bulk_fixture_profile"],spec)
+            state=dict(trace=trace,got=list(got.items()),image_bytes=list(immutable.items()),reads=reads,
+                       writes=list(writes.items()),registers=w[105:139])
+            assert fd.validate(va,seed,(initial,flags,None,state,root),bindings,spec) is None
+        elif va in LIST:
             assert r["bulk_fixture_profile"]=="list_0" and w[105]==2*seed
             overlay = rt.linked(copy,seed,va,0)
         elif va in PUNCH:
@@ -179,4 +214,5 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     assert all(set(seeds)=={0,1} for seeds in observed.values())
     return dict(roots=roots,closure=set(closure),local=local,guarded=guarded,
                 readonly={v:sum(x[0] for x in seeds.values()) for v,seeds in observed.items() if all(x[0] for x in seeds.values())},
-                read_counts={v:sum(x[1] for x in seeds.values()) for v,seeds in observed.items()})
+                read_counts={v:sum(x[1] for x in seeds.values()) for v,seeds in observed.items()},
+                pointer_names={v:sorted(names) for v,names in pointer_names.items()})
