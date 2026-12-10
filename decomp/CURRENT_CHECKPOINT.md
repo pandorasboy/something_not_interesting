@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `6259ee48829aa197ac1f952f1928d14d0ee08debe141dd9ae291b9d76f60e846` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 18:24:17 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Independent C++ deque subtraction replay for 21 already machine-modeled roots, 882 planned cases; no semantic credit until exact native/compiled replay and catalog promotion. |
+| Pending integration or verification | 21 independent deque semantic models passed 882 native/compiled cases; pending consolidated catalog promotion. No new unique starts. |
 
 | Measure | Verified count |
 |---|---:|
