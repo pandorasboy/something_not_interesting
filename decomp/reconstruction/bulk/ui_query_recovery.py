@@ -87,7 +87,7 @@ def overlay(initial,seed,va):
         nodes=[base+0x1000+i*0x1000 for i in range(4)]
         put(sentinel,nodes[0])
         put(initial[1],pair(0.,0.));put(initial[1]+8,pair(32.,32.))
-        specs=((4.,4.,42,201),(8.,8.,42,220 if seed else 199),(40.,4.,42,255),(4.,4.,43,255))
+        specs=((4.,4.,42,255),(8.,8.,42 if seed else 43,255),(40.,4.,42,255),(4.,4.,43,255))
         for i,(n,(x,y,item,qty)) in enumerate(zip(nodes,specs)):
             put(n,nodes[i+1] if i<3 else sentinel)
             put(n+24,pair(x,y));put(n+32,item|(qty<<16))
@@ -155,7 +155,10 @@ def generate(a):
                     case,why,diag,restarts=prov.discover(image,None,"ui_correlated",va,available,seed)
                     if why is None:why=validate(va,seed,case)
                     if why:
-                        failure=dict(seed=seed,reason=why,diagnostic=diag);break
+                        failure=dict(seed=seed,reason=why,diagnostic=diag)
+                        if case is not None and va==WORLD:
+                            failure["trace"]=[hex(p-(case[4]-va)) for p in case[3]["trace"]]
+                        break
                     cases.append(case)
                     seeds.append(dict(seed=seed,trace_steps=len(case[3]["trace"]),read_bytes=len(case[3]["reads"]),image_bytes=len(case[3]["image_bytes"])))
                 if len(cases)!=2:
@@ -172,7 +175,7 @@ def generate(a):
     report=dict(elf_sha256=lift.SHA,source_catalog_artifact=CATALOG,source_inspection_artifact=16444606147,
         considered=len(ROOTS),lifted=len(accepted),native_cases_passed=2*len(accepted),semantic_coverage_credit=0)
     if accepted:
-        report["closure_functions"]=prov.write_cpp(a.out,available,accepted)
+        report["closure_functions"]=prov.write_cpp(a.out,available,sorted(accepted))
         (a.out/"manifest.json").write_text(json.dumps([available[v] for v in sorted(accepted)],indent=2)+"\n")
         (a.out/"native-oracle-functions.json").write_text(json.dumps([dict(va=v,native_cases_passed=2) for v in sorted(accepted)])+"\n")
     (a.out/"coverage.json").write_text(json.dumps(report,indent=2)+"\n")
