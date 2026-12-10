@@ -90,3 +90,8 @@ Float and double `CL_Vec2::distance` overloads were added to the geometry semant
 ### CL_Vec2 integer length semantic replay
 
 Six integer-vector length overloads were promoted: signed/unsigned 32-bit, signed/unsigned 16-bit, and byte/char. Each has 16 exact-native fixtures; all 96 native executions and compiled C++ output comparisons passed. The native sequence uses 32-bit MUL/MADD, converts the sum to binary32 then binary64, computes square root, adds 0.5 and converts to W0. The byte and char bodies both use zero-extending LDRB semantics. Inputs are bounded to avoid 32-bit square/sum overflow and to keep the sum at or below 2^24 so the binary32 conversion is exact. FPSR.IXC host comparison is not claimed. No machine-lift or ABI credit is added.
+
+
+### CL_Vec2 integer distance semantic replay
+
+Six integer/byte/short distance overloads were promoted: signed/unsigned 32-bit, signed/unsigned 16-bit, and byte/char. Each has 16 exact-native fixtures; all 96 original-body executions and compiled C++ output comparisons passed. The bounded models preserve 32-bit lane subtraction, signed/unsigned binary32 conversion, binary32 squaring and summation, binary64 square root, addition of 0.5 and integer conversion. Deltas are constrained to +/-2048; unsigned 32-bit underflow/wrap cases are excluded. FPSR.IXC host comparison is not claimed. No machine-lift or ABI credit is added.

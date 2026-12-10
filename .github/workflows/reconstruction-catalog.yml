@@ -110,6 +110,13 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/vector-integer-geometry
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16383488067'
+          run-id: '48507715281'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/vector-integer-distance
+          merge-multiple: true
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -140,6 +147,7 @@ jobs:
             --vector-geometry "$RUNNER_TEMP/catalog-input/vector-geometry" \
             --vector-point-conversion "$RUNNER_TEMP/catalog-input/vector-point-conversion" \
             --vector-integer-geometry "$RUNNER_TEMP/catalog-input/vector-integer-geometry" \
+            --vector-integer-distance "$RUNNER_TEMP/catalog-input/vector-integer-distance" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"

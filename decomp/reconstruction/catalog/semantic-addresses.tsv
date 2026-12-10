@@ -4823,3 +4823,9 @@ elf_va	model
 00a021b0	VectorIntegerGeometryModel::length_u8
 00a02a28	VectorIntegerGeometryModel::length_u16
 00a032e0	VectorIntegerGeometryModel::length_i16
+00a03c30	VectorIntegerDistanceModel::distance_u32
+00a04360	VectorIntegerDistanceModel::distance_i32
+00a01aac	VectorIntegerDistanceModel::distance_u8
+00a02308	VectorIntegerDistanceModel::distance_u8
+00a02b9c	VectorIntegerDistanceModel::distance_u16
+00a03454	VectorIntegerDistanceModel::distance_i16
