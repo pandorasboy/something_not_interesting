@@ -85,3 +85,8 @@ Twelve integer-vector constructors were promoted after exact-ELF native emulatio
 ### CL_Vec2 distance semantic replay
 
 Float and double `CL_Vec2::distance` overloads were added to the geometry semantic batch. Each has 16 exact-native fixtures; all 32 native cases and compiled C++ output comparisons passed, including FPSR.IXC comparison. The finite-only model covers component subtraction, squaring, summation and square root. The NaN-only external sqrt fallback is excluded. Combined geometry evidence now covers seven functions and 112 cases, artifact `16382701367`. No machine-lift or ABI credit is claimed.
+
+
+### CL_Vec2 integer length semantic replay
+
+Six integer-vector length overloads were promoted: signed/unsigned 32-bit, signed/unsigned 16-bit, and byte/char. Each has 16 exact-native fixtures; all 96 native executions and compiled C++ output comparisons passed. The native sequence uses 32-bit MUL/MADD, converts the sum to binary32 then binary64, computes square root, adds 0.5 and converts to W0. The byte and char bodies both use zero-extending LDRB semantics. Inputs are bounded to avoid 32-bit square/sum overflow and to keep the sum at or below 2^24 so the binary32 conversion is exact. FPSR.IXC host comparison is not claimed. No machine-lift or ABI credit is added.

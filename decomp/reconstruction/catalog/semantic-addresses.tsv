@@ -4817,3 +4817,9 @@ elf_va	model
 00a01444	VectorPointConversionModel::u8
 00a014bc	VectorGeometryModel::distance
 00a014e8	VectorGeometryModel::distance
+00a03aec	VectorIntegerGeometryModel::length_u32
+00a0421c	VectorIntegerGeometryModel::length_i32
+00a01954	VectorIntegerGeometryModel::length_u8
+00a021b0	VectorIntegerGeometryModel::length_u8
+00a02a28	VectorIntegerGeometryModel::length_u16
+00a032e0	VectorIntegerGeometryModel::length_i16
