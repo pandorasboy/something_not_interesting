@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-10 (catalog 88). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-10 (catalog 89). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,29 +8,29 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `267dedc3312b5f70a503f01aae182ab6ac00f8ba` |
-| Catalog run | [48607359778](https://github.com/pandorasboy/something_not_interesting/actions/runs/48607359778), workflow run #90 |
-| Semantic regression | [48607359823](https://github.com/pandorasboy/something_not_interesting/actions/runs/48607359823), 21/21 tests passed in Actions. |
-| Catalog artifact | `16434592363`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `8dd907fd899a0a6cb05a87c41cbad8dbed7693ad993c8572e6e92d4072352b69` (connector archive independently rehashed; workflow succeeded) |
-| Catalog artifact expiry | 2027-01-09 17:44:24 UTC |
+| Verified catalog/code commit | `af9a4558ae896e3317e4c6655b5a05e8ab2ec0d3` |
+| Catalog run | [48615310169](https://github.com/pandorasboy/something_not_interesting/actions/runs/48615310169), workflow run #91 |
+| Semantic regression | [48615310014](https://github.com/pandorasboy/something_not_interesting/actions/runs/48615310014), 21/21 tests passed in Actions. |
+| Catalog artifact | `16438816555`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `6259ee48829aa197ac1f952f1928d14d0ee08debe141dd9ae291b9d76f60e846` (connector archive independently rehashed; workflow succeeded) |
+| Catalog artifact expiry | 2027-01-09 18:24:17 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | 25/25 targeted facade/deque roots passed 50 native/compiled comparisons (artifacts 16434867307, 16436301163), pending catalog integration. |
+| Pending integration or verification | Independent C++ deque subtraction replay for 21 already machine-modeled roots, 882 planned cases; no semantic credit until exact native/compiled replay and catalog promotion. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 17,100 (35.54%) |
-| Remaining defined dynamic starts | 31,020 |
-| Machine lifts | 16,882 |
+| Modeled defined dynamic starts | 17,125 (35.59%) |
+| Remaining defined dynamic starts | 30,995 |
+| Machine lifts | 16,907 |
 | Semantic models | 4,927 |
 | Other/non-library named semantic models | 1,500 |
-| Compiled native machine-oracle cases | 33,758 |
+| Compiled native machine-oracle cases | 33,808 |
 | Actual immutable-data-backed models | 205 |
-| Distinct bulk candidates / accepted / rejected | 1,832 / 1,624 / 208 |
-| Unmodeled dependency/type / complex CFG / small extension routes | 28,412 / 1,770 / 838 |
+| Distinct bulk candidates / accepted / rejected | 1,832 / 1,649 / 183 |
+| Unmodeled dependency/type / complex CFG / small extension routes | 28,387 / 1,770 / 838 |
 
-The catalog contains 57,572 native text entries and 17,111 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 17,136 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
 ### Verified batch since catalog 86
 
@@ -42,21 +42,21 @@ All six are semantic-only dynamic starts. The fixture covers a guarded modular 3
 
 [Recovery handoff](RECOVERY_HANDOFF.md#targeted-shared-dependency-recovery-after-catalog-87): runs 48605199547 and 48606533444; artifacts 16432702203 and 16432673233, both independently rehashed. Three linked-list, seven facade and thirteen guarded punch roots passed. Catalog 88 independently verifies 17,100 / 48,120. Both semantic regressions passed; no new independent semantic model. The consolidated catalog verifier is committed with both artifact pins.
 
-### New native evidence pending integration
+### Facade/deque evidence integrated in catalog 89
 
-Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actions/runs/48609734518) on `990cbf05fba5c6c39ee8b510fb6c0c5e8b24c4b3`: 24 roots, 48 comparisons, artifact 16434867307, ZIP SHA-256 `3e3c99c42f1e55864409ebcb245fb628aa8d9157ea7a1ddfe2a1bb0c535131b3` (locally rehashed), fixture SHA-256 `2f6ea0f1e7f9e1e46869005bce242ad706890b8ea37b5f36b52daa3f2c6a96b3`. All 21 deque and two feature-switch roots passed, as did JobAggregatePrimaryStoreUpdatesAndSync::startRequest. Final root 0x14ec9e4 passed both seeds in [48610299958](https://github.com/pandorasboy/something_not_interesting/actions/runs/48610299958), artifact 16436301163, ZIP SHA-256 `5b5e69dbb63c102b82879bf96039797b6e22d3e3be557035db449b684300be6e`, fixture SHA-256 `4503f3f3d360188a25e4d94e32c43634e5565b36b7bfb89ca4779a7667c85917`. Both ZIPs independently rehashed and passed CRC checks. Expected aggregate is 17,125 modeled dynamic starts, 16,907 lifts, 33,808 comparisons and 183 remaining bulk rejections; not yet catalog credit.
+Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actions/runs/48609734518) on `990cbf05fba5c6c39ee8b510fb6c0c5e8b24c4b3`: 24 roots, 48 comparisons, artifact 16434867307, ZIP SHA-256 `3e3c99c42f1e55864409ebcb245fb628aa8d9157ea7a1ddfe2a1bb0c535131b3` (locally rehashed), fixture SHA-256 `2f6ea0f1e7f9e1e46869005bce242ad706890b8ea37b5f36b52daa3f2c6a96b3`. All 21 deque and two feature-switch roots passed, as did JobAggregatePrimaryStoreUpdatesAndSync::startRequest. Final root 0x14ec9e4 passed both seeds in [48610299958](https://github.com/pandorasboy/something_not_interesting/actions/runs/48610299958), artifact 16436301163, ZIP SHA-256 `5b5e69dbb63c102b82879bf96039797b6e22d3e3be557035db449b684300be6e`, fixture SHA-256 `4503f3f3d360188a25e4d94e32c43634e5565b36b7bfb89ca4779a7667c85917`. Both ZIPs independently rehashed and passed CRC checks. Catalog 89 confirms 17,125 modeled dynamic starts, 16,907 lifts, 33,808 comparisons and 183 remaining bulk rejections.
 
 ## 2. Resume priorities
 
 | Priority | Target | Next action |
 |---|---|---|
-| Shared fixture recovery | All 25 facade/deque roots verified | Verify both new pinned batches in consolidated catalog; no repeated native runs. |
+| Shared fixture recovery | All 25 facade/deque roots verified | Complete; no repeated native runs. |
 | Guarded FP recovery | 13 punch callers verified | Do not repeat the successful bounded fixtures; select new game-specific independent semantic candidates and prove domains. |
-| Containers | Remaining deque fixtures | Three linked-list roots and 21 deque subtraction roots verified. Select a new family from remaining rejection inventory after catalog integration. |
+| Containers | Remaining deque fixtures | Independent deque subtraction semantics in semantic/deque_subtract.py and include/gt403/deque_subtract.hpp; 21 roots, 882 cases with signed movement across non-contiguous blocks. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
 | Durable inputs | Pinned baseline and historic artifacts | Keep private copies outside the tracked tree and verify hashes and expiry before reuse. |
 
-Direct Cloud CLI access to the artifact storage redirect returned HTTP 403. The GitHub connector downloaded the new catalog archive and the GitHub Actions runner independently rehashed the pinned baseline and the new native evidence. The catalog 88 ZIP was downloaded through the connector and independently SHA-256 rehashed.
+Direct Cloud CLI access to the artifact storage redirect returned HTTP 403. The GitHub connector downloaded the new catalog archive and the GitHub Actions runner independently rehashed the pinned baseline and the new native evidence. The catalog 89 ZIP was downloaded through the connector and independently SHA-256 rehashed; ZIP CRC passed.
 
 ## 3. Start in either environment
 
@@ -71,7 +71,7 @@ git switch decomp-4.03
 git pull --ff-only origin decomp-4.03
 git rev-parse HEAD
 gh auth status
-gh run view 48607359778 --repo pandorasboy/something_not_interesting
+gh run view 48615310169 --repo pandorasboy/something_not_interesting
 ```
 
 If the working tree has changes or a divergence, preserve them and reconcile rather than discarding or force-pulling. A local authorized ELF is optional for reading documentation and writing code, but required for local native verification. Set its path yourself; do not put the URL or credentials into the repository. Example POSIX shell setup (replace the path):
@@ -103,7 +103,7 @@ The canonical complete input map (artifact IDs, run IDs, output paths, tool vers
 | Leaf source / native fixtures | 48385690040 | 16325867956 |
 | Direct call source / native fixtures | 48389033359 | 16328670471 |
 | ELF data provenance | 48309832173 | 16287907113 |
-| Latest catalog (88) | 48607359778 | 16434592363 |
+| Latest catalog (88) | 48615310169 | 16434592363 |
 
 With an authenticated `gh` CLI and appropriate repository/artifact permissions, download the exact catalog archive (rather than using a previously mounted chat file):
 
