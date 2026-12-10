@@ -1,0 +1,123 @@
+name: Parallel broad reconstruction batches
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/bulk/expanded_graph_recovery.py'
+      - 'decomp/reconstruction/semantic/primitive_models.py'
+      - 'decomp/reconstruction/include/gt403/primitive_models.hpp'
+      - 'decomp/reconstruction/tests/primitive_models_native.cpp'
+      - '.github/workflows/reconstruction-broad-batches.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  expanded-graph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16445621643 02bde82556368da2eb40ee5b544a11b85542d437709e86a102ca1920887debf0 catalog
+
+          fetch 16325867956 d89bfb12357aeda42b48959088c652b523e59efcc79214e55753546aa205055b leaf
+          fetch 16328670471 edf7ed70bd9d82e0d2c35a018a24f56751b93b663aacb9f4ad06282d249cd8b2 calls
+      - name: Replay targeted roots
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" -m py_compile decomp/reconstruction/bulk/expanded_graph_recovery.py
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/bulk/expanded_graph_recovery.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
+            --leaf "$RUNNER_TEMP/leaf" --previous "$RUNNER_TEMP/calls" \
+            --out "$RUNNER_TEMP/recovery-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile and compare native trace and state
+        run: |
+          set -euo pipefail
+          count="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["native_cases_passed"])' "$RUNNER_TEMP/recovery-source/coverage.json")"
+          if [[ "$count" == 0 ]]; then exit 0; fi
+          cmake -S "$RUNNER_TEMP/recovery-source" -B "$RUNNER_TEMP/recovery-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/recovery-build" --parallel 2
+          "$RUNNER_TEMP/recovery-build/call_tests" "$RUNNER_TEMP/recovery-source/call-fixtures.txt" \
+            | tee "$RUNNER_TEMP/recovery-source/native-cpp-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -Fx "$count direct native/compiled C++ fixture cases passed" "$RUNNER_TEMP/recovery-source/native-cpp-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-expanded-graph
+          path: ${{ runner.temp }}/recovery-source/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  primitives:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16445621643 02bde82556368da2eb40ee5b544a11b85542d437709e86a102ca1920887debf0 catalog
+
+          fetch 16325867956 d89bfb12357aeda42b48959088c652b523e59efcc79214e55753546aa205055b leaf
+
+      - name: Native differential and independent compiled model
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/primitive_models.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
+            --leaf "$RUNNER_TEMP/leaf" --out "$RUNNER_TEMP/primitives"
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/primitive_models_native.cpp -o "$RUNNER_TEMP/primitive-native"
+          "$RUNNER_TEMP/primitive-native" "$RUNNER_TEMP/primitives/primitive-fixtures.txt" \
+            | tee "$RUNNER_TEMP/primitives/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-primitives
+          path: ${{ runner.temp }}/primitives/
+          if-no-files-found: ignore
+          retention-days: 30
