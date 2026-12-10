@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `986b8d66614ec4b9a0f8ebaa4fc3f9605820e5fb99bf00201a8b960f882bd44f` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 19:19:41 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | All 13 UI/display roots integrated in catalog 96. World-count 0xb87964 passed exact replay and compiled CI; its single-root catalog promotion is committed and pending. Fourteen further query roots under exact closure inspection. |
+| Pending integration or verification | All 13 UI/display roots integrated in catalog 96. World-count 0xb87964 passed exact replay and compiled CI; its single-root catalog promotion is committed and pending. Fourteen further query closures inspected (all closed); eight metadata, emitter, tile geometry and clock roots have explicit correlated fixtures pending native CI. |
 
 | Measure | Verified count |
 |---|---:|
