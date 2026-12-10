@@ -20,7 +20,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 17,071 (35.47%) |
+| Modeled defined dynamic starts | 17,071 (35.48%) |
 | Remaining defined dynamic starts | 31,049 |
 | Machine lifts | 16,859 |
 | Semantic models | 4,921 |
