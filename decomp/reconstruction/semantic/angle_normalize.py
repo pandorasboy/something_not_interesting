@@ -159,7 +159,7 @@ def inspect_targets(args):
     print(json.dumps(result, indent=2))
 
 
-def run_one(va, raw, ops, literals, input_bits, seed, stub_va, stub_raw, stub_ops, got_slot):
+def run_one(va, raw, ops, literals, input_bits, seed, stub_va, stub_raw, got_slot):
     bias = lift.CODE_BIAS + (0x100000000 if seed else 0)
     root, stop = bias + va, bias + va + len(raw)
     stub = bias + stub_va
@@ -233,10 +233,10 @@ def run_one(va, raw, ops, literals, input_bits, seed, stub_va, stub_raw, stub_op
             op = ops[(address - root) // 4]
         elif stub <= address < stub + len(stub_raw):
             trace.append(address)
-            op = stub_ops[(address - stub) // 4]
+            op = None  # Exact mapped PLT bytes are executed; lift need not model `br x17`.
         else:
             errors.append(("outside exact closure/callback", address)); machine.emu_stop(); return
-        if op[0].startswith("fp_"):
+        if op is not None and op[0].startswith("fp_"):
             if not fp.check_input(op, read_vector,
                     (machine.reg_read(ac.UC_ARM64_REG_NZCV) >> 28) & 15, lift.condition):
                 errors.append(("FP input domain", address)); machine.emu_stop(); return
@@ -302,8 +302,8 @@ def main(args):
             stub_raw = image.file_bytes(stub_va, 16)
             assert stub_raw is not None and hashlib.sha256(stub_raw).hexdigest() == import_info["stub_sha256"]
             stub_words = struct.unpack("<IIII", stub_raw)
-            stub_ops = [decode_word(w) for w in stub_words]
-            assert all(op is not None for op in stub_ops)
+            assert stub_words[3] == 0xd61f0220
+            assert all(decode_word(w) is not None for w in stub_words[:3])
             got_slot = int(import_info["got_slot_va"], 16)
             evidence["import_bindings"].append({
                 "import": "fmod", "symbol_index": import_info["relocation_symbol_index"],
@@ -320,7 +320,7 @@ def main(args):
             for value, seed in itertools.product(ANGLES, range(2)):
                 input_bits = bits(value)
                 result, return_x0, return_s0, fpsr, trace_count, reads, writes, callbacks, stack_reads, stack_writes, trace, image_reads = run_one(
-                    va, raw, ops, literals, input_bits, seed, stub_va, stub_raw, stub_ops, got_slot)
+                    va, raw, ops, literals, input_bits, seed, stub_va, stub_raw, got_slot)
                 assert len(callbacks) <= 1, (name, value, seed, callbacks)
                 f.write(f"{name} {input_bits:x} {result:x} {fpsr:x} {seed:x} {trace_count:x} "
                         f"{len(reads):x} {' '.join(f'{x:x}' for x in reads)} "
