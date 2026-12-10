@@ -332,3 +332,7 @@ UI run [48625237451](https://github.com/pandorasboy/something_not_interesting/ac
 ### Single-root world count predicate retry
 
 The exact trace shows B.NE at 0xb879d4 jumps directly to 0xb879e8 (increment); only equal item IDs take the byte-count comparison at 0xb879d8–e4. The original body also adds 8.0 to each coordinate before rectangle testing. Separate single-root workflow uses matching quantity 200/201, mismatching quantity zero, an outside rectangle node, and a matching quantity 199. Expected 1/2 counts are now derived from these original instructions, not the previous assumption. Existing pinned UI fixture generator is unchanged. Pending replay.
+
+### Next independent query inspection
+
+Fourteen remaining defined and unmodeled PRNG arithmetic, robot command queries, emitter queries, channel lookup, HUD geometry, clock conversion, and header length roots selected from verified catalog 95. `remaining_query_inspection.py` verifies exact original ELF identity, current unmodeled status and full decoded closure. Inspection workflow does not seed speculative state, run unverified native paths, or grant coverage. Next step is independent bounded fixtures based on resulting original instruction evidence.

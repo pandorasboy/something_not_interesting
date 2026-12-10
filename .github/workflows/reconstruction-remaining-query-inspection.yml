@@ -1,0 +1,59 @@
+name: Remaining query closure inspection
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/bulk/remaining_query_inspection.py'
+      - '.github/workflows/reconstruction-remaining-query-inspection.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16444507121 aac4e86875842d54774a25b48e80783ee4cddbb2787c87e81eb61540a5cb8853 catalog
+
+          fetch 16325867956 d89bfb12357aeda42b48959088c652b523e59efcc79214e55753546aa205055b leaf
+          fetch 16328670471 edf7ed70bd9d82e0d2c35a018a24f56751b93b663aacb9f4ad06282d249cd8b2 calls
+      - name: Inspect exact remaining query closures
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" -m py_compile decomp/reconstruction/bulk/remaining_query_inspection.py
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/bulk/remaining_query_inspection.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
+            --leaf "$RUNNER_TEMP/leaf" --previous "$RUNNER_TEMP/calls" \
+            --out "$RUNNER_TEMP/recovery-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-remaining-query-inspection
+          path: ${{ runner.temp }}/recovery-source/
+          if-no-files-found: ignore
+          retention-days: 30
