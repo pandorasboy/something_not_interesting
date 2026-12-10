@@ -29,46 +29,41 @@ GUARD=bytes([0xa5])*16
 MASK64=(1<<64)-1
 IXC=16
 
-FLOAT_WORDS=(0xbd400020,0x1e2c1001,0x1e212800,0x1e300008,0xb9000008,
-             0xbd400420,0x1e212800,0x1e300008,0xb9000408,0xd65f03c0)
-FLOAT_UINT_WORDS=(0xbd400020,0x1e2c1001,0x1e212800,0x1e310008,0xb9000008,
-                  0xbd400420,0x1e212800,0x1e310008,0xb9000408,0xd65f03c0)
-DOUBLE_WORDS=(0xfd400020,0x1e6c1001,0x1e612800,0x1e700008,0xb9000008,
-              0xfd400420,0x1e612800,0x1e700008,0xb9000408,0xd65f03c0)
-DOUBLE_UINT_WORDS=(0xfd400020,0x1e6c1001,0x1e612800,0x1e710008,0xb9000008,
-                   0xfd400420,0x1e612800,0x1e710008,0xb9000408,0xd65f03c0)
+def instruction_words(input_width,output_width,unsigned_word):
+    if input_width==32:
+        ldr0,ldr1=0xbd400020,0xbd400420
+        fmov,fadd=0x1e2c1001,0x1e212800
+        fcvt=0x1e310008 if unsigned_word else 0x1e300008
+    else:
+        ldr0,ldr1=0xfd400020,0xfd400420
+        fmov,fadd=0x1e6c1001,0x1e612800
+        fcvt=0x1e710008 if unsigned_word else 0x1e700008
+    stores={32:(0xb9000008,0xb9000408),
+            16:(0x79000008,0x79000408),
+            8:(0x39000008,0x39000408)}
+    store0,store1=stores[output_width]
+    return (ldr0,fmov,fadd,fcvt,store0,ldr1,fadd,fcvt,store1,0xd65f03c0)
+
 
 TARGETS={}
-def add(va,name,kind,width,store,words):
-    TARGETS[va]=dict(name=name,kind=kind,input_width=width,output_width=store,
-        size=40,words=words,operation="point_to_"+kind)
+def add(va,name,kind,input_width,output_width):
+    TARGETS[va]=dict(name=name,kind=kind,input_width=input_width,
+        output_width=output_width,size=40,
+        words=instruction_words(input_width,output_width,kind=="u32"),
+        operation="point_to_"+kind)
 
-add(0x00a01228,"CL_Vec2<int>::CL_Vec2(CL_Pointx<float> const&)","i32",32,32,FLOAT_WORDS)
-add(0x00a01250,"CL_Vec2<int>::CL_Vec2(CL_Pointx<double> const&)","i32",64,32,DOUBLE_WORDS)
-add(0x00a0128c,"CL_Vec2<unsigned int>::CL_Vec2(CL_Pointx<float> const&)","u32",32,32,FLOAT_UINT_WORDS)
-add(0x00a012b4,"CL_Vec2<unsigned int>::CL_Vec2(CL_Pointx<double> const&)","u32",64,32,DOUBLE_UINT_WORDS)
-add(0x00a012f0,"CL_Vec2<short>::CL_Vec2(CL_Pointx<float> const&)","i16",32,16,
-    tuple(FLOAT_WORDS[i] for i in (0,1,2,3,4,5,6,7,8,9)))
-add(0x00a01318,"CL_Vec2<short>::CL_Vec2(CL_Pointx<double> const&)","i16",64,16,
-    tuple(DOUBLE_WORDS[i] for i in range(10)))
-add(0x00a01354,"CL_Vec2<unsigned short>::CL_Vec2(CL_Pointx<float> const&)","u16",32,16,
-    (0xbd400020,0x1e2c1001,0x1e212800,0x1e300008,0x79000008,
-     0xbd400420,0x1e212800,0x1e300008,0x79000408,0xd65f03c0))
-add(0x00a0137c,"CL_Vec2<unsigned short>::CL_Vec2(CL_Pointx<double> const&)","u16",64,16,
-    (0xfd400020,0x1e6c1001,0x1e612800,0x1e700008,0x79000008,
-     0xfd400420,0x1e612800,0x1e700008,0x79000408,0xd65f03c0))
-add(0x00a013b8,"CL_Vec2<char>::CL_Vec2(CL_Pointx<float> const&)","i8",32,8,
-    (0xbd400020,0x1e2c1001,0x1e212800,0x1e300008,0x39000008,
-     0xbd400420,0x1e212800,0x1e300008,0x39000408,0xd65f03c0))
-add(0x00a013e0,"CL_Vec2<char>::CL_Vec2(CL_Pointx<double> const&)","i8",64,8,
-    (0xfd400020,0x1e6c1001,0x1e612800,0x1e700008,0x39000008,
-     0xfd400420,0x1e612800,0x1e700008,0x39000408,0xd65f03c0))
-add(0x00a0141c,"CL_Vec2<unsigned char>::CL_Vec2(CL_Pointx<float> const&)","u8",32,8,
-    (0xbd400020,0x1e2c1001,0x1e212800,0x1e300008,0x39000008,
-     0xbd400420,0x1e212800,0x1e300008,0x1e300008,0x39000408,0xd65f03c0))
-add(0x00a01444,"CL_Vec2<unsigned char>::CL_Vec2(CL_Pointx<double> const&)","u8",64,8,
-    (0xfd400020,0x1e6c1001,0x1e612800,0x1e700008,0x39000008,
-     0xfd400420,0x1e612800,0x1e700008,0x39000408,0xd65f03c0))
+add(0x00a01228,"CL_Vec2<int>::CL_Vec2(CL_Pointx<float> const&)","i32",32,32)
+add(0x00a01250,"CL_Vec2<int>::CL_Vec2(CL_Pointx<double> const&)","i32",64,32)
+add(0x00a0128c,"CL_Vec2<unsigned int>::CL_Vec2(CL_Pointx<float> const&)","u32",32,32)
+add(0x00a012b4,"CL_Vec2<unsigned int>::CL_Vec2(CL_Pointx<double> const&)","u32",64,32)
+add(0x00a012f0,"CL_Vec2<short>::CL_Vec2(CL_Pointx<float> const&)","i16",32,16)
+add(0x00a01318,"CL_Vec2<short>::CL_Vec2(CL_Pointx<double> const&)","i16",64,16)
+add(0x00a01354,"CL_Vec2<unsigned short>::CL_Vec2(CL_Pointx<float> const&)","u16",32,16)
+add(0x00a0137c,"CL_Vec2<unsigned short>::CL_Vec2(CL_Pointx<double> const&)","u16",64,16)
+add(0x00a013b8,"CL_Vec2<char>::CL_Vec2(CL_Pointx<float> const&)","i8",32,8)
+add(0x00a013e0,"CL_Vec2<char>::CL_Vec2(CL_Pointx<double> const&)","i8",64,8)
+add(0x00a0141c,"CL_Vec2<unsigned char>::CL_Vec2(CL_Pointx<float> const&)","u8",32,8)
+add(0x00a01444,"CL_Vec2<unsigned char>::CL_Vec2(CL_Pointx<double> const&)","u8",64,8)
 
 SIGNED_VALUES=(0.0,-0.0,0.1,-0.1,0.5,-0.5,1.5,-1.5,2.5,-2.5,
                3.75,-3.75,10.1,-10.1,100.25,-100.25)
@@ -124,8 +119,8 @@ def native_case(target,seed,code):
     if not ordinary(a0,iw) or not ordinary(a1,iw):
         raise AssertionError("point-conversion input outside ordinary FP domain")
     b0=biased(a0,iw);b1=biased(a1,iw)
-    if not all(math.isfinite(x) and (math.frexp(x)[0]!=0.0 or x==0.0) for x in (b0,b1)):
-        raise AssertionError("biased point component outside finite domain")
+    if not ordinary(bits(b0,iw),iw) or not ordinary(bits(b1,iw),iw):
+        raise AssertionError("biased point component outside ordinary FP domain")
     floor0=math.floor(b0);floor1=math.floor(b1)
     kind=target["kind"]
     bounds={"i32":(-(1<<31),(1<<31)-1),"u32":(0,(1<<32)-1),
