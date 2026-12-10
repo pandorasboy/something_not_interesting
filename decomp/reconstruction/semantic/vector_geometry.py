@@ -98,7 +98,7 @@ def native_case(target,seed,code):
     iw=target["input_width"]
     ow=target["output_width"]
     inbytes=2*(iw//8)
-    outbytes=0 if op=="length" else 2*(ow//8)
+    outbytes=0 if op in ("length","round_inplace") else 2*(ow//8)
     a0,a1=input_pair(iw,seed)
     if not ordinary(a0,iw) or not ordinary(a1,iw):
         raise AssertionError("geometry input outside ordinary FP domain")
@@ -186,8 +186,13 @@ def native_case(target,seed,code):
         q0=u.reg_read(ac.UC_ARM64_REG_Q0)
         expected0=q0&((1<<ow)-1)
         expected1=0
+    elif op=="round_inplace":
+        result=u.mem_read(A,inbytes)
+        nbytes=ow//8
+        expected0=int.from_bytes(result[:nbytes],"little")
+        expected1=int.from_bytes(result[nbytes:],"little")
     elif outbytes:
-        result=u.mem_read(OUT if op!="round_inplace" else A,outbytes)
+        result=u.mem_read(OUT,outbytes)
         nbytes=ow//8
         expected0=int.from_bytes(result[:nbytes],"little")
         expected1=int.from_bytes(result[nbytes:],"little")
