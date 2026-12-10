@@ -271,6 +271,13 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/origin-ratio
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16415738865'
+          run-id: '48570248321'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/bulk-scheduled-switch
+          merge-multiple: true
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -326,6 +333,7 @@ jobs:
             --bulk-immutable-retry "$RUNNER_TEMP/catalog-input/bulk-immutable-retry" \
             --bulk-switch "$RUNNER_TEMP/catalog-input/bulk-switch" \
             --origin-ratio "$RUNNER_TEMP/catalog-input/origin-ratio" \
+            --bulk-scheduled-switch "$RUNNER_TEMP/catalog-input/bulk-scheduled-switch" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"

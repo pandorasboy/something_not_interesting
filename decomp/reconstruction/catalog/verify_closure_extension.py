@@ -298,27 +298,36 @@ def verify(data,text,symbols,batch,kind,global_binding,names,prior_seen,prior_re
         virtual_rows=virtual_rows)
 
 
-def verify_switch(data,text,symbols,batch,prior_seen):
+def verify_switch(data,text,symbols,batch,prior_seen,scheduled=False):
     """Re-decode each exact table and independently check every selector replay."""
     import switch_batch as switch
     image=Image(data)
     report=json.loads((batch/"coverage.json").read_text())
-    assert report["elf_sha256"]==SHA and report["source_catalog_artifact"]==16413902490
+    if scheduled:
+        from scheduled_switch import decode_factory
+        decode=decode_factory()
+        accepted,total,source=6,1074,16415383362
+        expected_vas={0xa04898,0xa04f5c,0xa559dc,0xb559fc,0xb55a30,0xbae618}
+    else:
+        decode=switch.decode_switch
+        accepted,total,source=7,120,16413902490
+        expected_vas={0xa018a8,0xa02104,0xa0297c,0xa0322c,0xa03a34,0xa04160,0x16c86e4}
+    assert report["elf_sha256"]==SHA and report["source_catalog_artifact"]==source
     assert report["source_leaf_artifact"]==16325867956 and report["source_calls_artifact"]==16328670471
-    assert (report["eligible"],report["considered"],report["lifted"],report["closure_functions"],report["native_cases_passed"])==(7,7,7,7,120)
-    assert report["semantic_coverage_credit"]==0 and report["profile_counts"]=={"aligned_normal":7}
+    assert (report["eligible"],report["considered"],report["lifted"],report["closure_functions"],report["native_cases_passed"])==(accepted,accepted,accepted,accepted,total)
+    assert report["semantic_coverage_credit"]==0 and report["profile_counts"]=={"aligned_normal":accepted}
     assert (report["max_extent"],report["depth_limit"],report["execution_budget"])==(1024,32,8192)
-    assert report["classification"]=="exact_compact_switch_table_exhaustive_index_replay_candidate"
-    assert (batch/"native-cpp-result.txt").read_text().strip()=="120 direct native/compiled C++ fixture cases passed"
+    assert report["classification"]==("exact_scheduled_switch_table_exhaustive_index_replay_candidate" if scheduled else "exact_compact_switch_table_exhaustive_index_replay_candidate")
+    assert (batch/"native-cpp-result.txt").read_text().strip()==f"{total} direct native/compiled C++ fixture cases passed"
     roots=json.loads((batch/"manifest.json").read_text())
     rows={r["va"]:r for r in roots}
-    assert len(roots)==len(rows)==7 and not rows.keys()&prior_seen
-    assert set(rows)=={0xa018a8,0xa02104,0xa0297c,0xa0322c,0xa03a34,0xa04160,0x16c86e4}
+    assert len(roots)==len(rows)==accepted and not rows.keys()&prior_seen
+    assert set(rows)==expected_vas
     assert json.loads((batch/"closure-manifest.json").read_text())==roots
     assert not list(csv.DictReader((batch/"rejected-candidates.tsv").open(),delimiter="\t"))
     evidence_list=json.loads((batch/"switch-evidence.json").read_text())
     evidence={r["va"]:r for r in evidence_list}
-    assert len(evidence_list)==len(evidence)==7 and evidence.keys()==rows.keys()
+    assert len(evidence_list)==len(evidence)==accepted and evidence.keys()==rows.keys()
     counts={};guarded={};starts=sorted(symbols)
     for va,r in rows.items():
         size=r["size"]
@@ -329,7 +338,8 @@ def verify_switch(data,text,symbols,batch,prior_seen):
         assert i==len(starts) or starts[i]>=va+size
         words=[int(w,16) for w in r["words"]];off=text[4]+va-text[3]
         assert len(words)*4==size and data[off:off+size]==b"".join(w.to_bytes(4,"little") for w in words)
-        decoded,why=switch.decode_switch(va,words,image)
+        decoded,why=decode(va,words,image)
+        if scheduled:assert switch.decode_switch(va,words,image)[1] is not None
         assert why is None and decoded["switch_evidence"]==r["switch_evidence"]==evidence[va]["switch"]
         assert json.loads(json.dumps(decoded["ops"]))==r["ops"] and decoded["targets"]==r["targets"]==[]
         assert r["depth"]==0 and r["contains_internal_loop"]==calls.lift.has_back_edge(r["ops"])
@@ -339,9 +349,9 @@ def verify_switch(data,text,symbols,batch,prior_seen):
         counts[va]=2*(r["switch_evidence"]["limit"]+2)
         assert len(evidence[va]["cases"])==counts[va] and evidence[va]["profile"]==r["bulk_fixture_profile"]=="aligned_normal"
     oracle=json.loads((batch/"native-oracle-functions.json").read_text())
-    assert len(oracle)==7 and {r["va"]:r["native_cases_passed"] for r in oracle}==counts and sum(counts.values())==120
+    assert len(oracle)==accepted and {r["va"]:r["native_cases_passed"] for r in oracle}==counts and sum(counts.values())==total
     lines=(batch/"call-fixtures.txt").read_text().splitlines()
-    assert len(lines)==122 and lines[0]=="gt403-call-immutable-fixtures-v1" and lines[-1]=="end 78 0"
+    assert len(lines)==total+2 and lines[0]=="gt403-call-immutable-fixtures-v1" and lines[-1]==f"end {total:x} 0"
     observed=collections.defaultdict(set);readonly=collections.Counter();read_counts=collections.Counter()
     for line in lines[1:-1]:
         parts=line.split();assert parts[0]=="case"

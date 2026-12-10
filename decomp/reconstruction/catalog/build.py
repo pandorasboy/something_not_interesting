@@ -184,7 +184,7 @@ def verify_indirect(data,indirect,text,native,image_base):
     assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
     return {row["va"]+image_base:row for row in roots},report
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None,bulk_scheduled_switch=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -793,6 +793,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     bulk_retry_considered=0
     bulk_switch_rows={}
     bulk_switch_cases={}
+    bulk_scheduled_switch_rows=set()
     if bulk_objects is not None or bulk_virtual is not None or bulk_immutable_retry is not None:
         assert bulk_fde is not None and bulk_provenance is not None and bulk_global is not None
         from verify_closure_extension import verify
@@ -823,10 +824,11 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             bulk_object_names.update({a+IMAGE_BASE:n for a,n in v["object_names"].items()})
             bulk_scalar_roots.update(a+IMAGE_BASE for a in v["scalar_roots"])
             bulk_virtual_rows.update({a+IMAGE_BASE:n for a,n in v["virtual_rows"].items()})
-    if bulk_switch is not None:
-        assert bulk_immutable_retry is not None
+    for switch_batch,scheduled in ((bulk_switch,False),(bulk_scheduled_switch,True)):
+        if switch_batch is None:continue
+        assert bulk_immutable_retry is not None and (not scheduled or bulk_switch is not None)
         from verify_closure_extension import verify_switch
-        v=verify_switch(data,text,symbols,bulk_switch,bulk_closed_seen)
+        v=verify_switch(data,text,symbols,switch_batch,bulk_closed_seen,scheduled)
         for va,row in v["roots"].items():
             a=va+IMAGE_BASE
             assert a in native and native[a]["defined_symbol"]=="1" and a not in machine_rows
@@ -834,6 +836,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             bulk_closed_rows[a]=row;machine_rows[a]=row
             bulk_closed_local[a]=False;bulk_closed_fp[a]=v["guarded"][va]
             bulk_switch_rows[a]=row["switch_evidence"]
+            if scheduled:bulk_scheduled_switch_rows.add(a)
             bulk_switch_cases[a]=v["counts"][va]
             bulk_new_readonly[a]=v["readonly"][va]
             bulk_new_reads[a]=v["read_counts"][va]
@@ -1362,7 +1365,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         candidates={int(r["elf_va"],16)+IMAGE_BASE:r["model"] for r in disk_tsv(origin_ratio/"semantic-addresses-candidate.tsv")}
         assert len(records)==len(origin_ratio_rows)==len(candidates)==7
         assert candidates=={a:r["semantic_model"] for a,r in origin_ratio_rows.items()}
-        assert set(candidates)==set(bulk_switch_rows)==origin_ratio_models
+        assert set(candidates)==set(bulk_switch_rows)-bulk_scheduled_switch_rows==origin_ratio_models
         fixtures=disk_tsv(origin_ratio/"origin-ratio-fixtures.tsv")
         assert len(fixtures)==1344
         assert {(int(r["elf_va"],16)+IMAGE_BASE,int(r["selector"],16),int(r["pair"])) for r in fixtures}=={(a,sel,k) for a in candidates for sel in selectors for k in range(16)}
@@ -1564,6 +1567,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "bulk_closed_models":len(bulk_closed_rows),"bulk_closed_native_cases":2*(len(bulk_closed_rows)-len(bulk_switch_rows))+sum(bulk_switch_cases.values()),
         "bulk_immutable_retry_models":bulk_retry_count,"bulk_immutable_retry_considered":bulk_retry_considered,
         "bulk_switch_models":len(bulk_switch_rows),"bulk_switch_native_cases":sum(bulk_switch_cases.values()),
+        "bulk_scheduled_switch_models":len(bulk_scheduled_switch_rows),
+        "bulk_scheduled_switch_native_cases":sum(bulk_switch_cases[a] for a in bulk_scheduled_switch_rows),
         "bulk_object_tree_models":bulk_object_count,"bulk_object_tree_considered":bulk_object_considered,
         "bulk_object_binding_models":len(bulk_object_names),"bulk_tree_fixture_models":len(bulk_tree_rows),
         "bulk_synthetic_scalar_models":len(bulk_scalar_roots),
@@ -1794,10 +1799,11 @@ if __name__=="__main__":
     p.add_argument("--bulk-immutable-retry",type=pathlib.Path)
     p.add_argument("--bulk-switch",type=pathlib.Path)
     p.add_argument("--origin-ratio",type=pathlib.Path)
+    p.add_argument("--bulk-scheduled-switch",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio,a.bulk_scheduled_switch)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")
