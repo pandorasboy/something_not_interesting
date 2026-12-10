@@ -38,6 +38,7 @@ jobs:
           }
           fetch 16438493218 cdd66c200f9905ae2c444ac4ca17b1804a39eda6d8a1f22c46ec74efe3c19d32 catalog
           fetch 16410486587 0f7671f3d7475e07c6765d21fcbec208740758d9e68c4826f541d6ce2d09fd48 provenance
+          fetch 16440371301 4cb8a056bb6226574896a1ff549382a34bbf4a8d5324180062814e0b903341da latest
           fetch 16325867956 d89bfb12357aeda42b48959088c652b523e59efcc79214e55753546aa205055b leaf
           fetch 16328670471 edf7ed70bd9d82e0d2c35a018a24f56751b93b663aacb9f4ad06282d249cd8b2 calls
       - name: Replay targeted roots
@@ -50,7 +51,7 @@ jobs:
             --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
             --leaf "$RUNNER_TEMP/leaf" --previous "$RUNNER_TEMP/calls" \
             --provenance "$RUNNER_TEMP/provenance" \
-            --out "$RUNNER_TEMP/recovery-source" | tee -a "$GITHUB_STEP_SUMMARY"
+            --iterator-only --latest "$RUNNER_TEMP/latest" --out "$RUNNER_TEMP/recovery-source" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compile and compare native trace and state
         run: |
           set -euo pipefail
@@ -64,7 +65,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gt403-container-range-recovery
+          name: gt403-container-iterator-recovery
           path: ${{ runner.temp }}/recovery-source/
           if-no-files-found: ignore
           retention-days: 30

@@ -28,11 +28,22 @@ ERASE=(0x1565f14,0x15693a4,0x156e208,0x156e294,0x160d3b4)
 FILL=(0x160e378,0x1612f44)
 ROOTS=DESTROY+ERASE+FILL
 CATALOG=16438493218
+ITERATORS={0x15973c4:(0x15e806c,1,"91000401"),0x15a5c58:(0x15f5f28,16,"91004001"),0x16203fc:(0x164ecb8,4,"91001001")}
+ITERATOR_WORDS=["d10043ff","f90007e0","f94007e0","f9400000",None,"f94007e0","f9000001","f94007e0","910043ff","d65f03c0"]
 
 def increment_evidence(va,available):
     """Only exact increment forms in the loop or iterator ++ helper."""
     evidence=set()
     deps=calls.closure(va,available)
+    if va in ITERATORS:
+        target,stride,word=ITERATORS[va]
+        assert target in deps and available[target]["kind"]=="text"
+        r=available[target]
+        expected=list(ITERATOR_WORDS);expected[4]=word
+        assert r["words"]==expected and not r["targets"]
+        assert any("normal_iterator" in n and n.endswith("ppEv") for n in r["aliases"])
+        assert list(r["ops"][4])==["add",1,0,stride,64]
+        return stride,[(target,4,stride)]
     for t in deps:
         row=available[t]
         if row["kind"]!="text":continue
@@ -113,6 +124,12 @@ def validate(va,seed,stride,case):
         expected=(got[initial[2]].to_bytes(8,"little")+bytes(max(0,stride-8)))[:stride]
         if any(writes[data+i]!=expected[i%stride] for i in range(2*seed*stride)):
             return "fill_value_mismatch"
+    if va in ITERATORS:
+        target,step,_=ITERATORS[va]
+        assert step==stride
+        bias=root-va
+        if state["trace"].count(bias+target)!=2*seed:
+            return "iterator_increment_count_mismatch"
     if state["fpsr"]!=0:
         return "unexpected_fp_status"
     return None
@@ -126,7 +143,14 @@ def generate(a):
     native={int(r["elf_va"],16):r for r in local.read_tsv(a.catalog/"native-functions.tsv")}
     prior={int(r["elf_va"],16):r for r in local.read_tsv(a.provenance/"rejected-candidates.tsv")}
     assert len(set(ROOTS))==24 and set(ROOTS)<=set(prior)
-    for va in ROOTS:
+    roots=tuple(ITERATORS) if a.iterator_only else ROOTS
+    if a.iterator_only:
+        assert a.latest is not None
+        assert {int(r["elf_va"],16) for r in local.read_tsv(a.latest/"rejected-candidates.tsv")}==set(roots)
+        report=json.loads((a.latest/"coverage.json").read_text())
+        assert report["elf_sha256"]==lift.SHA and report["considered"]==24 and report["lifted"]==21
+        assert (a.latest/"native-cpp-result.txt").read_text().strip()=="42 direct native/compiled C++ fixture cases passed"
+    for va in roots:
         assert native[va]["defined_symbol"]=="1" and not native[va]["machine_lift"] and not native[va]["semantic_model"]
     extra_integer_simd.self_test()
     extra_fp.install()
@@ -138,7 +162,7 @@ def generate(a):
     try:
         with (a.out/"call-fixtures.txt").open("w") as f:
             f.write("gt403-call-immutable-fixtures-v1\n")
-            for va in ROOTS:
+            for va in roots:
                 if va not in available:
                     rejected.append(dict(elf_va=f"{va:08x}",name=native[va]["name"],reason="not_in_exact_closed_graph",diagnostic="{}"))
                     continue
@@ -179,14 +203,15 @@ def generate(a):
             f.write(f"end {2*len(accepted):x} 0\n")
     finally:
         prov.overlay=old
-    assert len(accepted)+len(rejected)==len(ROOTS)
+    assert len(accepted)+len(rejected)==len(roots)
     with (a.out/"rejected-candidates.tsv").open("w",newline="") as f:
         w=csv.DictWriter(f,fieldnames=["elf_va","name","reason","diagnostic"],delimiter="\t")
         w.writeheader();w.writerows(rejected)
     (a.out/"target-inspection.json").write_text(json.dumps(inspection,indent=2)+"\n")
     (a.out/"recovery-evidence.json").write_text(json.dumps(evidence,indent=2)+"\n")
     report=dict(elf_sha256=lift.SHA,source_catalog_artifact=CATALOG,source_rejection_artifact=16410486587,
-        considered=len(ROOTS),lifted=len(accepted),native_cases_passed=2*len(accepted),semantic_coverage_credit=0,
+        source_latest_artifact=16440371301 if a.iterator_only else None,
+        considered=len(roots),lifted=len(accepted),native_cases_passed=2*len(accepted),semantic_coverage_credit=0,
         classification="pending_catalog_exact_native_and_compiled_replay")
     if accepted:
         accepted.sort()
@@ -202,4 +227,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for arg in ("elf","catalog","leaf","previous","provenance","out"):
         p.add_argument("--"+arg,required=True,type=pathlib.Path)
+    p.add_argument("--iterator-only",action="store_true")
+    p.add_argument("--latest",type=pathlib.Path)
     generate(p.parse_args())
