@@ -21,6 +21,7 @@ import linear_fit_recovery as lf
 import ui_query_recovery as uq
 import display_object_recovery as dr
 import world_count_recovery as wc
+import remaining_query_recovery as rq
 from local_fp import calls, lift
 from elf_image import Image
 
@@ -53,6 +54,8 @@ PINS = {
               "47cff21eadc87856116a0148abdfc80ee9201e5fd873a3e0b4c244ddc88cd00f"),
     "world_count": (set(wc.ROOTS),set(wc.ROOTS),1,
               "646522943f4d86e0b6d4dae211871a40898428e66d90584013e243d2265d678b"),
+    "remaining_query": (set(rq.GLOBAL),set(rq.ROOTS),19,
+              "2bfd80e63e27aea0d141fa1b905393ad5a6062fb4ffc17b3be159ebe5a5ed08d"),
 }
 
 
@@ -68,7 +71,11 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     is_ui=kind=="ui_query"
     is_display=kind=="display_object"
     is_world=kind=="world_count"
-    if is_world:
+    is_remaining=kind=="remaining_query"
+    if is_remaining:
+        assert report["source_catalog_artifact"]==rq.CATALOG and report["source_inspection_artifact"]==rq.INSPECTION
+        assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()=="c6ba23c1cf1fa9328f6bcb2bedc6860dbf8eb2d91964e8eba0fbec976b6deb26"
+    elif is_world:
         assert report["source_catalog_artifact"]==wc.CATALOG and report["source_inspection_artifact"]==16444606147
         assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()=="c8f5bd5e9c5aa13e9cc4ee310fb0fc9cec8f968282a22ece80b6864ac96f7341"
     elif is_ui or is_display:
@@ -173,7 +180,7 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         assert {r["slot_va"]:r for r in recorded}==function_slots
     global_roots=set()
     global_record=None
-    if is_pose_tile or is_display:
+    if is_pose_tile or is_display or is_remaining:
         # Rebuild every global helper used by the original binding proof from
         # the authorized image, even if not all are used by this closure.
         helpers={}
@@ -232,7 +239,7 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         s = e["seeds"][seed]
         assert s["seed"]==seed and (s["read_bytes"],s["image_bytes"],s["trace_steps"])==(len(reads),len(immutable),len(trace))
         assert e["profile"]==r["bulk_fixture_profile"] and not e["fde_dependencies"]
-        global_bound=(is_pose_tile and va in pt.TILE) or (is_display and va in dr.APP)
+        global_bound=(is_pose_tile and va in pt.TILE) or (is_display and va in dr.APP) or (is_remaining and va in rq.GLOBAL)
         assert r["conditional_global_binding"]==("g_pApp" if global_bound else "")
         deps = calls.closure(va,closure)
         ranges = [(bias+t,bias+t+closure[t]["size"]) for t in deps]
@@ -241,12 +248,24 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         allowed = {bias+closure[t]["got_slot"]:bias+closure[t]["targets"][0] for t in deps if closure[t]["kind"]=="plt"}
         assert all(got[a]==v for a,v in allowed.items())
         copy = list(initial)
-        if is_ui or is_display or is_world:
+        if is_ui or is_display or is_world or is_remaining:
             vectors=[lo|(hi<<64) for lo,hi in zip(w[39:103:2],w[40:103:2])]
             state=dict(trace=trace,got=list(got.items()),image_bytes=list(immutable.items()),reads=reads,
                        writes=list(writes.items()),registers=w[105:139],fpsr=w[104],
                        vectors=[lo|(hi<<64) for lo,hi in zip(w[139:203:2],w[140:203:2])])
-            if is_world:
+            if is_remaining:
+                assert r["bulk_fixture_profile"]=="remaining_query_fields" and global_bound and global_record is not None
+                app,overlay=rq.payload(copy,seed,"app_zero")
+                extra=rq.overlay(copy,seed,va)
+                assert not set(overlay)&set(extra)
+                overlay.update(extra)
+                slot=bias+global_record["slot_va"];target=bias+global_record["target_va"]
+                assert slot not in allowed and target not in allowed
+                allowed.update({slot:target,target:app})
+                assert set(range(slot,slot+8))|set(range(target,target+8))<=reads
+                global_roots.add(va)
+                assert rq.validate(va,seed,(initial,flags,vectors,state,root),image) is None
+            elif is_world:
                 assert r["bulk_fixture_profile"]=="world_count_predicate" and not global_bound and set(deps)=={va}
                 overlay=wc.overlay(copy,seed,va)
                 assert wc.validate(va,seed,(initial,flags,vectors,state,root)) is None
