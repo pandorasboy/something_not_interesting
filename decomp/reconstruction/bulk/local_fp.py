@@ -129,6 +129,7 @@ def generate(elf,catalog,plan,out):
         classification="candidate_until_compiled_native_trace_and_state_replay_pass",
         semantic_coverage_credit=0)
     assert len(accepted)+len(skipped)==len(candidates)
+    accepted.sort()  # The existing compiled runner uses binary-search dispatch.
     if accepted:
         report["closure_functions"]=calls.write_cpp(out,available,accepted)
         (out/"manifest.json").write_text(json.dumps([available[a] for a in accepted],indent=2)+"\n")

@@ -1,0 +1,24 @@
+# GT 4.03 reconstruction handoff
+
+Branch: `decomp-4.03`. Read `decomp/STATUS.md` and the latest successful whole-native catalog before selecting a batch. The authoritative binary SHA-256 is `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52`.
+
+## Pseudocode archive
+
+The original Ghidra checkpoint is GitHub Actions run **48154135393**, artifact **16220482986**, name `gt403-decomp-48154135393-1`. The downloaded ZIP SHA-256 is `001299d89b30b11918123799c95348ac42bccfa9d3062617aef663ea0c6b66fd`. The archive contains `gt403-decomp.tar.gz`, including `function-index.tsv`, `functions/`, extent audits and coverage metadata. Ghidra image base is 0x00100000. Its retention expires **2027-01-07 21:33 UTC**; it is not permanent repository content.
+
+With an authenticated GitHub CLI and permission to read Actions artifacts:
+
+```sh
+mkdir -p /tmp/gt403-baseline /tmp/gt403-pseudocode
+gh run download 48154135393 --repo pandorasboy/something_not_interesting \
+  --name gt403-decomp-48154135393-1 --dir /tmp/gt403-baseline
+tar -xzf /tmp/gt403-baseline/gt403-decomp.tar.gz -C /tmp/gt403-pseudocode
+```
+
+Use a private authorized backup or restore the exact baseline if the artifact expires. Do not commit the original binary or raw pseudocode to public Git history. Do not expose the existing `GT403_BINARY_URL` secret. GitHub Actions retrieves and verifies the authorized ELF separately. Ghidra output is evidence, not recovered compilable C++.
+
+## Current verification
+
+Latest completed catalog at the time of this note: run 64 (workflow run 48535158551, artifact 16401022243), 48,120 defined dynamic starts, 15,392 unique modeled starts. Run 63 bulk plan: run 48535158533, artifact 16399379065. The first local-FP replay examines 147 candidates and uses the existing guarded decoder and compiled runner with synthetic ordinary FP memory. Only candidates passing both original native replay and compiled C++ comparison may be added to the catalog; do not credit the first failed compilation-replay run. Keep machine and named semantic coverage separate.
+
+Prefer larger batches with shared dependencies and consolidate verified promotions rather than rebuilding the full catalog per overload. Re-read current branch and workflow results before proceeding.
