@@ -973,7 +973,11 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     assert display_models<=set(machine_rows)
     assert avatar_tile_models<=set(machine_rows)
     assert recovered_geometry_models<=set(bulk_closed_rows)
-    library_prefixes=("PointerIteratorModel::","NodeLinksModel::","TreeHeaderModel::","VectorSpanModel::","NonOwningHelperModel::","LibraryQueryModel::","LibraryStateModel::")
+    deque_distance_addresses={IMAGE_BASE+va for va in (0x015bedc0,0x0160d29c,0x0167d828,0x01687e6c,0x0168e0d0)}
+    deque_distance_models={a for a,r in semantic_rows.items() if r["model"].startswith("DequeDistanceModel::")}
+    assert deque_distance_models==deque_distance_addresses
+    assert deque_distance_models<=set(call_rows) and all(oracle[a]==2 for a in deque_distance_models)
+    library_prefixes=("PointerIteratorModel::","NodeLinksModel::","TreeHeaderModel::","VectorSpanModel::","DequeDistanceModel::","NonOwningHelperModel::","LibraryQueryModel::","LibraryStateModel::")
     library_models={a for a,r in semantic_rows.items() if r["model"].startswith(library_prefixes)}
     nonowning_models={a for a,r in semantic_rows.items() if r["model"].startswith("NonOwningHelperModel::")}
     assert nonowning_models<=set(leaf_rows) and all(oracle[a]==2 for a in nonowning_models)
@@ -1548,8 +1552,9 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     if clothing_queries is not None:
         clothing_query_rows=verify_clothing_queries(clothing_queries,verified_provenance_closure,semantic_rows)
     assert clothing_query_models==set(clothing_query_rows)
-    semantic_replay_rows={**vector_arithmetic_rows,**vector_geometry_rows,**vector_point_conversion_rows,**vector_integer_geometry_rows,**vector_integer_distance_rows,**vector_normalize_rows,**vector_integer_normalize_rows,**vector_small_integer_normalize_rows,**vector_normalize_copy_rows,**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows,**scheduled_semantic_rows,**tile_query_rows,**clothing_query_rows}
-    semantic_compiled_replay_rows={**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows,**scheduled_semantic_rows,**tile_query_rows,**clothing_query_rows}
+    deque_distance_replay={a:dict(native_cases=16,fp_domain="") for a in deque_distance_models}
+    semantic_replay_rows={**vector_arithmetic_rows,**vector_geometry_rows,**vector_point_conversion_rows,**vector_integer_geometry_rows,**vector_integer_distance_rows,**vector_normalize_rows,**vector_integer_normalize_rows,**vector_small_integer_normalize_rows,**vector_normalize_copy_rows,**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows,**scheduled_semantic_rows,**tile_query_rows,**clothing_query_rows,**deque_distance_replay}
+    semantic_compiled_replay_rows={**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows,**scheduled_semantic_rows,**tile_query_rows,**clothing_query_rows,**deque_distance_replay}
     if vector_arithmetic_cpp_verified:
         semantic_compiled_replay_rows.update(vector_arithmetic_rows)
     if vector_geometry_cpp_verified:
@@ -1675,7 +1680,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "semantic_model":sem.get("model",""),
             "semantic_native_replay_cases":semantic_replay_rows.get(a,{}).get("native_cases",""),
             "semantic_compiled_cpp_replay_cases":semantic_compiled_replay_rows.get(a,{}).get("native_cases",""),
-            "semantic_replay_source":"unicorn_original_body_with_synthetic_callbacks_and_compiled_cpp" if a in tile_query_models else "unicorn_original_locally_bound_closure_and_compiled_cpp" if a in clothing_query_models else "unicorn_original_body_and_compiled_cpp" if a in semantic_replay_rows else "",
+            "semantic_replay_source":"unicorn_original_body_with_synthetic_callbacks_and_compiled_cpp" if a in tile_query_models else "unicorn_original_locally_bound_closure_and_compiled_cpp" if a in (clothing_query_models|deque_distance_models) else "unicorn_original_body_and_compiled_cpp" if a in semantic_replay_rows else "",
             "semantic_replay_fp_domain":semantic_replay_rows.get(a,{}).get("fp_domain",""),
             "semantic_kind":"clothing_query" if a in clothing_query_models else "tile_query_with_callbacks" if a in tile_query_models else "scheduled_switch" if a in scheduled_semantic_models else "origin_ratio" if a in origin_ratio_models else "display_coordinate" if a in display_models else "avatar_tile_field_effect" if a in avatar_tile_models else "recovered_geometry" if a in recovered_geometry_models else "vector_normalize_copy" if a in vector_normalize_copy_models else "vector_small_integer_normalize" if a in vector_small_integer_normalize_models else "vector_integer_normalize" if a in vector_integer_normalize_models else "vector_normalize" if a in vector_normalize_models else "vector_integer_distance" if a in vector_integer_distance_models else "vector_integer_geometry" if a in vector_integer_geometry_models else "vector_point_conversion" if a in vector_point_conversion_models else "vector_geometry" if a in vector_geometry_models else "vector_arithmetic" if a in vector_arithmetic_models else "standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "immutable_guarded_math" if a in immutable_math_models else "immutable_pixel_unpack" if a in pixel_unpack_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
@@ -1806,6 +1811,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "compiled_native_oracle_cases":sum(oracle.values()) if native_cpp_verified else None,
         "compiled_native_oracle_both_cases":sum(x==2 for x in oracle.values()) if native_cpp_verified else None,
         "semantic_models":len(semantic_rows),"standard_library_helper_models":len(library_models),
+        "deque_distance_semantic_models":len(deque_distance_models),
+        "deque_distance_native_semantic_cases":sum(r["native_cases"] for r in deque_distance_replay.values()),
         "other_named_semantic_models":len(semantic_rows)-len(library_models),
         "nonowning_library_helper_models":len(nonowning_models),
         "library_query_models":len(library_queries),

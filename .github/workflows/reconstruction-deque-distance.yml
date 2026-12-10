@@ -1,0 +1,62 @@
+name: Deque distance semantic reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/deque_distance.py'
+      - 'decomp/reconstruction/include/gt403/container_models.hpp'
+      - 'decomp/reconstruction/tests/deque_distance.cpp'
+      - 'decomp/reconstruction/catalog/semantic-addresses.tsv'
+      - '.github/workflows/reconstruction-deque-distance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  deque-distance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16328670471'
+          run-id: '48389033359'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/deque-input/calls
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16421755083'
+          run-id: '48578035640'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/deque-input/catalog
+          merge-multiple: true
+      - name: Replay exact deque distance closures over a bounded input grid
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/deque-venv"
+          "$RUNNER_TEMP/deque-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/deque-venv/bin/python" decomp/reconstruction/semantic/deque_distance.py \
+            --calls "$RUNNER_TEMP/deque-input/calls" \
+            --catalog "$RUNNER_TEMP/deque-input/catalog" \
+            --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
+            --out "$RUNNER_TEMP/deque-output" --verify-promoted | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile and compare named deque distance model
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror \
+            -I decomp/reconstruction/include decomp/reconstruction/tests/deque_distance.cpp \
+            -o "$RUNNER_TEMP/deque-tests"
+          "$RUNNER_TEMP/deque-tests" "$RUNNER_TEMP/deque-output/deque-distance-fixtures.txt" \
+            | tee "$RUNNER_TEMP/deque-output/semantic-test-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Preserve closure hashes and semantic fixtures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-deque-distance-semantic-candidates
+          path: ${{ runner.temp }}/deque-output/
+          if-no-files-found: error
+          retention-days: 30

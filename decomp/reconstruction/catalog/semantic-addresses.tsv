@@ -4913,3 +4913,8 @@ elf_va	model
 0110cdd8	ClothingQueryModel::allow_neon_wings
 011f5f0c	ClothingQueryModel::growformer_offset
 011fe098	ClothingQueryModel::growformer_offset
+015bedc0	DequeDistanceModel::distance
+0160d29c	DequeDistanceModel::distance
+0167d828	DequeDistanceModel::distance
+01687e6c	DequeDistanceModel::distance
+0168e0d0	DequeDistanceModel::distance

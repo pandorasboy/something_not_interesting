@@ -53,4 +53,24 @@ struct VectorSpanModel {
     std::uint64_t size() const { return (end-begin)/element_stride; }
     std::uint64_t capacity() const { return (allocation_end-begin)/element_stride; }
 };
+
+// The four fields are logical iterator values supplied to the recovered
+// distance operation; they do not assert a compiler-specific object layout.
+struct DequeIteratorFields {
+    Handle current{},first{},last{},node{};
+};
+struct DequeDistanceModel {
+    static std::int64_t distance(const DequeIteratorFields& first,
+                                 const DequeIteratorFields& last,
+                                 std::uint64_t element_bytes,
+                                 std::uint64_t block_elements) {
+        const auto delta=[](Handle a,Handle b) {
+            return static_cast<std::int64_t>(a)-static_cast<std::int64_t>(b);
+        };
+        return static_cast<std::int64_t>(block_elements)*
+                   (delta(last.node,first.node)/8-1)
+            +delta(last.current,last.first)/static_cast<std::int64_t>(element_bytes)
+            +delta(first.last,first.current)/static_cast<std::int64_t>(element_bytes);
+    }
+};
 }
