@@ -1,0 +1,73 @@
+name: Bulk incremental closed reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/bulk/closed_batch.py'
+      - '.github/workflows/reconstruction-bulk-closed.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  closed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16402271960'
+          run-id: '48538549338'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16325867956'
+          run-id: '48385690040'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/leaf
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16328670471'
+          run-id: '48389033359'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/calls
+          merge-multiple: true
+      - name: Replay only newly eligible closed roots
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/bulk/closed_batch.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
+            --leaf "$RUNNER_TEMP/leaf" --previous "$RUNNER_TEMP/calls" \
+            --out "$RUNNER_TEMP/closed-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile and compare native trace and state
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/closed-source" -B "$RUNNER_TEMP/closed-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/closed-build" --parallel 2
+          "$RUNNER_TEMP/closed-build/call_tests" "$RUNNER_TEMP/closed-source/call-fixtures.txt" \
+            | tee "$RUNNER_TEMP/closed-source/native-cpp-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          count="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["native_cases_passed"])' "$RUNNER_TEMP/closed-source/coverage.json")"
+          grep -Fx "$count direct native/compiled C++ fixture cases passed" "$RUNNER_TEMP/closed-source/native-cpp-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-bulk-closed-source
+          path: ${{ runner.temp }}/closed-source/
+          if-no-files-found: ignore
+          retention-days: 30
