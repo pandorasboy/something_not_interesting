@@ -73,7 +73,7 @@ int main(int argc,char** argv) {
         } else if(operation=="point_to_float") {
             if(input_width==64&&output_width==32) {
                 using Model=VectorGeometryModel<float>;
-                typename Model::Vec2<double> source{from_bits<double>(a0),from_bits<double>(a1)};
+                VectorGeometryModel<double>::Vec2 source{from_bits<double>(a0),from_bits<double>(a1)};
                 bool inexact=(initial_fpsr&16U)!=0;
                 const auto result=Model::from_double_point(source,inexact);
                 ok=to_bits(result.x)==expected0&&to_bits(result.y)==expected1;
