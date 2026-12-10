@@ -22,6 +22,10 @@ EXPECTED={
         conditional_global_roots=0,conditional_object_roots=37,synthetic_scalar_roots=24,
         distinct_fde_dependencies=3,profile_counts={"avatar_inline":34,"wide_zero":2,"tree_iterator":115,"aligned_fields":1},
         classification="exact_object_and_tree_candidate_until_compiled_full_state_trace_read_write_replay"),
+    "immutable_retry":dict(considered=26,lifted=22,closure_functions=25,actual_readonly_roots=4,
+        conditional_global_roots=0,conditional_object_roots=4,synthetic_scalar_roots=0,
+        distinct_fde_dependencies=1,profile_counts={"tree_iterator":18,"aligned_fields":1,"avatar_inline":3},
+        classification="exact_immutable_object_and_identical_tree_helper_candidate_until_compiled_replay"),
     "virtual":dict(considered=12,lifted=11,closure_functions=29,actual_readonly_roots=4,
         conditional_global_roots=4,distinct_fde_dependencies=0,virtual_sites=11,profile_counts={"aligned_plain":11},
         classification="conditional_primary_vtable_forward_cfg_candidate_until_compiled_full_state_trace_read_write_replay"),
@@ -33,7 +37,7 @@ def verify(data,text,symbols,batch,kind,global_binding,names,prior_seen,prior_re
     expected=EXPECTED[kind]
     assert all(report[k]==v for k,v in expected.items())
     accepted=expected["lifted"];considered=expected["considered"]
-    assert report["elf_sha256"]==SHA and report["source_catalog_artifact"]==16410979521
+    assert report["elf_sha256"]==SHA and report["source_catalog_artifact"]==(16413902490 if kind=="immutable_retry" else 16410979521)
     assert report["source_leaf_artifact"]==16325867956 and report["source_calls_artifact"]==16328670471
     assert report["eligible"]==considered and report["native_cases_passed"]==2*accepted and report["semantic_coverage_credit"]==0
     assert (report["max_extent"],report["depth_limit"],report["execution_budget"])==(8192,32,8192)
@@ -44,6 +48,19 @@ def verify(data,text,symbols,batch,kind,global_binding,names,prior_seen,prior_re
         objects=obj.objects(image)
         obj_records=json.loads((batch/"object-slots.json").read_text())
         assert len(obj_records)==len(objects) and {r["slot_va"]:r for r in obj_records}==objects
+        evidence_file="object-evidence.json"
+    elif kind=="immutable_retry":
+        import immutable_retry as retry
+        assert report["source_rejection_artifacts"]==[16410486587,16411540172,16412659186]
+        assert report["tree_candidates"]==21 and report["new_immutable_slots"]==113
+        objects,new_slots=retry.immutable_slots(image)
+        assert len(new_slots)==113
+        obj_records=json.loads((batch/"object-slots.json").read_text())
+        assert len(obj_records)==8 and len({r["slot_va"] for r in obj_records})==8
+        assert all(objects[r["slot_va"]]==r for r in obj_records)
+        aliases_list=json.loads((batch/"tree-aliases.json").read_text())
+        aliases={r["va"]:r for r in aliases_list}
+        assert len(aliases_list)==len(aliases)==2
         evidence_file="object-evidence.json"
     else:
         objects={}
@@ -65,6 +82,8 @@ def verify(data,text,symbols,batch,kind,global_binding,names,prior_seen,prior_re
     assert len(considered_vas)==considered
     if kind=="objects":
         assert len(prior_rejected)==404 and considered_vas<=prior_rejected and considered_vas<=prior_seen
+    elif kind=="immutable_retry":
+        assert len(prior_rejected)==253 and considered_vas<=prior_rejected and considered_vas<=prior_seen
     else:assert not considered_vas&prior_seen
     oracle=json.loads((batch/"native-oracle-functions.json").read_text())
     assert len(oracle)==accepted and {r["va"]:r["native_cases_passed"] for r in oracle}=={va:2 for va in root_by_va}
@@ -130,6 +149,17 @@ def verify(data,text,symbols,batch,kind,global_binding,names,prior_seen,prior_re
     finally:calls.MAX_EXTENT,calls.DEPTH,calls.BUDGET=old
     if kind=="objects" and any(r["bulk_fixture_profile"].startswith("tree_") for r in roots):
         obj.check_helpers(closure)
+    if kind=="immutable_retry":
+        import hashlib
+        for va,r in aliases.items():
+            canonical=r["canonical_va"];n=r["size"]
+            assert canonical in obj.TREE_HELPERS and va in fde_extents and canonical in fde_extents
+            assert fde_extents[va]["size"]==fde_extents[canonical]["size"]==n
+            off=text[4]+va-text[3];other=text[4]+canonical-text[3]
+            raw=data[off:off+n]
+            assert raw==data[other:other+n] and hashlib.sha256(raw).hexdigest()==r["sha256"]
+        assert used_fde<=aliases.keys()
+        used_objects=set()
     # Independently parse fixture state, exact relocation overlay, trace,
     # complete read/write sets and original immutable bytes.
     header=(batch/"leaf.hpp").read_text()
@@ -193,7 +223,7 @@ def verify(data,text,symbols,batch,kind,global_binding,names,prior_seen,prior_re
             assert got[app+2568]==game
             assert any(bias+h+4 in trace and bias+h+8 in trace for h in set(deps)&set(global_binding["helper_vas"]))
         scalar_words={};scalar_bytes=set()
-        if kind=="objects":
+        if kind in ("objects","immutable_retry"):
             bindings=s["object_bindings"]
             assert len(bindings)<=16 and len({b["slot_va"] for b in bindings})==len(bindings)
             for b in bindings:
@@ -203,6 +233,10 @@ def verify(data,text,symbols,batch,kind,global_binding,names,prior_seen,prior_re
                 allowed[slot]=target
                 assert set(range(slot,slot+8))<=reads
                 object_names[va].add(b["symbol"])
+                if kind=="immutable_retry":
+                    used_objects.add(b["slot_va"])
+                    if b["slot_va"] in new_slots:
+                        assert any(target<=at<target+b["size"] for at in immutable)
                 if b["mode"]=="synthetic_scalar":
                     scalar_roots.add(va)
                     span=set(range(target,target+b["size"]));word=target&~7
@@ -214,9 +248,12 @@ def verify(data,text,symbols,batch,kind,global_binding,names,prior_seen,prior_re
                 copy=list(initial)
                 expected_tree=obj.tree_overlay(copy,seed,e["profile"])
                 assert copy==initial and all(got[a]==v for a,v in expected_tree.items())
-                helpers=set(deps)&set(obj.TREE_HELPERS)
+                helpers=set(deps)&(set(aliases) if kind=="immutable_retry" else set(obj.TREE_HELPERS))
+                if kind=="immutable_retry":assert sorted(helpers)==e["tree_aliases"]
                 assert helpers and any(bias+h<=pc<bias+h+closure[h]["size"] for pc in trace for h in helpers)
-            else:assert bindings
+            else:
+                assert bindings
+                if kind=="immutable_retry":assert any(b["slot_va"] in new_slots for b in bindings)
         else:
             binding=r["virtual_binding"]
             assert e["virtual_binding"]==binding and e["virtual_sites"]==r["virtual_sites"]
@@ -249,7 +286,8 @@ def verify(data,text,symbols,batch,kind,global_binding,names,prior_seen,prior_re
     readonly={va:sum(n[0] for n in seeds.values()) for va,seeds in observed.items() if all(n[0] for n in seeds.values())}
     reads={va:sum(n[1] for n in seeds.values()) for va,seeds in observed.items()}
     assert len(readonly)==expected["actual_readonly_roots"] and len(global_roots)==expected["conditional_global_roots"]
-    if kind=="objects":
+    if kind=="immutable_retry":assert used_objects=={r["slot_va"] for r in obj_records}
+    if kind in ("objects","immutable_retry"):
         assert len(object_names)==expected["conditional_object_roots"] and len(scalar_roots)==expected["synthetic_scalar_roots"]
     else:assert len(virtual_rows)==accepted and sum(r["sites"] for r in virtual_rows.values())==expected["virtual_sites"]
     return dict(roots=root_by_va,closure=set(closure),considered=considered_vas,rejected=rejected_vas,
@@ -258,3 +296,89 @@ def verify(data,text,symbols,batch,kind,global_binding,names,prior_seen,prior_re
         fde_counts=fde_counts,fde_dependencies=used_fde,global_roots=global_roots,
         object_names={va:sorted(names) for va,names in object_names.items()},scalar_roots=scalar_roots,
         virtual_rows=virtual_rows)
+
+
+def verify_switch(data,text,symbols,batch,prior_seen):
+    """Re-decode each exact table and independently check every selector replay."""
+    import switch_batch as switch
+    image=Image(data)
+    report=json.loads((batch/"coverage.json").read_text())
+    assert report["elf_sha256"]==SHA and report["source_catalog_artifact"]==16413902490
+    assert report["source_leaf_artifact"]==16325867956 and report["source_calls_artifact"]==16328670471
+    assert (report["eligible"],report["considered"],report["lifted"],report["closure_functions"],report["native_cases_passed"])==(7,7,7,7,120)
+    assert report["semantic_coverage_credit"]==0 and report["profile_counts"]=={"aligned_normal":7}
+    assert (report["max_extent"],report["depth_limit"],report["execution_budget"])==(1024,32,8192)
+    assert report["classification"]=="exact_compact_switch_table_exhaustive_index_replay_candidate"
+    assert (batch/"native-cpp-result.txt").read_text().strip()=="120 direct native/compiled C++ fixture cases passed"
+    roots=json.loads((batch/"manifest.json").read_text())
+    rows={r["va"]:r for r in roots}
+    assert len(roots)==len(rows)==7 and not rows.keys()&prior_seen
+    assert set(rows)=={0xa018a8,0xa02104,0xa0297c,0xa0322c,0xa03a34,0xa04160,0x16c86e4}
+    assert json.loads((batch/"closure-manifest.json").read_text())==roots
+    assert not list(csv.DictReader((batch/"rejected-candidates.tsv").open(),delimiter="\t"))
+    evidence_list=json.loads((batch/"switch-evidence.json").read_text())
+    evidence={r["va"]:r for r in evidence_list}
+    assert len(evidence_list)==len(evidence)==7 and evidence.keys()==rows.keys()
+    counts={};guarded={};starts=sorted(symbols)
+    for va,r in rows.items():
+        size=r["size"]
+        assert r["kind"]=="text" and va in symbols and {s for s,_ in symbols[va]}=={size}
+        assert r["aliases"]==sorted({n for _,n in symbols[va]})
+        assert 4<=size<=1024 and va%4==size%4==0 and text[3]<=va<va+size<=text[3]+text[5]
+        i=bisect.bisect_right(starts,va)
+        assert i==len(starts) or starts[i]>=va+size
+        words=[int(w,16) for w in r["words"]];off=text[4]+va-text[3]
+        assert len(words)*4==size and data[off:off+size]==b"".join(w.to_bytes(4,"little") for w in words)
+        decoded,why=switch.decode_switch(va,words,image)
+        assert why is None and decoded["switch_evidence"]==r["switch_evidence"]==evidence[va]["switch"]
+        assert json.loads(json.dumps(decoded["ops"]))==r["ops"] and decoded["targets"]==r["targets"]==[]
+        assert r["depth"]==0 and r["contains_internal_loop"]==calls.lift.has_back_edge(r["ops"])
+        assert r["expanded_instruction_bound"]==(8192 if r["contains_internal_loop"] else len(words))
+        guarded[va]=any(o[0].startswith("fp_") for o in r["ops"])
+        assert r["contains_fp"]==guarded[va]
+        counts[va]=2*(r["switch_evidence"]["limit"]+2)
+        assert len(evidence[va]["cases"])==counts[va] and evidence[va]["profile"]==r["bulk_fixture_profile"]=="aligned_normal"
+    oracle=json.loads((batch/"native-oracle-functions.json").read_text())
+    assert len(oracle)==7 and {r["va"]:r["native_cases_passed"] for r in oracle}==counts and sum(counts.values())==120
+    lines=(batch/"call-fixtures.txt").read_text().splitlines()
+    assert len(lines)==122 and lines[0]=="gt403-call-immutable-fixtures-v1" and lines[-1]=="end 78 0"
+    observed=collections.defaultdict(set);readonly=collections.Counter();read_counts=collections.Counter()
+    for line in lines[1:-1]:
+        parts=line.split();assert parts[0]=="case"
+        w=[int(x,16) for x in parts[1:]]
+        va,k,exhausted,root,flags=w[:5];assert not exhausted
+        r=rows[va];e=r["switch_evidence"]
+        assert 0<=k<counts[va] and k not in observed[va]
+        index,seed=divmod(k,2);bias=root-va
+        assert bias==calls.lift.CODE_BIAS+(seed<<32)
+        initial=w[5:39]
+        assert initial[e["entry_index_register"]]==(index-e["selector_delta"])&0xffffffff
+        i=5+34+64+2+34+64
+        n=w[i];i+=1;writes=dict(zip(w[i:i+2*n:2],w[i+1:i+2*n:2]));i+=2*n
+        assert len(writes)==n and all(0<=b<=255 for b in writes.values())
+        n=w[i];i+=1;got=dict(zip(w[i:i+2*n:2],w[i+1:i+2*n:2]));i+=2*n
+        assert len(got)==n<=2048
+        n=w[i];i+=1;trace=w[i:i+n];i+=n
+        assert 0<len(trace)==n<=r["expanded_instruction_bound"] and trace[0]==root
+        assert all(root<=pc<root+r["size"] and pc%4==0 for pc in trace)
+        n=w[i];i+=1;immutable=dict(zip(w[i:i+2*n:2],w[i+1:i+2*n:2]));i+=2*n
+        assert len(immutable)==n<=65536
+        n=w[i];i+=1;reads=set(w[i:i+n]);i+=n
+        assert i==len(w) and len(reads)==n<=65536
+        assert immutable.keys()<=reads and not immutable.keys()&writes.keys()
+        assert all(image.immutable(at-bias,1)==bytes([b]) for at,b in immutable.items())
+        assert not any(at-bias<s[2] and at+8-bias>s[0] for at in got for s in image.loads)
+        assert all(at in immutable for at in reads if any(s[0]<=at-bias<s[2] for s in image.loads))
+        assert not any(s[0]<=at-bias<s[2] for at in writes for s in image.loads)
+        pc=root+4*e["instruction_index"]
+        if index<=e["limit"]:
+            assert pc in trace and trace[trace.index(pc)+1]==bias+e["destinations"][index]
+            at=bias+e["table_va"]+index*e["element_bytes"]
+            assert set(range(at,at+e["element_bytes"]))<=immutable.keys()
+        else:assert pc not in trace and bias+e["default_va"] in trace
+        s=evidence[va]["cases"][k]
+        assert (s["index"],s["seed"],s["image_bytes"],s["read_bytes"])==(index,seed,len(immutable),len(reads))
+        assert 0<=s["discovery_restarts"]<=64
+        observed[va].add(k);readonly[va]+=len(immutable);read_counts[va]+=len(reads)
+    assert all(observed[va]==set(range(n)) for va,n in counts.items()) and all(readonly.values())
+    return dict(roots=rows,counts=counts,guarded=guarded,readonly=dict(readonly),read_counts=dict(read_counts))

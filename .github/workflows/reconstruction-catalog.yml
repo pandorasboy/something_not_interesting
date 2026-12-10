@@ -250,6 +250,20 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/display-coordinates
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16415477080'
+          run-id: '48567272415'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/bulk-immutable-retry
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16414294376'
+          run-id: '48567664147'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/bulk-switch
+          merge-multiple: true
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -302,6 +316,8 @@ jobs:
             --bulk-objects "$RUNNER_TEMP/catalog-input/bulk-objects" \
             --bulk-virtual "$RUNNER_TEMP/catalog-input/bulk-virtual" \
             --display-coordinates "$RUNNER_TEMP/catalog-input/display-coordinates" \
+            --bulk-immutable-retry "$RUNNER_TEMP/catalog-input/bulk-immutable-retry" \
+            --bulk-switch "$RUNNER_TEMP/catalog-input/bulk-switch" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"

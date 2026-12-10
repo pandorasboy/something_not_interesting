@@ -184,7 +184,7 @@ def verify_indirect(data,indirect,text,native,image_base):
     assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
     return {row["va"]+image_base:row for row in roots},report
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -789,16 +789,22 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     bulk_object_considered=0
     bulk_virtual_considered=0
     bulk_new_fde_dependencies=set()
-    if bulk_objects is not None or bulk_virtual is not None:
+    bulk_retry_count=0
+    bulk_retry_considered=0
+    bulk_switch_rows={}
+    bulk_switch_cases={}
+    if bulk_objects is not None or bulk_virtual is not None or bulk_immutable_retry is not None:
         assert bulk_fde is not None and bulk_provenance is not None and bulk_global is not None
         from verify_closure_extension import verify
         names={a-IMAGE_BASE:boundaries.get(a,{}).get("symbol") or r["name"] for a,r in native.items()}
         binding=json.loads((bulk_global/"global-binding.json").read_text())
-        for batch,kind in ((bulk_objects,"objects"),(bulk_virtual,"virtual")):
+        for batch,kind in ((bulk_objects,"objects"),(bulk_virtual,"virtual"),(bulk_immutable_retry,"immutable_retry")):
             if batch is None:continue
             v=verify(data,text,symbols,batch,kind,binding,names,bulk_closed_seen,retry_pending)
             if kind=="objects":
                 bulk_object_count=len(v["roots"]);bulk_object_considered=len(v["considered"])
+            elif kind=="immutable_retry":
+                bulk_retry_count=len(v["roots"]);bulk_retry_considered=len(v["considered"])
             else:bulk_virtual_considered=len(v["considered"])
             for va,row in v["roots"].items():
                 a=va+IMAGE_BASE
@@ -817,6 +823,21 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             bulk_object_names.update({a+IMAGE_BASE:n for a,n in v["object_names"].items()})
             bulk_scalar_roots.update(a+IMAGE_BASE for a in v["scalar_roots"])
             bulk_virtual_rows.update({a+IMAGE_BASE:n for a,n in v["virtual_rows"].items()})
+    if bulk_switch is not None:
+        assert bulk_immutable_retry is not None
+        from verify_closure_extension import verify_switch
+        v=verify_switch(data,text,symbols,bulk_switch,bulk_closed_seen)
+        for va,row in v["roots"].items():
+            a=va+IMAGE_BASE
+            assert a in native and native[a]["defined_symbol"]=="1" and a not in machine_rows
+            assert a in boundaries and int(boundaries[a]["max_alias_size"])==row["size"]
+            bulk_closed_rows[a]=row;machine_rows[a]=row
+            bulk_closed_local[a]=False;bulk_closed_fp[a]=v["guarded"][va]
+            bulk_switch_rows[a]=row["switch_evidence"]
+            bulk_switch_cases[a]=v["counts"][va]
+            bulk_new_readonly[a]=v["readonly"][va]
+            bulk_new_reads[a]=v["read_counts"][va]
+        bulk_closed_seen.update(v["roots"]);bulk_closed_closure.update(v["roots"])
     bulk_closed_report={"considered":len(bulk_closed_seen),"closure_functions":len(bulk_closed_closure),
         "extended_considered":bulk_extended_considered,"extended_accepted":bulk_extended_accepted,
         "simd_considered":bulk_simd_considered,"simd_accepted":bulk_simd_accepted,
@@ -827,6 +848,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     leaf_native_cases=sum(oracle.values())
     leaf_both_cases=sum(x==2 for x in oracle.values())
     oracle.update({a:2 for a in set(call_rows)|set(virtual_rows)|set(indirect_rows)|set(bulk_fp_rows)|set(bulk_closed_rows)})
+    oracle.update(bulk_switch_cases)
     prefixes.update({a:0 for a in set(call_rows)|set(virtual_rows)|set(indirect_rows)|set(bulk_fp_rows)|set(bulk_closed_rows)})
     sem_records=disk_tsv(semantic)
     semantic_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in sem_records}
@@ -1392,7 +1414,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     fields=["ghidra_address","elf_va","name","scope","defined_symbol","symbol_extent_bytes",
             "baseline_body_bytes","baseline_status","baseline_warning","baseline_path",
             "range_status","range_candidate_path","control_status","control_candidate_path",
-            "machine_lift","bulk_fixture_profile","conditional_global_binding","bulk_exact_image_read_bytes","bulk_full_read_set_bytes","bulk_fde_dependencies","bulk_object_bindings","bulk_synthetic_scalar_binding","bulk_primary_vtable","bulk_primary_virtual_sites","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","closed_call_depth","closed_call_instruction_bound","closed_call_bound_kind","closed_call_local_binding","guarded_fp_domain","virtual_primary_vtable","virtual_dispatch_sites","indirect_dependency_source","indirect_dependency_targets","indirect_dependency_depth","indirect_dependency_instruction_bound","immutable_elf_data_verified","immutable_elf_data_read_bytes","guarded_fp_immutable_data_verified","guarded_fp_immutable_data_read_bytes","semantic_model","semantic_kind","semantic_conditional_global_binding","semantic_conditional_object_bindings","semantic_native_replay_cases","semantic_compiled_cpp_replay_cases","semantic_replay_source","semantic_replay_fp_domain","direct_native_callees",
+            "machine_lift","bulk_fixture_profile","conditional_global_binding","bulk_exact_image_read_bytes","bulk_full_read_set_bytes","bulk_fde_dependencies","bulk_object_bindings","bulk_synthetic_scalar_binding","bulk_primary_vtable","bulk_primary_virtual_sites","bulk_switch_table","bulk_switch_entries","native_oracle_cases","compiled_native_oracle_cases","native_budget_prefix_cases","closed_call_depth","closed_call_instruction_bound","closed_call_bound_kind","closed_call_local_binding","guarded_fp_domain","virtual_primary_vtable","virtual_dispatch_sites","indirect_dependency_source","indirect_dependency_targets","indirect_dependency_depth","indirect_dependency_instruction_bound","immutable_elf_data_verified","immutable_elf_data_read_bytes","guarded_fp_immutable_data_verified","guarded_fp_immutable_data_read_bytes","semantic_model","semantic_kind","semantic_conditional_global_binding","semantic_conditional_object_bindings","semantic_native_replay_cases","semantic_compiled_cpp_replay_cases","semantic_replay_source","semantic_replay_fp_domain","direct_native_callees",
             "direct_native_callers","direct_reference_sites","unknown_direct_sites",
             "scc_size","dependency_depth","next_review"]
     rows=[]
@@ -1414,7 +1436,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "range_candidate_path":f"range-recovery/{k[:-3]}/{k}/candidate.c" if range_status=="candidate_c_exported" else "",
             "control_status":control_status,
             "control_candidate_path":f"functions/{k[:-3]}/{k}/candidate.c" if control_status in ("candidate_c_exported","verified_target_set_c_candidate") else "",
-            "machine_lift":("bulk_closed_primary_vtable" if a in bulk_virtual_rows else "bulk_closed_object_binding" if a in bulk_object_names else "bulk_closed_tree" if a in bulk_tree_rows else "bulk_closed_global_binding" if a in bulk_global_rows else ("bulk_closed_fde_local_binding" if bulk_closed_local[a] else "bulk_closed_fde") if a in bulk_fde_rows else "bulk_closed_local_binding" if bulk_closed_local[a] else "bulk_closed") + ("_guarded_fp" if bulk_closed_fp[a] else "") if a in bulk_closed_rows else "bulk_seeded_guarded_fp" if a in bulk_fp_rows else ("closed_virtual_primary_binding"+("_guarded_fp" if virtual_fp[a] else "")) if a in virtual_rows else (("closed_call_local_binding" if call_local_binding[a] else "closed_call") + ("_guarded_fp" if call_guarded_fp[a] else "")) if a in call_rows and call_rows[a]["targets"] else "guarded_fp_standalone" if a in call_rows else "relocation_indirect_dependency" if a in indirect_rows else "generated" if a in leaf_rows else "",
+            "machine_lift":("bulk_closed_switch_table" if a in bulk_switch_rows else "bulk_closed_primary_vtable" if a in bulk_virtual_rows else "bulk_closed_object_binding" if a in bulk_object_names else "bulk_closed_tree" if a in bulk_tree_rows else "bulk_closed_global_binding" if a in bulk_global_rows else ("bulk_closed_fde_local_binding" if bulk_closed_local[a] else "bulk_closed_fde") if a in bulk_fde_rows else "bulk_closed_local_binding" if bulk_closed_local[a] else "bulk_closed") + ("_guarded_fp" if bulk_closed_fp[a] else "") if a in bulk_closed_rows else "bulk_seeded_guarded_fp" if a in bulk_fp_rows else ("closed_virtual_primary_binding"+("_guarded_fp" if virtual_fp[a] else "")) if a in virtual_rows else (("closed_call_local_binding" if call_local_binding[a] else "closed_call") + ("_guarded_fp" if call_guarded_fp[a] else "")) if a in call_rows and call_rows[a]["targets"] else "guarded_fp_standalone" if a in call_rows else "relocation_indirect_dependency" if a in indirect_rows else "generated" if a in leaf_rows else "",
             "bulk_fixture_profile":bulk_closed_rows[a]["bulk_fixture_profile"] if a in bulk_closed_rows else "normal_fp" if a in bulk_fp_rows else "",
             "conditional_global_binding":"g_pApp" if a in bulk_global_rows else "",
             "bulk_exact_image_read_bytes":bulk_provenance_readonly.get(a,bulk_fde_readonly.get(a,bulk_new_readonly.get(a,""))),
@@ -1424,6 +1446,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "bulk_synthetic_scalar_binding":int(a in bulk_scalar_roots) if a in bulk_object_names else "",
             "bulk_primary_vtable":f'{bulk_virtual_rows[a]["address_point"]:08x}' if a in bulk_virtual_rows else "",
             "bulk_primary_virtual_sites":bulk_virtual_rows.get(a,{}).get("sites",""),
+            "bulk_switch_table":f'{bulk_switch_rows[a]["table_va"]:08x}' if a in bulk_switch_rows else "",
+            "bulk_switch_entries":bulk_switch_rows[a]["limit"]+1 if a in bulk_switch_rows else "",
             "semantic_conditional_global_binding":"g_pApp" if a in avatar_tile_global else "",
             "semantic_conditional_object_bindings":",".join(display_rows.get(a,{}).get("conditional_objects",[])),
             "native_oracle_cases":oracle.get(a,""),"compiled_native_oracle_cases":oracle.get(a,"") if native_cpp_verified or a in call_rows or a in virtual_rows or a in indirect_rows or a in bulk_fp_rows or a in bulk_closed_rows else "",
@@ -1499,14 +1523,17 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "baseline_text_exports":sum(r["status"]=="exported" for r in native.values()),
         "baseline_text_failures":sum(r["status"]!="exported" for r in native.values()),
         "machine_lifts":len(machine_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"]+call_report.get("lifted_instruction_bytes",0)+virtual_report.get("lifted_instruction_bytes",0)+indirect_report.get("lifted_instruction_bytes",0)+sum(row["size"] for row in bulk_fp_rows.values())+sum(row["size"] for row in bulk_closed_rows.values()),
-        "bulk_closed_models":len(bulk_closed_rows),"bulk_closed_native_cases":2*len(bulk_closed_rows),
+        "bulk_closed_models":len(bulk_closed_rows),"bulk_closed_native_cases":2*(len(bulk_closed_rows)-len(bulk_switch_rows))+sum(bulk_switch_cases.values()),
+        "bulk_immutable_retry_models":bulk_retry_count,"bulk_immutable_retry_considered":bulk_retry_considered,
+        "bulk_switch_models":len(bulk_switch_rows),"bulk_switch_native_cases":sum(bulk_switch_cases.values()),
         "bulk_object_tree_models":bulk_object_count,"bulk_object_tree_considered":bulk_object_considered,
         "bulk_object_binding_models":len(bulk_object_names),"bulk_tree_fixture_models":len(bulk_tree_rows),
         "bulk_synthetic_scalar_models":len(bulk_scalar_roots),
         "bulk_forward_primary_vtable_models":len(bulk_virtual_rows),"bulk_forward_primary_vtable_considered":bulk_virtual_considered,
         "bulk_forward_primary_vtable_sites":sum(r["sites"] for r in bulk_virtual_rows.values()),
         "bulk_object_virtual_read_set_models":len(bulk_new_reads),"bulk_object_virtual_actual_immutable_models":len(bulk_new_readonly),
-        "bulk_object_virtual_actual_immutable_native_cases":2*len(bulk_new_readonly),
+        "bulk_object_virtual_actual_immutable_native_cases":2*(len(bulk_new_readonly)-len(bulk_switch_rows)),
+        "bulk_switch_actual_table_read_cases":sum(n-2 for n in bulk_switch_cases.values()),
         "bulk_object_virtual_fde_dependencies":len(bulk_new_fde_dependencies),
         "bulk_fde_models":len(bulk_fde_rows),"bulk_fde_considered":bulk_fde_considered,
         "bulk_fde_distinct_dependency_extents":len(bulk_fde_dependencies),
@@ -1723,10 +1750,12 @@ if __name__=="__main__":
     p.add_argument("--bulk-objects",type=pathlib.Path)
     p.add_argument("--bulk-virtual",type=pathlib.Path)
     p.add_argument("--display-coordinates",type=pathlib.Path)
+    p.add_argument("--bulk-immutable-retry",type=pathlib.Path)
+    p.add_argument("--bulk-switch",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")
