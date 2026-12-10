@@ -1,0 +1,41 @@
+name: Hash-gated pending Tile query probe
+on:
+  push:
+    branches: ['codex/facade-tile-batch']
+    paths:
+      - 'decomp/reconstruction/semantic/tile_query_probe.py'
+      - '.github/workflows/tile-query-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire and verify the authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 \
+            "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Decode exact candidate bodies
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/semantic/tile_query_probe.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --out "$RUNNER_TEMP/tile-probe" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-tile-query-probe
+          path: ${{ runner.temp }}/tile-probe/
+          if-no-files-found: error
+          retention-days: 7
