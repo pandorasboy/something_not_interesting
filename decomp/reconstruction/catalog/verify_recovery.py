@@ -14,6 +14,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]/"bulk"))
 import recovery_targets as rt
 import facade_deque_recovery as fd
 import range_recovery as rr
+import pose_more_recovery as pm
 from local_fp import calls, lift
 from elf_image import Image
 
@@ -34,6 +35,8 @@ PINS = {
               "a639dda860db53ed6f2a86dc158768b9a45cdf4763e912cc5ffd31cac42920c6"),
     "iterator_range": (set(rr.ITERATORS),set(rr.ITERATORS),45,
               "fafb4eee13929e17ff5455c32291f743e6e6691e2d181f45006abb40251a4e1e"),
+    "pose_more": ({0xdeab08,0x11c92f0,0x11dd0f8},set(pm.ROOTS),5,
+              "c47ae844336907ed504bd2d10e8661e70886cdee0bd86d68e9b0906f6c6a9245"),
 }
 
 
@@ -43,7 +46,13 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     assert report["elf_sha256"] == lift.SHA
     new = kind in ("facade_deque","last_facade")
     is_range = kind in ("range","iterator_range")
-    if is_range:
+    is_pose_more = kind=="pose_more"
+    if is_pose_more:
+        assert report["source_catalog_artifact"]==pm.CATALOG and report["source_rejection_artifact"]==16410486587
+        assert report["inspection_only"]==len(pm.TILE)==8
+        assert json.loads((batch/"inspection-only-roots.json").read_text())==list(pm.TILE)
+        assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()=="e669e6c2b637e9accafa43f0a9d5dc39a91a4ac75172b832865bd5d98dfe1bcf"
+    elif is_range:
         assert report["source_catalog_artifact"]==rr.CATALOG
         assert report["source_rejection_artifact"]==16410486587
         assert report.get("source_latest_artifact")== (16440371301 if kind=="iterator_range" else None)
@@ -174,7 +183,13 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         allowed = {bias+closure[t]["got_slot"]:bias+closure[t]["targets"][0] for t in deps if closure[t]["kind"]=="plt"}
         assert all(got[a]==v for a,v in allowed.items())
         copy = list(initial)
-        if is_range:
+        if is_pose_more:
+            assert r["bulk_fixture_profile"]=="pose_more" and guarded[va] and rt.ANGLE in deps
+            overlay=pm.overlay(copy,seed,va,r)
+            state=dict(trace=trace,got=list(got.items()),image_bytes=list(immutable.items()),reads=reads,
+                       writes=list(writes.items()),registers=w[105:139],fpsr=w[104])
+            assert pm.validate(va,seed,(initial,flags,None,state,root)) is None
+        elif is_range:
             stride,proof=rr.increment_evidence(va,closure)
             assert stride is not None and stride==e["stride"]
             assert [list(p) for p in proof]==e["increment_evidence"]

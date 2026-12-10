@@ -318,7 +318,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for record in '16432702203 c1d7c12e2454cf3dd3d5c9e337a8bfe36daf21bbf61dbfff8566e1fcd06c6149 bulk-recovery' '16432673233 ea80af61c452816ff0966e424eefc95a3f2b55d755d78065472914bcd51db212 bulk-recovery-retry' '16434867307 3e3c99c42f1e55864409ebcb245fb628aa8d9157ea7a1ddfe2a1bb0c535131b3 bulk-facade-deque' '16436301163 5b5e69dbb63c102b82879bf96039797b6e22d3e3be557035db449b684300be6e bulk-last-facade' '16437243806 d098dddeb2415793820075ac1c1c75184d7c86f594ceb9bee821c9abeeb0189f deque-subtract' '16438433597 ca40961931d233a4aa7d4a4ce0b9f6416f85bbdaa15a101b0844bc57a6315398 avatar-pose' '16440371301 4cb8a056bb6226574896a1ff549382a34bbf4a8d5324180062814e0b903341da bulk-range' '16439209159 114e67513ff353915c421bca86c4d27abaec9c7a1302d5045d9a0892e8d937db bulk-iterator-range'; do
+          for record in '16432702203 c1d7c12e2454cf3dd3d5c9e337a8bfe36daf21bbf61dbfff8566e1fcd06c6149 bulk-recovery' '16432673233 ea80af61c452816ff0966e424eefc95a3f2b55d755d78065472914bcd51db212 bulk-recovery-retry' '16434867307 3e3c99c42f1e55864409ebcb245fb628aa8d9157ea7a1ddfe2a1bb0c535131b3 bulk-facade-deque' '16436301163 5b5e69dbb63c102b82879bf96039797b6e22d3e3be557035db449b684300be6e bulk-last-facade' '16437243806 d098dddeb2415793820075ac1c1c75184d7c86f594ceb9bee821c9abeeb0189f deque-subtract' '16438433597 ca40961931d233a4aa7d4a4ce0b9f6416f85bbdaa15a101b0844bc57a6315398 avatar-pose' '16440371301 4cb8a056bb6226574896a1ff549382a34bbf4a8d5324180062814e0b903341da bulk-range' '16439209159 114e67513ff353915c421bca86c4d27abaec9c7a1302d5045d9a0892e8d937db bulk-iterator-range' '16442700642 9bcb04000c1b1455d74cf0b6872e04119f6bf2545abd633eec87593060c598b7 bulk-pose-more'; do
             read -r id digest name <<< "$record"
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$name.zip"
             printf '%s  %s\n' "$digest" "$RUNNER_TEMP/$name.zip" | sha256sum -c -
@@ -394,6 +394,7 @@ jobs:
             --avatar-pose "$RUNNER_TEMP/catalog-input/avatar-pose" \
             --bulk-range "$RUNNER_TEMP/catalog-input/bulk-range" \
             --bulk-iterator-range "$RUNNER_TEMP/catalog-input/bulk-iterator-range" \
+            --bulk-pose-more "$RUNNER_TEMP/catalog-input/bulk-pose-more" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"
