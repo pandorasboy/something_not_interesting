@@ -1,0 +1,52 @@
+name: Native TurnAngleToward semantic replay
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/turn_angle.py'
+      - 'decomp/reconstruction/include/gt403/turn_angle.hpp'
+      - 'decomp/reconstruction/tests/turn_angle_native.cpp'
+      - '.github/workflows/reconstruction-turn-angle.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  turn-angle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire and hash-check the authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 \
+            "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Replay exact native body and compare compiled source model
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/turn_angle.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --out "$RUNNER_TEMP/turn-angle"
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror \
+            -fno-fast-math -ffp-contract=off -frounding-math \
+            -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/turn_angle_native.cpp \
+            -o "$RUNNER_TEMP/turn-angle-native"
+          "$RUNNER_TEMP/turn-angle-native" "$RUNNER_TEMP/turn-angle/turn-angle-fixtures.tsv" \
+            | tee "$RUNNER_TEMP/turn-angle/compiled-native-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -Fx '5184 direct native/compiled C++ angle cases passed' \
+            "$RUNNER_TEMP/turn-angle/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-turn-angle-semantic-candidates
+          path: ${{ runner.temp }}/turn-angle/
+          if-no-files-found: error
+          retention-days: 30
