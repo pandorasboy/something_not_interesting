@@ -36,17 +36,26 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-86
           merge-multiple: true
-      - name: Inspect unmodeled integer const-source normalize symbols
+      - name: Replay guarded paths in the six exact AArch64 bodies
         run: |
           set -euo pipefail
-          objdump=""
-          for name in llvm-objdump llvm-objdump-20 llvm-objdump-19 llvm-objdump-18 llvm-objdump-17 aarch64-linux-gnu-objdump; do
-            if command -v "$name" >/dev/null; then objdump="$(command -v "$name")"; break; fi
-          done
-          if [[ -z "$objdump" ]]; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends binutils-aarch64-linux-gnu
-            objdump="$(command -v aarch64-linux-gnu-objdump)"
-          fi
-          python3 decomp/reconstruction/semantic/vector_integer_normalize_copy.py \
-            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog-86" --objdump "$objdump"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/vector_integer_normalize_copy.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog-86" \
+            --out "$RUNNER_TEMP/integer-normalize-copy" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile independent model and compare outputs and cumulative IXC
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror \
+            -fno-fast-math -ffp-contract=off -frounding-math \
+            -I decomp/reconstruction/include decomp/reconstruction/tests/vector_integer_normalize_copy_native.cpp \
+            -o "$RUNNER_TEMP/native-comparison"
+          "$RUNNER_TEMP/native-comparison" "$RUNNER_TEMP/integer-normalize-copy/integer-normalize-copy-fixtures.tsv" \
+            | tee "$RUNNER_TEMP/integer-normalize-copy/compiled-native-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gt403-vector-integer-normalize-copy
+          path: ${{ runner.temp }}/integer-normalize-copy/
+          if-no-files-found: error
+          retention-days: 30
