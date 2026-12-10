@@ -1,0 +1,212 @@
+"""Consolidated promotion of graph extensions and independent leaf models."""
+import hashlib,json,pathlib,sys,csv
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0]=[str(ROOT/"bulk"),str(ROOT/"semantic")]
+import expanded_graph_recovery as ex
+import reachable_cfg_recovery as cfg
+import provenance_batch as prov
+import global_batch as glob
+import fde_batch as fde
+from local_fp import calls,lift
+from elf_image import Image
+import primitive_models as pm
+import leaf_family as lf
+
+PINS={
+ "expanded":(12,7,13,(16384,48,16384),"316af6f88e7b6a176cfdd90e7401f35b72dfaae2009f372f392d26343e989dd2","8fc6208a8594ddf7ea4d86905b06e2772b80d070ec183f45ce608b9a88cd4341"),
+ "reachable":(82,46,82,(8192,32,8192),"d5403be53383a5e4197231d87317e149d1b3bc102bb3ef90eb159db9d5adca55","1cb6562da0e0a342706e247459b3a69084009e5d8f6bb14bb23972a005303ca4"),
+}
+SEM_PINS={
+ "primitive":(48,16,"fdc18e4cfeed862ca682ee57733593133bc746a3e5487f02cb43ca52bddbd54b","cc0dcae096f6b106289b669ee7fc219367cd8b0b49471abb5a1896c3370a9999","primitive"),
+ "leaf-family":(927,8,"70145e7263bd9af679269ddc12fd49a85c6ea9f375c1fb40c167582d8e06fb7e","f645ab3df9406fe68d9ad5ae6db7ff183ce3ff4ddd2129483d4df80547f26480","leaf family"),
+}
+def pinned(path,digest):
+    raw=path.read_bytes();assert hashlib.sha256(raw).hexdigest()==digest
+    return raw
+
+def graph_verify(data,leaf,previous,batches):
+    assert hashlib.sha256(data).hexdigest()==lift.SHA
+    image=Image(data)
+    old=(fde.MAX_EXTENT,fde.DEPTH,fde.BUDGET)
+    old_calls=(calls.MAX_EXTENT,calls.DEPTH,calls.BUDGET)
+    original=calls.decode_extent
+    output=[]
+    try:
+        ex.bounds(ex.OLD)
+        prior,_,_,prior_report=fde.collect(data,leaf,previous)
+        for kind,batch in batches:
+            if batch is None:continue
+            considered_count,count,closure_count,bounds,fixture_sha,evidence_sha=PINS[kind]
+            ex.bounds(bounds)
+            calls.decode_extent=cfg.decode if kind=="reachable" else original
+            available,_,uses_global,graph=fde.collect(data,leaf,previous)
+            report=json.loads((batch/"coverage.json").read_text())
+            assert report["elf_sha256"]==lift.SHA and report["source_catalog_artifact"]==ex.CATALOG
+            assert (report["source_leaf_artifact"],report["source_calls_artifact"])==(16325867956,16328670471)
+            assert tuple(report["old_bounds"])==ex.OLD and tuple(report["new_bounds"])==bounds
+            assert report["old_graph"]==prior_report and report["new_graph"]==graph
+            assert (report["eligible"],report["considered"],report["lifted"],report["closure_functions"],report["native_cases_passed"],report["semantic_coverage_credit"])==(considered_count,considered_count,count,closure_count,2*count,0)
+            if kind=="reachable":assert report["structural_extension"]=="complete_reachable_cfg_nonfinal_terminal"
+            assert (batch/"native-cpp-result.txt").read_text().strip()==f"{2*count} direct native/compiled C++ fixture cases passed"
+            roots_list=json.loads((batch/"manifest.json").read_text())
+            roots={r["va"]:r for r in roots_list}
+            closure_list=json.loads((batch/"closure-manifest.json").read_text())
+            closure={r["va"]:r for r in closure_list}
+            assert len(roots_list)==len(roots)==count and len(closure_list)==len(closure)==closure_count
+            assert all(closure[v]==r and r["kind"]=="text" for v,r in roots.items())
+            selected=json.loads((batch/"selected-roots.json").read_text())
+            with (batch/"rejected-candidates.tsv").open() as f:rejected={int(r["elf_va"],16) for r in csv.DictReader(f,delimiter="\t")}
+            assert len(selected)==len(set(selected))==considered_count and set(selected)==set(roots)|rejected and not set(roots)&rejected
+            assert set(selected)<=available.keys()-prior.keys()
+            assert set(closure)=={t for v in roots for t in calls.closure(v,available)}
+            for va,r in closure.items():
+                assert all(r[k]==json.loads(json.dumps(value)) for k,value in available[va].items()),hex(va)
+            evidence_list=json.loads(pinned(batch/"expanded-evidence.json",evidence_sha))
+            evidence={r["va"]:r for r in evidence_list}
+            assert len(evidence_list)==len(evidence)==count and set(evidence)==set(roots)
+            oracle=json.loads((batch/"native-oracle-functions.json").read_text())
+            assert len(oracle)==count and {r["va"]:r["native_cases_passed"] for r in oracle}=={v:2 for v in roots}
+            binding=glob.binding(image,available)
+            assert binding==json.loads((batch/"global-binding.json").read_text())
+            lines=pinned(batch/"call-fixtures.txt",fixture_sha).decode().splitlines()
+            assert lines[0]=="gt403-call-immutable-fixtures-v1" and lines[-1]==f"end {2*count:x} 0" and len(lines)==2*count+2
+            observed={v:{} for v in roots}
+            local={};guarded={};fde_counts={};global_roots=set()
+            for v,r in roots.items():
+                deps=calls.closure(v,closure);e=evidence[v]
+                assert e["profile"]==r["bulk_fixture_profile"] in ex.PROFILES
+                assert e["new_dependency_starts"]==sorted(set(deps)-prior.keys()) and v in e["new_dependency_starts"]
+                fdes=sorted(t for t in deps if closure[t]["kind"]=="eh_frame")
+                assert e["fde_dependencies"]==fdes
+                if fdes:fde_counts[v]=len(fdes)
+                assert e["global_binding"]==uses_global[v]==bool(r["conditional_global_binding"])
+                if uses_global[v]:global_roots.add(v)
+                local[v]=uses_global[v] or any(closure[t]["kind"]=="plt" for t in deps)
+                guarded[v]=r["contains_fp"]
+            for line in lines[1:-1]:
+                parts=line.split();assert parts[0]=="case"
+                w=[int(x,16) for x in parts[1:]]
+                va,seed,_,root,flags=w[:5]
+                assert va in roots and seed in (0,1) and seed not in observed[va]
+                bias=root-va;assert bias==lift.CODE_BIAS+(seed<<32)
+                initial=w[5:39];copy=list(initial);sp=initial[32]
+                i=203
+                def pairs():
+                    nonlocal i
+                    n=w[i];i+=1
+                    result=dict(zip(w[i:i+2*n:2],w[i+1:i+2*n:2]));i+=2*n
+                    assert len(result)==n
+                    return result
+                writes=pairs();got=pairs()
+                n=w[i];i+=1;trace=w[i:i+n];i+=n
+                immutable=pairs()
+                n=w[i];i+=1;reads=set(w[i:i+n]);i+=n
+                assert i==len(w) and len(reads)==n and len(trace)>0 and trace[0]==root
+                assert len(trace)<=roots[va]["expanded_instruction_bound"]<=bounds[2]
+                assert all(0<=v<=255 for v in writes.values()) and immutable.keys()<=reads and not immutable.keys()&writes
+                deps=calls.closure(va,closure)
+                code={bias+t+4*j for t in deps for j in range(closure[t]["size"]//4)}
+                assert set(trace)<=code
+                allowed={bias+closure[t]["got_slot"]:bias+closure[t]["targets"][0] for t in deps if closure[t]["kind"]=="plt"}
+                extra={}
+                if va in global_roots:
+                    app,extra=glob.payload(copy,seed,"app_zero")
+                    slot=bias+binding["slot_va"];target=bias+binding["target_va"]
+                    assert slot not in allowed and target not in allowed
+                    allowed.update({slot:target,target:app})
+                    assert set(range(slot,slot+8))|set(range(target,target+8))<=reads
+                overlay=prov.overlay(copy,seed,evidence[va]["profile"])
+                assert copy==initial and not set(extra)&set(overlay)
+                overlay.update(extra)
+                assert not set(overlay)&set(allowed) and got=={**overlay,**allowed}
+                seeded={a+j for a in got for j in range(8)}
+                bound={a+j for a in allowed for j in range(8)}
+                assert not bound&immutable.keys()
+                for a,v in immutable.items():
+                    raw=image.immutable(a-bias,1)
+                    assert raw is not None and raw[0]==v
+                for a,v in got.items():
+                    if any(a-bias<s[2] and a+8-bias>s[0] for s in image.loads):assert allowed[a]==v
+                for a in reads:
+                    assert a in seeded or a in immutable or sp-0x10000<=a<sp+0x10000
+                    if any(s[0]<=a-bias<s[2] for s in image.loads):assert a in bound or a in immutable
+                assert not any(s[0]<=a-bias<s[2] for a in writes for s in image.loads)
+                e=evidence[va]["seeds"][seed]
+                assert (e["seed"],e["trace_steps"],e["read_bytes"],e["image_bytes"])==(seed,len(trace),len(reads),len(immutable))
+                observed[va][seed]=(len(immutable),len(reads))
+            assert all(set(s)=={0,1} for s in observed.values())
+            output.append(dict(roots=roots,closure=set(closure),considered=set(selected),rejected=rejected,local=local,guarded=guarded,global_roots=global_roots,
+                fde_counts=fde_counts,fde_dependencies={t for t,r in closure.items() if r["kind"]=="eh_frame"},
+                readonly={v:sum(x[0] for x in s.values()) for v,s in observed.items() if all(x[0] for x in s.values())},
+                read_counts={v:sum(x[1] for x in s.values()) for v,s in observed.items()}))
+    finally:
+        calls.decode_extent=original
+        ex.bounds(old)
+        calls.MAX_EXTENT,calls.DEPTH,calls.BUDGET=old_calls
+    return output
+
+def semantic_verify(data,text,symbols,batch,kind,leaf_rows,oracle,names,image_base):
+    count,case_count,fixture_sha,evidence_sha,label=SEM_PINS[kind]
+    report=json.loads(pinned(batch/(kind+"-evidence.json"),evidence_sha))
+    assert report["elf_sha256"]==lift.SHA and report["source_catalog_artifact"]==pm.CATALOG
+    assert report["native_cases"]==count*case_count and not report.get("rejected")
+    assert (batch/"compiled-native-result.txt").read_text().strip()==f"{count*case_count} independent native/compiled {label} cases passed"
+    evidence={r["va"]:r for r in report["models"]}
+    assert len(evidence)==len(report["models"])==count
+    specs={};results={}
+    for va,r in evidence.items():
+        a=va+image_base;row=leaf_rows[a]
+        assert r["name"]==names[a] and r["native_cases"]==case_count
+        assert va in symbols and {s for s,_ in symbols[va]}=={row["size"]}
+        off=text[4]+va-text[3];raw=data[off:off+row["size"]]
+        assert hashlib.sha256(raw).hexdigest()==r["body_sha256"]
+        assert raw==b"".join(int(w,16).to_bytes(4,"little") for w in row["words"])
+        decoded,why=lift.decode_body([int(w,16) for w in row["words"]])
+        assert why is None and [list(o) for o in decoded]==row["ops"]
+        if kind=="primitive":
+            spec=pm.classify(names[a],row)
+            assert spec==("dot",r["width"],r["lanes"],r["signed_first"]) and r["model"]=="PrimitiveModel::dot" and oracle[a]==2
+        else:
+            spec=lf.classify(names[a],row)
+            assert list(spec)==r["spec"] and r["model"]==lf.PREFIX+spec[0]
+            assert oracle[a]==(1 if spec[0]=="exchange" else 2)
+        specs[va]=spec
+        results[a]=dict(model=r["model"],native_cases=case_count,fp_domain="")
+    lines=pinned(batch/(kind+"-fixtures.txt"),fixture_sha).decode().splitlines()
+    assert lines[0]==("gt403-primitives-v1" if kind=="primitive" else "gt403-leaf-family-v1") and len(lines)==count*case_count+1
+    seen=set()
+    for line in lines[1:]:
+        words=[int(x,16) for x in line.split()];va,seed=words[:2]
+        assert va in specs and 0<=seed<case_count and (va,seed) not in seen
+        seen.add((va,seed));spec=specs[va]
+        if kind=="primitive":
+            _,width,lanes,signed=spec
+            assert words[2:6]==[0,width,lanes,signed] and len(words)==17
+            a,b=words[6:10],words[10:14];mask=(1<<width)-1
+            left=[pm.VALUES[(seed+i*3)%16]&mask for i in range(4)]
+            right=[pm.VALUES[(seed*5+i*7+1)%16]&mask for i in range(4)]
+            if seed==14:left=right=[mask]*4
+            if seed==15:left=right=[1<<(width-1)]*4
+            assert a==left and b==right
+            def product(i):
+                x,y=a[i],b[i]
+                if width==16 and i>=lanes-2:return (x*y)&0xffff
+                if width==16 and signed:
+                    x-=65536 if x&32768 else 0;y-=65536 if y&32768 else 0
+                return x*y
+            assert words[14]==sum(product(i) for i in range(lanes))&0xffffffff and words[15]==0 and words[16]>0
+        else:
+            family,offset,width,frame,spills=spec
+            rule={"allocator_no_object_write":0,"iterator_identity":1,"field_address":2,"field_value":3,"exchange":4}[family]
+            assert len(words)==12 and words[2:7]==[rule,offset,width,frame,spills]
+            owner,field,replacement,actual,stored=words[7:]
+            if rule==4:
+                assert owner==0x20080 and field==pm.WORDS[seed] and replacement==pm.WORDS[(seed*3)%8]
+                assert (actual,stored)==(field,replacement)
+            else:
+                assert owner==0x20080+(seed&1)*0x100000000 and replacement==lf.WORDS[(seed+3)%8]
+                expected_field=lf.WORDS[seed]&((1<<width)-1) if rule==3 else lf.WORDS[seed]
+                assert field==expected_field
+                assert (actual,stored)==((owner+offset if rule==2 else field if rule==3 else owner),0)
+    assert len(seen)==count*case_count
+    return results
