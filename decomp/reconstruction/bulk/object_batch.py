@@ -97,7 +97,7 @@ def check_helpers(available):
     assert b["words"][:5]==["aa0003e2","b9400000","350000a0","f9400440","f9400400"]
     assert not a["targets"] and not b["targets"]
 
-def replay(image,record,profile,actual,bound):
+def replay(image,record,profile,actual_bytes,bound):
     source=inspect.getsource(calls.native_case)
     def replace(old,new):
         nonlocal source
@@ -135,7 +135,7 @@ def replay(image,record,profile,actual,bound):
         "    for address,value in got.items():\n")
     replace("    all_reads=set()\n",
         "    all_reads=set()\n"
-        "    for at,byte in actual.items():\n"
+        "    for at,byte in actual_bytes.items():\n"
         "        address=bias+at\n"
         "        if any(a<=address<b for a,b in intervals) or any(a<=address<a+8 for a in got):continue\n"
         "        image_bytes[address]=byte\n"
@@ -154,7 +154,7 @@ def replay(image,record,profile,actual,bound):
         '    native["image_bytes"]=sorted((a,image_bytes[a]) for a in image_reads)\n'
         '    native["reads"]=sorted(all_reads)\n'
         '    return (initial,flags,vectors,native,root),None\n')
-    scope=dict(vars(calls),image=image,record=record,profile=profile,actual=actual,bound=bound,
+    scope=dict(vars(calls),image=image,record=record,profile=profile,actual_bytes=actual_bytes,bound=bound,
                glob=glob,tree_overlay=tree_overlay)
     exec(compile(source,"<exact data object and tree replay>","exec"),scope)
     return scope["native_case"]
