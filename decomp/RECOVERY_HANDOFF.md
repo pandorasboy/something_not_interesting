@@ -1,5 +1,7 @@
 # GT 4.03 reconstruction handoff
 
+> **Resume from [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md) and [../AGENTS.md](../AGENTS.md).** This file is the chronological audit history. Earlier "current", "pending", projected, or next-task statements describe their historical checkpoint and may be superseded by later verified entries. Do not repeat old batches merely because an older section recommends them. Update the compact checkpoint in place and append new verified or pending evidence here.
+
 Branch: `decomp-4.03`. Read `decomp/STATUS.md` and the latest successful whole-native catalog before selecting a batch. The authoritative binary SHA-256 is `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52`.
 
 ## Pseudocode archive

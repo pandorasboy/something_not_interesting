@@ -1,5 +1,7 @@
 # Resume checkpoint — 2026-12-08
 
+> **Historical record.** The current resume entry point is [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md); the later verification history is [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). The tables and resume tasks below are historical snapshots, not the present progress totals or active queue.
+
 ## Baseline
 
 - Branch: decomp-4.03.

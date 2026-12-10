@@ -1,5 +1,7 @@
 # Whole native reconstruction inventory
 
+> **Current catalog and resume:** [../../CURRENT_CHECKPOINT.md](../../CURRENT_CHECKPOINT.md) is the concise current verified run/artifact/digest and next queue. [../../RECOVERY_HANDOFF.md](../../RECOVERY_HANDOFF.md) is the evidence history. The full pinned input map and exact build invocation live in [../../../.github/workflows/reconstruction-catalog.yml](../../../.github/workflows/reconstruction-catalog.yml); do not substitute older numeric examples in this README for the current checkpoint. See [../../../AGENTS.md](../../../AGENTS.md) for agent-independent verification and handoff rules.
+
 The catalog joins the verified original ELF, the pinned baseline export, the completed control-flow summary and the independently tested native leaf source artifact. Every .text entry is tracked by exact ELF and Ghidra address. Original and candidate C paths remain separate; nothing is automatically promoted.
 
 Direct BL and possible B tail-reference edges are decoded from baseline Ghidra-assigned ranges. They are incomplete candidate dependencies: indirect calls and unresolved instruction ranges are not recovered by this pass, and assigned ranges can include data or inaccurate boundaries. Strongly connected components and leaf-first dependency depth aid reconstruction ordering; do not treat them as proven native call graphs.

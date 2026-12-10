@@ -1,5 +1,9 @@
 # Growtopia 4.03 ARM64 QoL test build
 
+## Reconstruction branch — resume in Codex or ChatGPT
+
+For the separate native reconstruction project on `decomp-4.03`, start with [AGENTS.md](AGENTS.md) and [decomp/CURRENT_CHECKPOINT.md](decomp/CURRENT_CHECKPOINT.md). These are the cross-environment instructions and current verified state; [decomp/RECOVERY_HANDOFF.md](decomp/RECOVERY_HANDOFF.md) preserves detailed evidence. The QoL build instructions below remain unchanged.
+
 This repository contains the modified native source and build inputs. Unchanged upstream code and vendor dependencies are obtained from the pinned public gtModLoader/osgt-qol-android commit 02f414a8950e4d266c3324287b0aa489001d18aa during CI. Original APKs, song files, and previous binaries are not included.
 
 ## Installation

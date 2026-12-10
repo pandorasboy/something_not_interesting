@@ -1,5 +1,7 @@
 # Growtopia 4.03 reconstruction — semantic batch 001
 
+> **Cross-environment resume:** read [../../AGENTS.md](../../AGENTS.md) and [../CURRENT_CHECKPOINT.md](../CURRENT_CHECKPOINT.md) before selecting work. This document retains technical details and older batch milestones; use the verified current catalog and [../RECOVERY_HANDOFF.md](../RECOVERY_HANDOFF.md) for current coverage, pending work and evidence. The host CMake tests below are only one layer of verification; reproduce the appropriate native replay workflow for new promotions.
+
 This independent C++17 library translates assembly-backed notes into buildable semantic models. It is not the original source, an ABI-compatible replacement library, a complete Android application, or a claim of behavioral equivalence. The original ELF and raw Ghidra exports are not included. QoL source and existing reconstruction headers remain untouched.
 
 ## Build and test

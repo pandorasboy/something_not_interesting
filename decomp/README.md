@@ -1,6 +1,6 @@
 # Growtopia 4.03 ARM64 reconstruction
 
-Start with [STATUS.md](STATUS.md), then [manual/audio-renderer-001.md](manual/audio-renderer-001.md). This directory is separate from the working QoL build. The supplied ELF is an external local input, not committed here. Only publish material you are entitled to redistribute; making a repository private later does not revoke public copies.
+Start with [../AGENTS.md](../AGENTS.md) and [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md), then the relevant latest entries of [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). [STATUS.md](STATUS.md) and [manual/audio-renderer-001.md](manual/audio-renderer-001.md) preserve earlier evidence and are not the current queue. This directory is separate from the working QoL build. The supplied ELF is an external local input, not committed here. Only publish material you are entitled to redistribute; making a repository private later does not revoke public copies.
 
 ## Reproducible inventory and export
 
@@ -22,7 +22,7 @@ The exporter writes one JSONL record per analyzed internal function: entry, qual
 
 ## Documentation convention
 
-Every manual reconstruction must include binary hash or link to the pinned identity, ELF virtual address, symbol, size, instruction evidence, observed semantics, inferred types, dependencies, uncertainty, and verification status. Do not label decompiler output original source. Track reviewed functions separately from generated pseudocode, and record failed/timeout functions explicitly. Update STATUS.md after every batch, including the exact next task and commit reference where available.
+Every manual reconstruction must include binary hash or link to the pinned identity, ELF virtual address, symbol, size, instruction evidence, observed semantics, inferred types, dependencies, uncertainty, and verification status. Do not label decompiler output original source. Track reviewed functions separately from generated pseudocode, and record failed/timeout functions explicitly. Update CURRENT_CHECKPOINT.md in place and append detailed evidence to RECOVERY_HANDOFF.md after every substantive batch, including the exact next task and commit/run references. STATUS.md is retained as historical evidence.
 
 Suggested subsystem sequence: audio and timing; world/rendering; UI; resource loading; physics; networking; remaining application and third-party runtime. Never substitute a guessed body for an unreviewed function.
 
