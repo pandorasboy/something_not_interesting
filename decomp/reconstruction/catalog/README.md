@@ -110,3 +110,7 @@ The in-place `CL_Vec2<int>::normalize()` and `CL_Vec2<unsigned int>::normalize()
 ### CL_Vec2 byte and short normalize semantic replay
 
 Four in-place byte/short normalize overloads were promoted: char, unsigned char, short and unsigned short. Each has 16 exact-native fixtures; all 64 native executions and compiled C++ output comparisons passed. Both char overloads use zero-extending LDRB and share the unsigned-byte model; short uses sign-extending LDRSH and unsigned short uses LDRH. The bounded model preserves the 32-bit square/sum, binary32 conversion, binary64 square root and add-half divisor, and the appropriate signed/unsigned division and 8/16-bit stores. Overflow, NaN fallback, non-finite and subnormal cases are excluded. No machine-lift or ABI credit is added.
+
+### CL_Vec2 const-source float/double normalization
+
+Two const-source overloads passed 32 exact-native and compiled C++ output comparisons in workflow run 48512254489 (artifact 16385916885). The value model preserves finite/zero output bits; hidden-result ABI, exceptional floating-point paths and host FPSR equivalence are not claimed.

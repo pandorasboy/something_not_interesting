@@ -138,6 +138,13 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/vector-small-integer-normalize
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16385916885'
+          run-id: '48512254489'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/vector-normalize-copy
+          merge-multiple: true
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -172,6 +179,7 @@ jobs:
             --vector-normalize "$RUNNER_TEMP/catalog-input/vector-normalize" \
             --vector-integer-normalize "$RUNNER_TEMP/catalog-input/vector-integer-normalize" \
             --vector-small-integer-normalize "$RUNNER_TEMP/catalog-input/vector-small-integer-normalize" \
+            --vector-normalize-copy "$RUNNER_TEMP/catalog-input/vector-normalize-copy" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -4837,3 +4837,5 @@ elf_va	model
 00a01e98	VectorSmallIntegerNormalizeModel::normalize_u8
 00a026f4	VectorSmallIntegerNormalizeModel::normalize_u16
 00a02f7c	VectorSmallIntegerNormalizeModel::normalize_i16
+00a04650	VectorNormalizeCopyModel::normalize
+00a04cd0	VectorNormalizeCopyModel::normalize
