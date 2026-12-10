@@ -92,7 +92,7 @@ def main(a):
                                         words[node+32]=((101+i)<<32)|(key&0xffffffff)
                         return words
                     glob.payload=payload;prov.overlay=overlay
-                    fixture,why,diag,restarts=prov.discover(image,record,"tile_semantic",va,closure,seed)
+                    fixture,why,diag,restarts=prov.discover(image,record if not null else None,"tile_semantic",va,closure,seed)
                     assert why is None,(hex(va),seed,width,index,x,y,null,mode,why,diag)
                     initial,_,_,state,root=fixture
                     assert restarts==0 and not state["image_bytes"] and state["fpsr"]==0

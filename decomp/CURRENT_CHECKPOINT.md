@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `950ed4177146a47e7c2cf51a4b6f7bf36fcec8c350db243f00be5ed994a03979` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 18:58:17 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Three guarded pose roots integrated; 11 alternative pose/tile roots passed 22 comparisons, pending catalog. Independent tile-query semantics queued. |
+| Pending integration or verification | Three guarded pose roots integrated; 11 alternative pose/tile roots passed 22 comparisons, pending catalog. Independent tile-query semantics retry null paths without unobserved global binding; two linear-fit roots and 14 UI roots in parallel native/inspection batch. |
 
 | Measure | Verified count |
 |---|---:|
