@@ -183,7 +183,7 @@ def verify_indirect(data,indirect,text,native,image_base):
     assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
     return {row["va"]+image_base:row for row in roots},report
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -361,16 +361,28 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     bulk_memory_retries=set()
     bulk_extended_considered=0
     bulk_extended_accepted=0
+    bulk_simd_considered=0
+    bulk_simd_accepted=0
     for batch,offset,considered,accepted,closure_count,profiles in (
             (bulk_closed,0,1000,187,534,{"pointer_fields":187}),
             (bulk_closed_tail,1000,381,168,354,{"pointer_fields":164,"normal_fp":4}),
-            (bulk_extended,None,633,272,1319,{"normal_fp":8,"pointer_wide":12,"pointer_fields":12,"pointer_nested":34,"pointer_terminal":206})):
+            (bulk_extended,None,633,272,1319,{"normal_fp":8,"pointer_wide":12,"pointer_fields":12,"pointer_nested":34,"pointer_terminal":206}),
+            (bulk_simd,"simd",12,11,11,{"ordinary":3,"normal_fp":8})):
         if batch is None:
             continue
         report=json.loads((batch/"coverage.json").read_text())
         assert report["elf_sha256"]==SHA
         extended=offset is None
-        if extended:
+        simd=offset=="simd"
+        if simd:
+            assert report["source_catalog_artifact"]==16404711268
+            assert report["new_ops"]==["fp_extra_cmp","fp_extra_lane","fp_extra_pair"]
+            assert (batch/"micro-result.txt").read_text().strip()=="64 direct native/compiled C++ fixture cases passed"
+            sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"bulk"))
+            import extra_fp
+            extra_fp.self_test()
+            extra_fp.install()
+        elif extended:
             assert bulk_closed is not None and bulk_closed_tail is not None
             assert report["source_catalog_artifact"]==16403815216
             assert report["source_short_artifacts"]==[16401343763,16402038424]
@@ -380,8 +392,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             assert report["source_catalog_artifact"]==16402271960
         assert report["source_leaf_artifact"]==16325867956
         assert report["source_calls_artifact"]==16328670471
-        assert report["eligible"]==(633 if extended else 1381) and report["considered"]==considered
-        if not extended: assert report.get("batch_offset",0)==offset
+        assert report["eligible"]==(12 if simd else 633 if extended else 1381) and report["considered"]==considered
+        if not extended and not simd: assert report.get("batch_offset",0)==offset
         assert report["lifted"]==accepted and report["native_cases_passed"]==2*accepted
         assert report["semantic_coverage_credit"]==0
         assert report["profile_counts"]==profiles
@@ -404,7 +416,14 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         assert not {r["va"] for r in roots}&{int(r["elf_va"],16) for r in rejected}
         considered_addresses={r["va"] for r in roots}|{int(r["elf_va"],16) for r in rejected}
         assert len(considered_addresses)==considered
-        if extended:
+        if simd:
+            assert not considered_addresses&bulk_closed_seen
+            assert all(any(op[0] in extra_fp.KINDS for a in call_lifter.closure(r["va"],closure) for op in closure[a]["ops"]) for r in roots)
+            assert {r["va"] for r in roots}=={0xa00718,0xa00738,0xa0912c,0xa0943c,0xa0f6d0,0xa0f6f8,0xa0f9dc,0xa0fa04,0xa4c704,0xa55ce0,0xe22290}
+            assert {int(r["elf_va"],16) for r in rejected}=={0xe70bf4}
+            bulk_simd_considered=considered
+            bulk_simd_accepted=accepted
+        elif extended:
             assert len(bulk_memory_retries)==555
             assert considered_addresses&bulk_closed_seen==bulk_memory_retries
             assert len(considered_addresses-bulk_closed_seen)==78
@@ -458,7 +477,9 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             assert a in native and native[a]["defined_symbol"]=="1" and a not in machine_rows
             assert a in boundaries and int(boundaries[a]["max_alias_size"])==row["size"]
             assert row["kind"]=="text" and (row["targets"] or guarded[va])
-            if extended and va not in bulk_memory_retries:
+            if simd:
+                assert 4<=row["size"]<=call_lifter.MAX_EXTENT
+            elif extended and va not in bulk_memory_retries:
                 assert 256<row["size"]<=call_lifter.MAX_EXTENT
             else:
                 assert row["size"]<=256
@@ -468,7 +489,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             bulk_closed_fp[a]=guarded[va]
         machine_rows.update(bulk_closed_rows)
     bulk_closed_report={"considered":len(bulk_closed_seen),"closure_functions":len(bulk_closed_closure),
-        "extended_considered":bulk_extended_considered,"extended_accepted":bulk_extended_accepted}
+        "extended_considered":bulk_extended_considered,"extended_accepted":bulk_extended_accepted,
+        "simd_considered":bulk_simd_considered,"simd_accepted":bulk_simd_accepted}
     leaf_native_cases=sum(oracle.values())
     leaf_both_cases=sum(x==2 for x in oracle.values())
     oracle.update({a:2 for a in set(call_rows)|set(virtual_rows)|set(indirect_rows)|set(bulk_fp_rows)|set(bulk_closed_rows)})
@@ -968,6 +990,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "baseline_text_failures":sum(r["status"]!="exported" for r in native.values()),
         "machine_lifts":len(machine_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"]+call_report.get("lifted_instruction_bytes",0)+virtual_report.get("lifted_instruction_bytes",0)+indirect_report.get("lifted_instruction_bytes",0)+sum(row["size"] for row in bulk_fp_rows.values())+sum(row["size"] for row in bulk_closed_rows.values()),
         "bulk_closed_models":len(bulk_closed_rows),"bulk_closed_native_cases":2*len(bulk_closed_rows),
+        "bulk_simd_considered":bulk_closed_report.get("simd_considered",0),"bulk_simd_models":bulk_closed_report.get("simd_accepted",0),
         "bulk_extended_considered":bulk_closed_report.get("extended_considered",0),"bulk_extended_models":bulk_closed_report.get("extended_accepted",0),
         "bulk_closed_considered":bulk_closed_report.get("considered",0),"bulk_closed_closure_functions":bulk_closed_report.get("closure_functions",0),
         "bulk_closed_local_binding_models":sum(bulk_closed_local.values()),"bulk_closed_guarded_fp_models":sum(bulk_closed_fp.values()),
@@ -1147,10 +1170,11 @@ if __name__=="__main__":
     p.add_argument("--bulk-closed",type=pathlib.Path)
     p.add_argument("--bulk-closed-tail",type=pathlib.Path)
     p.add_argument("--bulk-extended",type=pathlib.Path)
+    p.add_argument("--bulk-simd",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")
