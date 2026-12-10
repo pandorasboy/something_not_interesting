@@ -12,6 +12,8 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.widget.Toast;
 import java.io.File;
@@ -22,10 +24,12 @@ import java.util.List;
 import java.util.Collections;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class MusicImportActivity extends Fragment {
     private static final int PICK=4031;
     private static final Executor IMPORTS=Executors.newSingleThreadExecutor();
+    private static final AtomicBoolean EXPORTING=new AtomicBoolean();
     private static native String validateSong(byte[] bytes);
     private static volatile WeakReference<Activity> active=new WeakReference<Activity>(null);
     private static boolean installed;
@@ -48,6 +52,23 @@ public final class MusicImportActivity extends Fragment {
             public void onActivityDestroyed(Activity a){if(active.get()==a)active=new WeakReference<Activity>(null);}
         });
         installed=true;
+    }
+    public static boolean exportSong(Context context,String world,byte[] bytes) {
+        if(!EXPORTING.compareAndSet(false,true)) return false;
+        Context app=context.getApplicationContext();
+        IMPORTS.execute(() -> {
+            String message;
+            try {
+                message="Exported "+MusicExport.save(app,world,bytes);
+            } catch(IOException|RuntimeException error) {
+                message="Music export failed: "+error.getMessage();
+            } finally {
+                EXPORTING.set(false);
+            }
+            final String result=message;
+            new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(app,result,Toast.LENGTH_LONG).show());
+        });
+        return true;
     }
     public static boolean openPicker(Context context) {
         final Activity a=active.get();

@@ -1,4 +1,5 @@
 #include "game/music_library.hpp"
+#include "game/music_export.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -45,7 +46,45 @@ static void libraryTest(const std::vector<uint8_t>& bytes) {
     assert(rmdir(dir.c_str())==0 && rmdir(root.c_str())==0);
 }
 
+static void exportTest() {
+    const int width=4,height=16;
+    std::vector<uint16_t> tiles(width*height,0);
+    const auto background=[&](int x,int y){return tiles[y*width+x];};
+    std::vector<uint8_t> bytes;
+    std::string error;
+    tiles[1]=4632; // A rack is never exported, even in the background slot.
+    assert(!music_export::hasSheets(width,height,background));
+    assert(!music_export::encode(width,height,100,background,bytes,error) && bytes.empty());
+
+    tiles[2]=itemId(12);
+    tiles[13*width+3]=itemId(2);
+    tiles[14*width+2]=itemId(13);
+    tiles[15*width+1]=itemId(7);
+    tiles[15*width+3]=9999;
+    assert(music_export::hasSheets(width,height,background));
+    assert(music_export::encode(width,height,music_export::tempo(.1f),background,bytes,error));
+    Song result;
+    assert(parse(bytes,result,error));
+    assert(result.bpm==150 && result.width==7 && result.first==2 && result.last==6);
+    assert(result.cells.size()==4);
+    assert(result.cells[0].type==12 && result.cells[0].x==2 && result.cells[0].row==0);
+    assert(result.cells[1].type==13 && result.cells[1].x==6 && result.cells[1].row==0);
+    assert(result.cells[2].type==7 && result.cells[2].x==5 && result.cells[2].row==1);
+    assert(result.cells[3].type==2 && result.cells[3].x==3 && result.cells[3].row==13);
+    std::vector<int> order;
+    assert(timeline(result,order));
+    assert((order==std::vector<int>{2,3,4,5,6,2,3,4,5,6}));
+
+    assert(music_export::tempo(.15f)==100 && music_export::tempo(0.f)==100);
+    const auto lastTile=[](int x,int y){return x==255&&y==255 ? itemId(1) : 0;};
+    assert(music_export::hasSheets(256,256,lastTile));
+    assert(!music_export::encode(256,256,100,lastTile,bytes,error));
+    assert(bytes.empty() && error=="World sheet exceeds the GMSF column limit");
+    assert(!music_export::hasSheets(0,16,background));
+}
+
 int main(int argc,char** argv) {
+    exportTest();
     Song s; std::string error; auto b=fixture(); assert(parse(b,s,error));
     assert(s.columnMs()==100 && s.columns[1].size()==2 && s.columns[2].size()==2);
     assert(s.columns[2][0].volume==70 && samplePath(s.columns[2][0])=="audio/notes/piano_1.wav");

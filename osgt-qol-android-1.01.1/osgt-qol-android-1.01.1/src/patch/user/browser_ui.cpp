@@ -1427,6 +1427,9 @@ void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bo
 constexpr size_t kMusicPageSize=4;
 size_t musicPage=0;
 float musicScale=1.f;
+const World* musicPanelWorld=nullptr;
+std::chrono::steady_clock::time_point nextMusicSheetCheck;
+constexpr float kMusicRowFraction=.052f;
 std::string safeMusicText(std::string name) {
     for(char& c:name) if(c=='|'||c=='`'||c=='\r'||c=='\n'||static_cast<unsigned char>(c)<32)c='_';
     return name;
@@ -1517,8 +1520,36 @@ void refreshMusicButtons() {
         musicFit(status,"`o"+visible,std::max(1.f,(vec(localPreviewDialog,"size2d").x-height()*.033f)*.5f));
     }
 }
+void syncMusicExportRow(Entity* dialog,const World* current) {
+    nextMusicSheetCheck=std::chrono::steady_clock::now()+std::chrono::milliseconds(350);
+    auto* panel=find("QolPickerPanel",dialog);
+    if(!panel)return;
+    static const std::string button="_button_qol_music_export";
+    const std::string cellName="QolMusicCell"+button;
+    auto* cell=find(cellName,panel);
+    const bool show=current && current==musicPanelWorld && music_android::canExportWorldSheet(current);
+    if(show==static_cast<bool>(cell))return;
+
+    const float H=height(),pad=H*.012f,gap=H*.006f,row=H*kMusicRowFraction;
+    const auto dimensions=vec(panel,"size2d");
+    if(show) {
+        const float rowWidth=dimensions.x-2*pad;
+        const float y=dimensions.y-pad+gap;
+        cell=n.rect(panel,CL_Vec2f(pad,y),CL_Vec2f(rowWidth,row),0,0);
+        if(!cell)return;
+        n.setName(cell,cellName);
+        pickerButton(cell,button,"Export .GMSF",0,0,rowWidth,row,false,ButtonSize::Cell,musicScale);
+        musicCellText(cell,button,"`oExport .GMSF`o");
+    } else {
+        n.remove(panel,cell,true);
+    }
+    const float newHeight=dimensions.y+(show?row+gap:-(row+gap));
+    size(panel,dimensions.x,newHeight);
+    size(dialog,dimensions.x,newHeight);
+}
+
 void layoutMusicPanel(Entity* dialog) {
-    const float W=width(),H=height(),pad=H*.012f,gap=H*.006f,row=H*.049f;
+    const float W=width(),H=height(),pad=H*.012f,gap=H*.006f,row=H*kMusicRowFraction;
     const float panelW=std::min(W*.5f-pad,std::max(W*.36f,H*.59f));
     const float innerW=panelW-2*pad,half=(innerW-gap)*.5f;
     musicPage=std::min(musicPage,musicPages()-1);
@@ -1594,6 +1625,9 @@ void layoutMusicPanel(Entity* dialog) {
         button("_button_qol_music_pick_"+music_preview::decimal(i),musicName(i),pad,y,innerW,i==music_android::selected);
         y+=row+gap;
     }
+    auto* logic=real::GetApp()->GetGameLogic();
+    musicPanelWorld=logic?logic->m_pWorld:nullptr;
+    syncMusicExportRow(dialog,musicPanelWorld);
 }
 bool applyMusicLayout() {
     auto* logic=real::GetApp()->GetGameLogic();
@@ -1690,6 +1724,14 @@ void selectMusicButton(const std::string& name) {
         } else if(name=="qol_music_bpm_back"||name=="button_cancel")changeMusicView(MusicForm::Library);
         return;
     }
+    if(name=="qol_music_export") {
+        auto* logic=real::GetApp()->GetGameLogic();
+        if(logic && logic->m_pWorld==musicPanelWorld)
+            music_android::exportWorldSheet(logic->m_pWorld,logic->m_pWorldRenderer);
+        syncMusicExportRow(localPreviewDialog,logic?logic->m_pWorld:nullptr);
+        refreshMusicButtons();
+        return;
+    }
     if(name=="qol_music_delete" && music_android::selected<music_android::songs.size()) {
         pendingSongDelete=music_android::songs[music_android::selected];
         changeMusicView(MusicForm::Delete);
@@ -1734,8 +1776,11 @@ void selectMusicButton(const std::string& name) {
     refreshMusicButtons();
 }
 void updateMusic() {
-    const void* current=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
+    const World* current=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
     music_android::tick(current);
+    if(musicDialog && !musicHasForm() && localPickerOpen() &&
+       std::chrono::steady_clock::now()>=nextMusicSheetCheck)
+        syncMusicExportRow(localPreviewDialog,current);
     if(!musicRequestWorld)return;
     if(current!=musicRequestWorld) {musicRequestWorld=nullptr;return;}
     if(!localCommandReady()||menuOpen()||editor)return;

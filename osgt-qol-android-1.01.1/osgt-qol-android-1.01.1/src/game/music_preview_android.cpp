@@ -1,5 +1,6 @@
 #include "music_preview_android.hpp"
 #include "music_library.hpp"
+#include "music_export.hpp"
 #include <array>
 #include <android/log.h>
 #include <cmath>
@@ -277,6 +278,60 @@ bool openPicker() {
     if(!j.ok()||!r) {status="Could not open document picker (activity not ready)";return false;}
     status="Select a GMSF or ZIP file";return true;
 }
+namespace {
+const WorldTileMap* sheetMap(const World* world) {
+    if(!world || !world->m_mapLoaded) return nullptr;
+    const auto& map=world->m_tiles;
+    if(!music_export::validGrid(map.m_sizeX,map.m_sizeY) ||
+       map.m_tiles.size()!=static_cast<size_t>(map.m_sizeX)*map.m_sizeY) return nullptr;
+    return &map;
+}
+auto backgroundReader(const WorldTileMap& map) {
+    return [&map](int x,int y) {
+        return static_cast<uint16_t>(map.m_tiles[static_cast<size_t>(y)*map.m_sizeX+x].m_itemBGID);
+    };
+}
+}
+
+bool canExportWorldSheet(const World* world) {
+    const auto* map=sheetMap(world);
+    return map && music_export::hasSheets(map->m_sizeX,map->m_sizeY,backgroundReader(*map));
+}
+
+void exportWorldSheet(const World* world,const WorldRenderer* renderer) {
+    status="World sheet is unavailable";
+    const auto* map=sheetMap(world);
+    if(!map) return;
+    const auto interval=stockClock(renderer && renderer->m_pWorld==world ? renderer : nullptr).interval;
+    std::vector<uint8_t> bytes;
+    if(!music_export::encode(map->m_sizeX,map->m_sizeY,music_export::tempo(interval),
+                             backgroundReader(*map),bytes,status)) return;
+
+    Jni j;
+    auto app=j.app();
+    auto helper=j.helper(app);
+    status="Could not start export";
+    if(!helper)return;
+    auto save=j.e->GetStaticMethodID(helper,"exportSong","(Landroid/content/Context;Ljava/lang/String;[B)Z");
+    if(!j.ok() || !save)return;
+    const auto length=static_cast<jsize>(bytes.size());
+    auto buffer=j.e->NewByteArray(length);
+    if(!j.ok() || !buffer)return;
+    j.e->SetByteArrayRegion(buffer,0,length,reinterpret_cast<const jbyte*>(bytes.data()));
+    if(!j.ok())return;
+
+    std::string name=world->m_name.substr(0,48);
+    for(auto& c:name) {
+        if(!((c>='A' && c<='Z') || (c>='a' && c<='z') || (c>='0' && c<='9') || c=='-' || c=='_'))
+            c='_';
+    }
+    if(name.empty())name="World";
+    auto label=j.e->NewStringUTF(name.c_str());
+    if(!j.ok() || !label)return;
+    const bool queued=j.e->CallStaticBooleanMethod(helper,save,app,label,buffer);
+    if(j.ok())status=queued?"":"Export already queued";
+}
+
 void refreshSongs() {
     songs.clear(); selected=0;
     const auto dir=folder(); if(dir.empty()) {status="App storage unavailable";return;}
