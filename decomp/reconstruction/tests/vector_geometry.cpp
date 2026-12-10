@@ -20,6 +20,10 @@ int main() {
     CHECK(D::length({3.0,4.0},ix)==5.0);
     CHECK(!ix);
     CHECK(F::length({3.0f,4.0f},ix)==5.0f);
+    ix=false;
+    CHECK(D::distance({0.0,0.0},{3.0,4.0},ix)==5.0);
+    CHECK(!ix);
+    CHECK(F::distance({3.0f,4.0f},{0.0f,0.0f},ix)==5.0f);
 
     ix=false;
     const auto converted=F::from_double_point({0.1,-2.5},ix);

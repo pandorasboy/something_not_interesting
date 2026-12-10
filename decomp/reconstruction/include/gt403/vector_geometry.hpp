@@ -6,7 +6,7 @@
 
 namespace gt403::geometry {
 
-// Bounded semantic models for five exact CL_Vec2 geometry bodies.
+// Bounded semantic models for seven exact CL_Vec2 geometry bodies.
 // This is not an assertion about the original class layout or calling ABI.
 // Admitted inputs/intermediates/results are finite normal values or signed
 // zero, FPCR is the default round-to-nearest mode, and only FPSR.IXC is kept.
@@ -53,6 +53,17 @@ private:
         begin_operation();
         volatile T a=lhs, b=rhs;
         volatile T result=a+b;
+        end_operation(inexact);
+        const T value=result;
+        require_value(value);
+        return value;
+    }
+
+    static T subtract(T lhs,T rhs,bool& inexact) {
+        require_value(lhs); require_value(rhs);
+        begin_operation();
+        volatile T a=lhs, b=rhs;
+        volatile T result=a-b;
         end_operation(inexact);
         const T value=result;
         require_value(value);
@@ -128,6 +139,17 @@ public:
     static T length(const Vec2& value,bool& inexact) {
         const T xx=multiply(value.x,value.x,inexact);
         const T yy=multiply(value.y,value.y,inexact);
+        const T sum=add(xx,yy,inexact);
+        return square_root(sum,inexact);
+    }
+
+    // Subtract corresponding lanes, square, sum and FSQRT. The native
+    // NaN-only sqrt/sqrtf PLT fallback is outside this finite-input model.
+    static T distance(const Vec2& lhs,const Vec2& rhs,bool& inexact) {
+        const T dx=subtract(lhs.x,rhs.x,inexact);
+        const T dy=subtract(lhs.y,rhs.y,inexact);
+        const T xx=multiply(dx,dx,inexact);
+        const T yy=multiply(dy,dy,inexact);
         const T sum=add(xx,yy,inexact);
         return square_root(sum,inexact);
     }
