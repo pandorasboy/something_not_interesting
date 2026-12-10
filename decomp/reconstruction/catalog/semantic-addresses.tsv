@@ -4902,3 +4902,7 @@ elf_va	model
 00b559fc	ScheduledSwitchModel::short_root
 00b55a30	ScheduledSwitchModel::mature_root
 00bae618	ScheduledSwitchModel::particle_aim
+00b709f0	TileQueryModel::health_percent
+00b782fc	TileQueryModel::is_collidable_horiz
+00b78358	TileQueryModel::did_effect_just_end
+00b783a4	TileQueryModel::did_background_effect_just_end
