@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Bounded exact-body native replay for CL_Angle normalization methods."""
+import argparse
+import hashlib
+import itertools
+import json
+import pathlib
+import struct
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "calls"), str(ROOT / "leaf"), str(ROOT / "elf_data")]
+import lift
+import fp_lift as fp
+import lift_calls as calls
+from elf_image import Image
+from unicorn import Uc, UC_ARCH_ARM64, UC_MODE_ARM, UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE
+from unicorn import arm64_const as ac
+
+METHODS = {
+    0x009f1530: ("normalize", 80),
+    0x009f1580: ("normalize_180", 108),
+}
+POINTER = 0x300000
+STACK = 0x70010000
+ANGLES = (
+    -25.132742, -18.849556, -12.566371, -9.424778, -6.2831855,
+    -6.2831850, -4.712389, -3.1415927, -3.1415925, -1.5707964,
+    -1.0, -0.5, -0.0, 0.0, 0.5, 1.0, 1.5707964,
+    3.1415925, 3.1415927, 4.712389, 6.2831850, 6.2831855,
+    9.424778, 12.566371, 18.849556, 25.132742,
+)
+
+
+def bits(value):
+    return struct.unpack("<I", struct.pack("<f", value))[0]
+
+
+def decode_function(data, image, va, name, size):
+    text, symbols = lift.read_elf(data)
+    aliases = symbols[va]
+    assert {(n, symbol) for n, symbol in aliases} == {(size, name)} or {n for n, _ in aliases} == {size}
+    raw = data[text[4] + va - text[3]:text[4] + va - text[3] + size]
+    words = list(struct.unpack("<" + "I" * (size // 4), raw))
+    decoded, reason = calls.decode_extent(va, words)
+    assert reason is None and not decoded[1], (hex(va), reason, decoded[1])
+    ops, _ = decoded
+    pc_bases, literal_loads = {}, set()
+    for i, op in enumerate(ops):
+        if op[0] == "pcaddr":
+            _, rd, _, displacement, _, page = op
+            pc = va + i * 4
+            pc_bases[rd] = (pc & ~0xfff if page else pc) + displacement
+        elif op[0] == "v_mem" and op[5] and op[2] in pc_bases:
+            literal_loads.add(pc_bases[op[2]] + op[3])
+    literals = {}
+    for address in sorted(literal_loads):
+        content = image.immutable(address, 4)
+        assert content is not None and not image.overlaps_reloc(address, 4)
+        literals[address] = content
+    return raw, words, ops, literals
+
+
+def run_one(va, raw, ops, literals, input_bits, seed):
+    bias = lift.CODE_BIAS + (0x100000000 if seed else 0)
+    root, stop = bias + va, bias + va + len(raw)
+    pointer = POINTER + (0x10000 if seed else 0)
+    uc = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+    mapped = set()
+
+    def put(address, content):
+        for page in range(address & ~4095, ((address + len(content) - 1) & ~4095) + 1, 4096):
+            if page not in mapped:
+                uc.mem_map(page, 4096)
+                mapped.add(page)
+        uc.mem_write(address, content)
+
+    put(root, raw)
+    for address, content in literals.items():
+        put(bias + address, content)
+    put(pointer, input_bits.to_bytes(4, "little"))
+    trace, reads, writes, errors = [], set(), set(), []
+    last_fp = [None]
+
+    def read_vector(reg):
+        return uc.reg_read(getattr(ac, f"UC_ARM64_REG_Q{reg}"))
+
+    def access(machine, kind, address, size, value, _):
+        span = set(range(address, address + size))
+        if kind == UC_MEM_WRITE:
+            if not span <= set(range(pointer, pointer + 4)):
+                errors.append(("write", address, size)); machine.emu_stop(); return
+            writes.update(span)
+        else:
+            allowed = set(range(pointer, pointer + 4))
+            allowed.update(bias + a + j for a, content in literals.items() for j in range(len(content)))
+            if not span <= allowed:
+                errors.append(("read", address, size)); machine.emu_stop(); return
+            reads.update(span)
+
+    def instruction(machine, address, size, _):
+        if not root <= address < stop or size != 4 or len(trace) >= 4096:
+            errors.append(("trace", address, size)); machine.emu_stop(); return
+        trace.append(address)
+        op = ops[(address - root) // 4]
+        status = machine.reg_read(ac.UC_ARM64_REG_FPSR)
+        if last_fp[0] is not None and not fp.check_output(last_fp[0], read_vector, status):
+            errors.append(("FP output domain", address)); machine.emu_stop(); return
+        last_fp[0] = None
+        if op[0].startswith("fp_"):
+            if not fp.check_input(op, read_vector,
+                    (machine.reg_read(ac.UC_ARM64_REG_NZCV) >> 28) & 15, lift.condition):
+                errors.append(("FP input domain", address)); machine.emu_stop(); return
+            last_fp[0] = op
+
+    uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, access)
+    uc.hook_add(UC_HOOK_CODE, instruction)
+    uc.reg_write(ac.UC_ARM64_REG_X0, pointer)
+    uc.reg_write(ac.UC_ARM64_REG_X30, stop)
+    uc.reg_write(ac.UC_ARM64_REG_SP, STACK)
+    uc.reg_write(ac.UC_ARM64_REG_FPCR, 0)
+    uc.reg_write(ac.UC_ARM64_REG_FPSR, 0)
+    uc.reg_write(ac.UC_ARM64_REG_NZCV, (15 if seed else 0) << 28)
+    uc.emu_start(root, stop, count=4096)
+    assert not errors and uc.reg_read(ac.UC_ARM64_REG_PC) == stop, (va, input_bits, seed, errors)
+    assert uc.reg_read(ac.UC_ARM64_REG_FPCR) == 0
+    fpsr = uc.reg_read(ac.UC_ARM64_REG_FPSR)
+    if last_fp[0] is not None:
+        assert fp.check_output(last_fp[0], read_vector, fpsr)
+    assert fpsr & ~16 == 0
+    assert set(range(pointer, pointer + 4)) <= reads
+    literal_ranges = {bias + a + j for a, content in literals.items() for j in range(len(content))}
+    assert reads - set(range(pointer, pointer + 4)) <= literal_ranges
+    assert writes == set(range(pointer, pointer + 4))
+    return (int.from_bytes(uc.mem_read(pointer, 4), "little"), fpsr, len(trace),
+            [a - pointer for a in sorted(reads) if pointer <= a < pointer + 4],
+            [a - pointer for a in sorted(writes)])
+
+
+def main(args):
+    data = args.elf.read_bytes()
+    assert hashlib.sha256(data).hexdigest() == lift.SHA
+    image = Image(data)
+    args.out.mkdir(parents=True, exist_ok=False)
+    evidence = {"elf_sha256": lift.SHA, "fpcr": 0, "input_domain": "finite normal binary32 and signed zero on a bounded angle grid", "max_trace": 4096, "methods": []}
+    count = 0
+    fixture_path = args.out / "angle-normalize-fixtures.tsv"
+    with fixture_path.open("w") as f:
+        f.write("gt403-angle-normalize-v1\n")
+        for va, (name, size) in METHODS.items():
+            raw, words, ops, literals = decode_function(data, image, va, name, size)
+            sha = hashlib.sha256(raw).hexdigest()
+            item = {"elf_va": f"{va:08x}", "name": name, "extent_bytes": size,
+                    "exact_words_sha256": sha, "cases": 0,
+                    "literal_bytes": {f"{a:08x}": v.hex() for a, v in sorted(literals.items())}}
+            for value, seed in itertools.product(ANGLES, range(2)):
+                input_bits = bits(value)
+                result, fpsr, trace_count, reads, writes = run_one(va, raw, ops, literals, input_bits, seed)
+                f.write(f"{name} {input_bits:x} {result:x} {fpsr:x} {seed:x} {trace_count:x} "
+                        f"{len(reads):x} {' '.join(f'{x:x}' for x in reads)} "
+                        f"{len(writes):x} {' '.join(f'{x:x}' for x in writes)}\n")
+                item["cases"] += 1
+                count += 1
+            evidence["methods"].append(item)
+    evidence["cases"] = count
+    (args.out / "angle-normalize-evidence.json").write_text(json.dumps(evidence, indent=2) + "\n")
+    print(json.dumps(evidence, indent=2))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--elf", type=pathlib.Path, required=True)
+    parser.add_argument("--out", type=pathlib.Path, required=True)
+    main(parser.parse_args())
