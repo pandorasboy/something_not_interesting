@@ -4854,3 +4854,14 @@ elf_va	model
 00a0f9dc	RecoveredGeometryModel::dot3
 00a0fa04	RecoveredGeometryModel::dot4
 00a4c704	RecoveredGeometryModel::rectadd
+00b6f528	AvatarTileFieldModel::tile_breakable
+00b6f624	AvatarTileFieldModel::tile_sign
+00b784dc	AvatarTileFieldModel::tile_flippable
+00b7875c	AvatarTileFieldModel::tile_bedrock
+00da2ae0	AvatarTileFieldModel::race_start
+00da6030	AvatarTileFieldModel::reset_punch
+00de5a34	AvatarTileFieldModel::clothing_items
+00de73a0	AvatarTileFieldModel::parent_facing
+00deaac0	AvatarTileFieldModel::shoes_are_of_type
+00e2d6a8	AvatarTileFieldModel::starfighter_tick
+00e2d6dc	AvatarTileFieldModel::bumblebot_rewind
