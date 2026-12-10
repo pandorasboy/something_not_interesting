@@ -10,12 +10,12 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 |---|---|
 | Verified catalog/code commit | `dfe3c8de5b1ad5e2e0ea222d940a68aca4947883` |
 | Catalog run | [48619748755](https://github.com/pandorasboy/something_not_interesting/actions/runs/48619748755), workflow run #93 |
-| Semantic regression | [48618453357](https://github.com/pandorasboy/something_not_interesting/actions/runs/48618453357), 21/21 tests passed in Actions. |
+| Semantic regression | [48619748687](https://github.com/pandorasboy/something_not_interesting/actions/runs/48619748687), 21/21 tests passed in Actions. |
 | Catalog artifact | `16440645480`, `gt403-native-catalog` |
 | Catalog ZIP SHA-256 | `ea14f42db5ebbebd21e49a39c0fec2f1e62223be1bd035d8dc127720bce862ad` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 18:46:17 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Eight avatar pose semantics integrated. All 24 range roots passed 48 native/compiled comparisons, awaiting consolidated integration. |
+| Pending integration or verification | All 24 range roots passed 48 native/compiled comparisons, awaiting consolidated integration. Six additional game pose roots in targeted replay; eight tile coordinate methods inspection-only. |
 
 | Measure | Verified count |
 |---|---:|
@@ -51,7 +51,7 @@ Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actio
 | Priority | Target | Next action |
 |---|---|---|
 | Shared fixture recovery | All 25 facade/deque roots verified | Complete; no repeated native runs. |
-| Guarded FP recovery | 13 punch callers verified | Eight game-specific pose models integrated in catalog 91, 1,560 verified comparisons. Select new game-specific roots. |
+| Guarded FP recovery | 13 punch callers verified | Eight pose semantic models integrated; six remaining game roots tested with exact angle closure and bounded fields in pose_more_recovery.py; eight tile coordinate methods exact inspection. |
 | Containers | Remaining deque fixtures | 24 correlated range roots verified, pending integration; 21 deque semantics already integrated. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
 | Durable inputs | Pinned baseline and historic artifacts | Keep private copies outside the tracked tree and verify hashes and expiry before reuse. |
