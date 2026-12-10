@@ -278,6 +278,13 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/bulk-scheduled-switch
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16417672171'
+          run-id: '48571159552'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/scheduled-semantics
+          merge-multiple: true
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -334,6 +341,7 @@ jobs:
             --bulk-switch "$RUNNER_TEMP/catalog-input/bulk-switch" \
             --origin-ratio "$RUNNER_TEMP/catalog-input/origin-ratio" \
             --bulk-scheduled-switch "$RUNNER_TEMP/catalog-input/bulk-scheduled-switch" \
+            --scheduled-semantics "$RUNNER_TEMP/catalog-input/scheduled-semantics" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"

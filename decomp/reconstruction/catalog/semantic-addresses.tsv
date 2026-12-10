@@ -4896,3 +4896,9 @@ elf_va	model
 00a03a34	OriginRatioModel::origin_u32
 00a04160	OriginRatioModel::origin_s32
 016c86e4	OriginRatioModel::texture_ratio
+00a04898	ScheduledSwitchModel::origin_float
+00a04f5c	ScheduledSwitchModel::origin_double
+00a559dc	ScheduledSwitchModel::alignment_offset
+00b559fc	ScheduledSwitchModel::short_root
+00b55a30	ScheduledSwitchModel::mature_root
+00bae618	ScheduledSwitchModel::particle_aim

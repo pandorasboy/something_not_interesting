@@ -184,7 +184,7 @@ def verify_indirect(data,indirect,text,native,image_base):
     assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
     return {row["va"]+image_base:row for row in roots},report
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None,bulk_scheduled_switch=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None,bulk_scheduled_switch=None,scheduled_semantics=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -861,7 +861,9 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     display_models={a for a,r in semantic_rows.items() if r["model"].startswith("DisplayCoordinateModel::")}
     origin_ratio_models={a for a,r in semantic_rows.items() if r["model"].startswith("OriginRatioModel::")}
     assert origin_ratio_models<=set(bulk_switch_rows)
-    assert not (set(bulk_fp_rows)|set(bulk_closed_rows))&(set(semantic_rows)-recovered_geometry_models-avatar_tile_models-display_models-origin_ratio_models)
+    scheduled_semantic_models={a for a,r in semantic_rows.items() if r["model"].startswith("ScheduledSwitchModel::")}
+    assert scheduled_semantic_models<=bulk_scheduled_switch_rows
+    assert not (set(bulk_fp_rows)|set(bulk_closed_rows))&(set(semantic_rows)-recovered_geometry_models-avatar_tile_models-display_models-origin_ratio_models-scheduled_semantic_models)
     assert display_models<=set(machine_rows)
     assert avatar_tile_models<=set(machine_rows)
     assert recovered_geometry_models<=set(bulk_closed_rows)
@@ -1385,8 +1387,53 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             assert hashlib.sha256(data[off:off+size]).hexdigest()==r["exact_words_sha256"]
             r["native_cases"]="192";r["fp_domain"]="integer raw storage; explicit alias domain"
     assert origin_ratio_models==set(origin_ratio_rows)
-    semantic_replay_rows={**vector_arithmetic_rows,**vector_geometry_rows,**vector_point_conversion_rows,**vector_integer_geometry_rows,**vector_integer_distance_rows,**vector_normalize_rows,**vector_integer_normalize_rows,**vector_small_integer_normalize_rows,**vector_normalize_copy_rows,**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows}
-    semantic_compiled_replay_rows={**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows}
+    scheduled_semantic_rows={}
+    if scheduled_semantics is not None:
+        assert bulk_scheduled_switch is not None
+        report=json.loads((scheduled_semantics/"scheduled-semantics-summary.json").read_text())
+        assert report["elf_sha256"]==SHA and report["source_switch_artifact"]==16415738865
+        assert report["candidate_functions"]==6 and report["native_cases"]==1107
+        assert report["machine_lift_coverage_credit"]==0 and report["abi_claim"] is False
+        assert (scheduled_semantics/"compiled-native-result.txt").read_text().strip()=="1107 direct native/compiled C++ scheduled switch semantic cases passed"
+        evidence=json.loads((scheduled_semantics/"scheduled-semantics-evidence.json").read_text())
+        scheduled_semantic_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in evidence}
+        candidates={int(r["elf_va"],16)+IMAGE_BASE:r["model"] for r in disk_tsv(scheduled_semantics/"semantic-addresses-candidate.tsv")}
+        assert len(evidence)==len(scheduled_semantic_rows)==len(candidates)==6
+        assert candidates=={a:r["semantic_model"] for a,r in scheduled_semantic_rows.items()}
+        assert set(candidates)==bulk_scheduled_switch_rows==scheduled_semantic_models
+        expected_counts={"origin_float":192,"origin_double":192,"alignment_offset":192,"short_root":97,"mature_root":104,"particle_aim":330}
+        expected_cases=set()
+        for a,r in scheduled_semantic_rows.items():
+            va=a-IMAGE_BASE;size=r["extent_bytes"];op=r["operation"]
+            assert a in native and native[a]["defined_symbol"]=="1" and a in boundaries
+            assert int(boundaries[a]["max_alias_size"])==size and r["native_cases"]==expected_counts[op]
+            assert semantic_rows[a]["model"]==r["semantic_model"] and r["switch"]==bulk_switch_rows[a]
+            off=text[4]+va-text[3]
+            assert hashlib.sha256(data[off:off+size]).hexdigest()==r["exact_words_sha256"]
+            if op in ("origin_float","origin_double","alignment_offset"):
+                selectors=list(range(10))+[0xffffffff,0x80000000];pairs=16
+            else:
+                e=r["switch"];start=(-e["selector_delta"])&0xffffffff
+                selectors=list(range(start-1,start+e["limit"]+2))+[0,0xffffffff,0x80000000,0x7fffffff]
+                if op=="mature_root":selectors.extend(range(9673,9680))
+                pairs=1
+            assert r["selectors"]==selectors and r["pairs_per_selector"]==pairs
+            assert len(selectors)==len(set(selectors)) and len(selectors)*pairs==r["native_cases"]
+            expected_cases.update((a,sel,k) for sel in selectors for k in range(pairs))
+            r["native_cases"]=str(r["native_cases"])
+            r["fp_domain"]=report["fp_domain"] if pairs==16 else "integer exact selector predicate"
+        fixtures=disk_tsv(scheduled_semantics/"scheduled-semantics-fixtures.tsv")
+        assert len(fixtures)==len(expected_cases)==1107
+        assert {(int(r["elf_va"],16)+IMAGE_BASE,int(r["selector"],16),int(r["pair"])) for r in fixtures}==expected_cases
+        for r in fixtures:
+            a=int(r["elf_va"],16)+IMAGE_BASE;e=scheduled_semantic_rows[a];width=int(r["width"])
+            assert r["operation"]==e["operation"] and width==e["width"] in (32,64)
+            assert all(0<=int(r[k],16)<1<<width for k in ("input_a","input_b","output_a","output_b"))
+            if e["pairs_per_selector"]==1:
+                assert r["input_a"]==r["input_b"]==r["output_b"]=="0" and int(r["output_a"],16) in (0,1)
+    assert scheduled_semantic_models==set(scheduled_semantic_rows)
+    semantic_replay_rows={**vector_arithmetic_rows,**vector_geometry_rows,**vector_point_conversion_rows,**vector_integer_geometry_rows,**vector_integer_distance_rows,**vector_normalize_rows,**vector_integer_normalize_rows,**vector_small_integer_normalize_rows,**vector_normalize_copy_rows,**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows,**scheduled_semantic_rows}
+    semantic_compiled_replay_rows={**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows,**scheduled_semantic_rows}
     if vector_arithmetic_cpp_verified:
         semantic_compiled_replay_rows.update(vector_arithmetic_rows)
     if vector_geometry_cpp_verified:
@@ -1513,7 +1560,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "semantic_compiled_cpp_replay_cases":semantic_compiled_replay_rows.get(a,{}).get("native_cases",""),
             "semantic_replay_source":"unicorn_original_body_and_compiled_cpp" if a in semantic_replay_rows else "",
             "semantic_replay_fp_domain":semantic_replay_rows.get(a,{}).get("fp_domain",""),
-            "semantic_kind":"origin_ratio" if a in origin_ratio_models else "display_coordinate" if a in display_models else "avatar_tile_field_effect" if a in avatar_tile_models else "recovered_geometry" if a in recovered_geometry_models else "vector_normalize_copy" if a in vector_normalize_copy_models else "vector_small_integer_normalize" if a in vector_small_integer_normalize_models else "vector_integer_normalize" if a in vector_integer_normalize_models else "vector_normalize" if a in vector_normalize_models else "vector_integer_distance" if a in vector_integer_distance_models else "vector_integer_geometry" if a in vector_integer_geometry_models else "vector_point_conversion" if a in vector_point_conversion_models else "vector_geometry" if a in vector_geometry_models else "vector_arithmetic" if a in vector_arithmetic_models else "standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "immutable_guarded_math" if a in immutable_math_models else "immutable_pixel_unpack" if a in pixel_unpack_models else "other_named_semantic_model" if sem else "",
+            "semantic_kind":"scheduled_switch" if a in scheduled_semantic_models else "origin_ratio" if a in origin_ratio_models else "display_coordinate" if a in display_models else "avatar_tile_field_effect" if a in avatar_tile_models else "recovered_geometry" if a in recovered_geometry_models else "vector_normalize_copy" if a in vector_normalize_copy_models else "vector_small_integer_normalize" if a in vector_small_integer_normalize_models else "vector_integer_normalize" if a in vector_integer_normalize_models else "vector_normalize" if a in vector_normalize_models else "vector_integer_distance" if a in vector_integer_distance_models else "vector_integer_geometry" if a in vector_integer_geometry_models else "vector_point_conversion" if a in vector_point_conversion_models else "vector_geometry" if a in vector_geometry_models else "vector_arithmetic" if a in vector_arithmetic_models else "standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "immutable_guarded_math" if a in immutable_math_models else "immutable_pixel_unpack" if a in pixel_unpack_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
             "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
             "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
@@ -1686,6 +1733,9 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "vector_small_integer_normalize_semantic_models":len(vector_small_integer_normalize_models),
         "vector_small_integer_normalize_native_replay_cases":sum(int(r["native_cases"]) for r in vector_small_integer_normalize_rows.values()),
         "vector_small_integer_normalize_compiled_cpp_replay_cases":sum(vector_small_integer_normalize_fixture_cases.values()) if vector_small_integer_normalize_cpp_verified else 0,
+        "scheduled_switch_semantic_models":len(scheduled_semantic_models),
+        "scheduled_switch_native_replay_cases":sum(int(r["native_cases"]) for r in scheduled_semantic_rows.values()),
+        "scheduled_switch_compiled_cpp_replay_cases":sum(int(r["native_cases"]) for r in scheduled_semantic_rows.values()),
         "origin_ratio_semantic_models":len(origin_ratio_models),
         "origin_ratio_native_replay_cases":sum(int(r["native_cases"]) for r in origin_ratio_rows.values()),
         "origin_ratio_compiled_cpp_replay_cases":sum(int(r["native_cases"]) for r in origin_ratio_rows.values()),
@@ -1800,10 +1850,11 @@ if __name__=="__main__":
     p.add_argument("--bulk-switch",type=pathlib.Path)
     p.add_argument("--origin-ratio",type=pathlib.Path)
     p.add_argument("--bulk-scheduled-switch",type=pathlib.Path)
+    p.add_argument("--scheduled-semantics",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio,a.bulk_scheduled_switch)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio,a.bulk_scheduled_switch,a.scheduled_semantics)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")
