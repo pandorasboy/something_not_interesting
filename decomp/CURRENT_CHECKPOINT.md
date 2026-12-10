@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `cdd66c200f9905ae2c444ac4ca17b1804a39eda6d8a1f22c46ec74efe3c19d32` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 18:40:14 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Deque semantics integrated. Eight avatar pose methods in native replay; 24 container range roots queued in separate machine replay. |
+| Pending integration or verification | Eight independent avatar pose models passed 1,560 comparisons, pending catalog promotion; 24 container range roots in separate machine replay. |
 
 | Measure | Verified count |
 |---|---:|

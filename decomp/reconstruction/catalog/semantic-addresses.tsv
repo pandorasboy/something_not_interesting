@@ -4947,3 +4947,11 @@ elf_va	model
 01693930	DequeSubtractModel::subtract_assign
 01693be8	DequeSubtractModel::subtract_assign
 01693d78	DequeSubtractModel::subtract_assign
+00de78b4	AvatarPoseModel::zombie_arms
+00de950c	AvatarPoseModel::machine_gun
+00e088c4	AvatarPoseModel::carry_egg
+01086a4c	AvatarPoseModel::mekleth
+01095044	AvatarPoseModel::celestius
+010a5b14	AvatarPoseModel::mystical_lamp
+01200c04	AvatarPoseModel::garuda
+012071cc	AvatarPoseModel::arm_blades
