@@ -15,6 +15,7 @@ import leaf_family as lf
 PINS={
  "expanded":(12,7,13,(16384,48,16384),"316af6f88e7b6a176cfdd90e7401f35b72dfaae2009f372f392d26343e989dd2","8fc6208a8594ddf7ea4d86905b06e2772b80d070ec183f45ce608b9a88cd4341"),
  "reachable":(82,46,82,(8192,32,8192),"d5403be53383a5e4197231d87317e149d1b3bc102bb3ef90eb159db9d5adca55","1cb6562da0e0a342706e247459b3a69084009e5d8f6bb14bb23972a005303ca4"),
+ "recursive":(4,4,32,(8192,32,8192),"06a587d6f9cd6ff1192b74780798baaca206bb47209f4eb3b4e232a8a3a3d04e","514d7744a8139432192a17135c308245e159881196814a35ad28655a2621bab6"),
 }
 SEM_PINS={
  "primitive":(48,16,"fdc18e4cfeed862ca682ee57733593133bc746a3e5487f02cb43ca52bddbd54b","cc0dcae096f6b106289b669ee7fc219367cd8b0b49471abb5a1896c3370a9999","primitive"),
@@ -38,8 +39,13 @@ def graph_verify(data,leaf,previous,batches):
             if batch is None:continue
             considered_count,count,closure_count,bounds,fixture_sha,evidence_sha=PINS[kind]
             ex.bounds(bounds)
-            calls.decode_extent=cfg.decode if kind=="reachable" else original
-            available,_,uses_global,graph=fde.collect(data,leaf,previous)
+            calls.decode_extent=cfg.decode if kind in ("reachable","recursive") else original
+            if kind=="recursive":
+                import recursive_graph_recovery as rec
+                prior,_,_,prior_report=fde.collect(data,leaf,previous)
+                available,_,uses_global,graph=rec.extend(data,prior)
+            else:
+                available,_,uses_global,graph=fde.collect(data,leaf,previous)
             report=json.loads((batch/"coverage.json").read_text())
             assert report["elf_sha256"]==lift.SHA and report["source_catalog_artifact"]==ex.CATALOG
             assert (report["source_leaf_artifact"],report["source_calls_artifact"])==(16325867956,16328670471)
@@ -47,6 +53,7 @@ def graph_verify(data,leaf,previous,batches):
             assert report["old_graph"]==prior_report and report["new_graph"]==graph
             assert (report["eligible"],report["considered"],report["lifted"],report["closure_functions"],report["native_cases_passed"],report["semantic_coverage_credit"])==(considered_count,considered_count,count,closure_count,2*count,0)
             if kind=="reachable":assert report["structural_extension"]=="complete_reachable_cfg_nonfinal_terminal"
+            if kind=="recursive":assert report["structural_extension"]=="closed_recursive_components_bounded_nesting" and report["max_compiled_nesting"]==96 and report["roots_with_observed_recursive_reentry"]==0
             assert (batch/"native-cpp-result.txt").read_text().strip()==f"{2*count} direct native/compiled C++ fixture cases passed"
             roots_list=json.loads((batch/"manifest.json").read_text())
             roots={r["va"]:r for r in roots_list}
@@ -107,6 +114,10 @@ def graph_verify(data,leaf,previous,batches):
                 deps=calls.closure(va,closure)
                 code={bias+t+4*j for t in deps for j in range(closure[t]["size"]//4)}
                 assert set(trace)<=code
+                if kind=="recursive":
+                    high,reentry=rec.nesting(va,closure,(initial,flags,None,{"trace":trace},root))
+                    assert high<=96 and not reentry
+                    assert evidence[va]["nesting"][seed]==dict(seed=seed,compiled_max=high,actual_recursive_reentry=reentry)
                 allowed={bias+closure[t]["got_slot"]:bias+closure[t]["targets"][0] for t in deps if closure[t]["kind"]=="plt"}
                 extra={}
                 if va in global_roots:
@@ -148,6 +159,8 @@ def graph_verify(data,leaf,previous,batches):
 def semantic_verify(data,text,symbols,batch,kind,leaf_rows,oracle,names,image_base):
     if kind=="scalar-contract":
         return scalar_verify(data,text,symbols,batch,leaf_rows,oracle,names,image_base)
+    if kind in ("image-reference","relational-query"):
+        return address_query_verify(data,text,symbols,batch,kind,leaf_rows,oracle,names,image_base)
     count,case_count,fixture_sha,evidence_sha,label=SEM_PINS[kind]
     report=json.loads(pinned(batch/(kind+"-evidence.json"),evidence_sha))
     assert report["elf_sha256"]==lift.SHA and report["source_catalog_artifact"]==pm.CATALOG
@@ -260,4 +273,77 @@ def scalar_verify(data,text,symbols,batch,leaf_rows,oracle,names,image_base):
         expected=(param&((1<<width)-1) if kind==0 else args[param]&((1<<width)-1) if kind==1 else read if kind==2 else args[0]+param)
         assert words[-1]==expected
     assert len(seen)==8144
+    return results
+
+
+def address_query_verify(data,text,symbols,batch,kind,leaf_rows,oracle,names,image_base):
+    import image_reference as ir
+    import relational_query as rq
+    image=Image(data)
+    is_image=kind=="image-reference"
+    if is_image:
+        count,cases=378,4
+        fixture_sha="e78012ef53c4b7638e02e0ce3f5bb94bdf5246525c46a9a11851568ff38b6c0d"
+        evidence_sha="eaafd03070a32e85b779ff42e8e1de1710ff865cbfffc857c48d05db32323a01"
+        excluded=[16448340636,16450535382,16452570337]
+    else:
+        count,cases=109,16
+        fixture_sha="d27ba9c1046762729d4ad003a69ccaced781d5aaad9eb977df964bceb140a7ce"
+        evidence_sha="88808cd5828f029d46474024af451fd25fa31b2212fa11ea05ac741d26e8fd2f"
+        excluded=[16448340636,16450535382,16452570337,16451407198]
+    report=json.loads(pinned(batch/(kind+"-evidence.json"),evidence_sha))
+    assert report["elf_sha256"]==lift.SHA and report["source_catalog_artifact"]==pm.CATALOG
+    assert report["excluded_artifacts"]==excluded and not report["rejected"] and report["native_cases"]==count*cases
+    assert (batch/"compiled-native-result.txt").read_text().strip()==f"{count*cases} independent native/compiled {kind.replace('-',' ')} cases passed"
+    evidence={r["va"]:r for r in report["models"]}
+    assert len(evidence)==len(report["models"])==count
+    specs={};results={}
+    for va,r in evidence.items():
+        a=va+image_base;row=leaf_rows[a]
+        assert oracle[a]==2 and names[a]==r["name"] and r["native_cases"]==cases
+        assert va in symbols and {s for s,_ in symbols[va]}=={row["size"]}
+        off=text[4]+va-text[3];raw=data[off:off+row["size"]]
+        assert hashlib.sha256(raw).hexdigest()==r["body_sha256"]
+        assert raw==b"".join(int(w,16).to_bytes(4,"little") for w in row["words"])
+        decoded,why=lift.decode_body([int(w,16) for w in row["words"]])
+        assert why is None and [list(o) for o in decoded]==row["ops"]
+        spec=ir.classify(image,row) if is_image else rq.classify(row)
+        assert spec is not None and json.loads(json.dumps(spec))==r["spec"]
+        assert r["model"]==(ir.PREFIX if is_image else rq.PREFIX)+spec["family"]
+        specs[va]=spec
+        binding=spec.get("binding")
+        results[a]=dict(model=r["model"],native_cases=cases,fp_domain="",conditional_objects=[binding["symbol"]] if binding else [])
+    lines=pinned(batch/(kind+"-fixtures.txt"),fixture_sha).decode().splitlines()
+    assert lines[0]==f"gt403-{kind}-v1" and len(lines)==count*cases+1
+    seen=set()
+    for line in lines[1:]:
+        w=[int(x,16) for x in line.split()];va,seed=w[:2]
+        assert va in specs and 0<=seed<cases and (va,seed) not in seen
+        seen.add((va,seed));s=specs[va]
+        if is_image:
+            mode=int(s["family"]=="relocated_object_address")
+            assert s["family"] in ("static_data_address","relocated_object_address")
+            bias=0x40000000+((seed&1)<<32);target=s["target"]
+            assert w[2:]==[mode,bias,target,64,0,0,bias+target]
+        else:
+            nullable=s["family"]=="nullable_field"
+            if nullable:
+                a=0 if seed&1 else 0x20080+(((seed//2)&1)<<32)
+                b=pm.WORDS[(seed//2)%8]&((1<<s["field_width"])-1)
+            else:
+                x,y=rq.PAIRS[seed]
+                if s["right"][0]==2:
+                    y=s["right"][2];mask=(1<<s["width"])-1
+                    x=(0,1,y,(y-1)&mask,(y+1)&mask,mask,1<<(s["width"]-1),(1<<(s["width"]-1))-1)[seed//2]
+                def value(op,v):
+                    mode,_,off,width=op
+                    return off if mode==2 else v&((1<<width)-1) if mode==1 else v
+                a,b=value(s["left"],x),value(s["right"],y)
+            flags=rq.subtract_flags(a,0 if nullable else b,s["width"])
+            n,z,c,v=(bool(flags&k) for k in (8,4,2,1))
+            cond=s["cond"]
+            truth=(z,c,n,v,c and not z,n==v,not z and n==v)[cond//2]
+            result=(b if a else s["fallback"]) if nullable else int(not (truth^bool(cond&1)))
+            assert w[2:]==[int(nullable),cond,s["width"],a,b,s["field_width"],s["fallback"],result,flags]
+    assert len(seen)==count*cases
     return results
