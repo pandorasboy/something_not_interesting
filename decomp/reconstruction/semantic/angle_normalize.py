@@ -50,18 +50,19 @@ def decode_function(data, image, va, name, size):
     decoded, reason = calls.decode_extent(va, words)
     assert reason is None, (hex(va), reason)
     ops, _ = decoded
-    pc_bases, literal_loads = {}, set()
+    pc_bases, literal_loads = {}, {}
     for i, op in enumerate(ops):
         if op[0] == "pcaddr":
             _, rd, _, displacement, _, page = op
             pc = va + i * 4
             pc_bases[rd] = (pc & ~0xfff if page else pc) + displacement
         elif op[0] == "v_mem" and op[5] and op[2] in pc_bases:
-            literal_loads.add(pc_bases[op[2]] + op[3])
+            address = pc_bases[op[2]] + op[3]
+            literal_loads[address] = max(literal_loads.get(address, 0), op[4] // 8)
     literals = {}
-    for address in sorted(literal_loads):
-        content = image.immutable(address, 4)
-        assert content is not None and not image.overlaps_reloc(address, 4)
+    for address, size in sorted(literal_loads.items()):
+        content = image.immutable(address, size)
+        assert content is not None and not image.overlaps_reloc(address, size)
         literals[address] = content
     return raw, words, ops, literals, sorted(decoded[1])
 
