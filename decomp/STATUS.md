@@ -538,3 +538,28 @@ The full 57,572-entry inventory is classified. Of 42,215 entries without either 
 ### Scope and next work
 
 The 31.89% figure is deduplicated modeled dynamic-entry coverage, not source-code completeness. The 1,372 named semantic models are only 2.85% of dynamic starts. No full native ABI integration, JNI compatibility, or complete application runtime equivalence is established. Continue with the 1,039 small instruction-extension candidates and highest-frequency exact unsupported FP/SIMD and call patterns, but only promote new models after exact native differential replay and independent compiled-C++ checks. Preserve boundary/type-review and dependency blockers rather than inferring declarations from symbol spelling.
+
+
+## 2026-12-10 follow-up — verified CL_Vec2 arithmetic semantics
+
+The latest successful whole-native catalog is workflow run **51**, artifact **16379496932** (SHA-256 `54cc37bb3850acee0c0ee1a8a8c0aba22544200e0a5bb3a122e74ea6f4ae8751`). It uses the unchanged authorized ELF SHA-256 `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52`.
+
+| Measure | Run 51 |
+|---|---:|
+| Native text entries | 57,572 |
+| Defined dynamic starts | 48,120 |
+| Machine lifts | 15,186 |
+| Leaf machine lifts | 10,245 |
+| Direct/closed-call machine lifts | 4,924 |
+| Relocation-backed indirect models | 11 |
+| Semantic models | 4,799 |
+| Other named semantic models | 1,377 |
+| Unique modeled entries | 15,362 |
+| Unique modeled dynamic starts | 15,351 |
+| Compiled/native machine-oracle cases | 29,198 |
+
+Five new named semantic models were added for `CL_Vec2`: both double dot overloads, double component-wise multiplication, and float/double multiply-assignment. Each was executed from the exact original ELF under AArch64 emulation for 16 cases and compared against compiled C++ for the same 16 fixtures. The dedicated semantic workflow artifact is **16380630048**; the catalog independently validates its code hashes, fixture counts and compiled result.
+
+The catalog reports 80 native semantic replay cases and 80 compiled C++ semantic replay cases for this batch. The five functions have **no machine-lift coverage credit**. Their FP domain is FPCR=0, finite normal values/signed zeros, and cumulative FPSR.IXC only. No original class layout, calling convention or ABI is inferred.
+
+The next 100-entry evidence batch remains bounded and includes 17 `CL_Vec2` candidates, 17 `GameLogicComponent`, 17 `Tile`, 16 `WorldRenderer`, 16 `WorldTileMap`, 6 `TileExtra`, 4 `AudioManagerAndroid`, 4 `Variant`, and 3 `BaseApp`. The immediate related geometry targets are the two `CL_Vec2<double>::round` overloads, float/double `length()`, and the float-from-double point conversion constructor. The length functions contain a NaN-only `sqrt@plt` fallback; any semantic promotion must explicitly exclude that path and validate the finite normal/zero path only.
