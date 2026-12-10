@@ -30,7 +30,7 @@ def decode(w):
 CPP=r"""
 inline void v_extra_shift(Registers& r,unsigned d,unsigned n,unsigned m,unsigned total,unsigned bits,bool sign) {
     V128 out{};
-    const auto mask=bitmask(bits),top=1ULL<<(bits-1);
+    const std::uint64_t mask=bitmask(bits),top=std::uint64_t(1)<<(bits-1);
     for(unsigned i=0;i<total/bits;++i) {
         auto a=vlane(r.v[n],bits,i);
         const unsigned low=vlane(r.v[m],bits,i)&255;
