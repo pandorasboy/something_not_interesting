@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `aac4e86875842d54774a25b48e80783ee4cddbb2787c87e81eb61540a5cb8853` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 19:10:42 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Seven correlated UI roots (14 comparisons) and six display-object roots (12 comparisons) passed both native and compiled CI; catalog promotion committed with independent artifact and fixture SHA pins. World count 0xb87964 remains rejected (3 vs 1); no credit. |
+| Pending integration or verification | Seven correlated UI roots (14 comparisons) and six display-object roots (12 comparisons) passed both native and compiled CI; catalog promotion committed with independent artifact and fixture SHA pins. World count 0xb87964 remains rejected (3 vs 1); dedicated retry isolates B.NE increment and matching-item threshold 200/201, plus outside-rectangle exclusion. No credit until verified. |
 
 | Measure | Verified count |
 |---|---:|
