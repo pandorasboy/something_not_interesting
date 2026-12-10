@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/osgt-403-music-preview
   workflow_dispatch:
 
 permissions:
@@ -48,6 +49,8 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -I src tests/music_preview_test.cpp -o /tmp/music-preview-test
           /tmp/music-preview-test
+          javac --release 8 -d /tmp/music-import-test mod-assets/music-preview/com/osgtqol/music/MusicFiles.java tests/MusicFilesTest.java
+          java -cp /tmp/music-import-test com.osgtqol.music.MusicFilesTest
       - name: Build Android import and audio bridge
         run: bash mod-assets/music-preview/build-bridge.sh
       - name: Configure

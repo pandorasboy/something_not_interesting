@@ -34,6 +34,7 @@ DEFINE_GAME_FUNCTION(EntitySetScaleBySize, void, Entity*, const CL_Vec2f&, bool,
 namespace browser_ui {
 namespace {
 using namespace gt::ui;
+constexpr const char* kMusicTiming="osgt_qol_music_timing";
 constexpr const char* kEnabled = "osgt_qol_browser_chat";
 constexpr const char* kOverlapChat = "osgt_qol_controls_overlap_chat";
 constexpr const char* kPanelChat = "osgt_qol_chat_in_menus_and_dialogs";
@@ -376,7 +377,11 @@ bool punchEffectsDialog=false;
 bool musicDialog=false;
 #ifdef __ANDROID__
 const void* musicRequestWorld=nullptr;
-bool musicBpmForm=false;
+enum class MusicForm { Library, Bpm, Delete, Tile };
+MusicForm musicForm=MusicForm::Library;
+bool musicHasForm() { return musicForm!=MusicForm::Library; }
+std::string pendingSongDelete;
+int musicTile=-1;
 #endif
 constexpr const char* kWardrobeSlots[]={"Hat","Shirt","Pants","Shoes","Face","Hand","Back","Hair","Chest"};
 constexpr size_t kWardrobeColumns=6, kWardrobeRows=4;
@@ -1392,7 +1397,7 @@ void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bo
     if (localPreviewDialog && music) {
         // Native BPM editor uses the original dialog and scroll. Its text
         // field and all sibling background/focus entities stay together.
-        if(musicBpmForm)set(localPreviewDialog,"color",Variant(kPickerPanelColor));
+        if(musicHasForm())set(localPreviewDialog,"color",Variant(kPickerPanelColor));
         else layoutMusicPanel(localPreviewDialog);
     } else
 #endif
@@ -1422,10 +1427,13 @@ void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bo
 constexpr size_t kMusicPageSize=4;
 size_t musicPage=0;
 float musicScale=1.f;
+std::string safeMusicText(std::string name) {
+    for(char& c:name) if(c=='|'||c=='`'||c=='\r'||c=='\n'||static_cast<unsigned char>(c)<32)c='_';
+    return name;
+}
 std::string musicName(size_t index) {
     if(index>=music_android::songs.size())return "No imported songs";
-    std::string name=music_android::songs[index].name;
-    for(char& c:name) if(c=='|'||c=='`'||c=='\r'||c=='\n'||static_cast<unsigned char>(c)<32)c='_';
+    auto name=safeMusicText(music_android::songs[index]);
     // The list is a single full-width column. Retain the same font rather
     // than shrinking long names; use a bounded ellipsis.
     if(name.size()>27)name=name.substr(0,24)+"...";
@@ -1488,7 +1496,7 @@ bool applyMusicBpmField() {
     music_android::status="Enter BPM 20-200";return false;
 }
 void refreshMusicButtons() {
-    if(!musicDialog||musicBpmForm||!localPickerOpen())return;
+    if(!musicDialog||musicHasForm()||!localPickerOpen())return;
     auto label=[](const char* id,const std::string& text) {
         musicCellText(localPreviewDialog,std::string("_button_qol_music_")+id,text+"`o");
     };
@@ -1502,7 +1510,7 @@ void refreshMusicButtons() {
                       std::string(i==music_android::selected?"`2":"`o")+musicName(i)+"`o");
     if(auto* status=find("QolMusicStatus",localPreviewDialog)) {
         const auto& message=music_android::status;
-        std::string visible=message;
+        std::string visible=safeMusicText(message);
         if(message=="Ready"||message=="Playback stopped"||message.empty())visible=v.playing?"Playing locally":"";
         else if(message=="Song does not fit in this world")visible="Song too large";
         else if(message=="Native music function unavailable")visible="Audio unavailable";
@@ -1519,7 +1527,8 @@ void layoutMusicPanel(Entity* dialog) {
     const bool paged=musicPages()>1;
     // Two matching button columns, a single checkbox/status row and a
     // full-width song list. No empty heading/status rows.
-    const size_t rows=4+std::max<size_t>(1,count)+(paged?1:0);
+    const bool canDelete=!music_android::songs.empty();
+    const size_t rows=4+std::max<size_t>(1,count)+(paged?1:0)+(canDelete?1:0);
     const float panelH=2*pad+rows*row+(rows-1)*gap;
     Entity* panel=pickerPanel(dialog,W-pad-panelW,H*.095f,panelW,panelH);
     if(!panel)return;
@@ -1576,6 +1585,10 @@ void layoutMusicPanel(Entity* dialog) {
         button("_button_qol_music_page_next",page+" >",pad+half+gap,y,half);
         y+=row+gap;
     }
+    if(canDelete) {
+        button("_button_qol_music_delete","Delete selected song",pad,y,innerW);
+        y+=row+gap;
+    }
     if(!count)text("QolMusicEmpty","`oNo imported songs",pad,y);
     for(size_t i=start;i<start+count;++i) {
         button("_button_qol_music_pick_"+music_preview::decimal(i),musicName(i),pad,y,innerW,i==music_android::selected);
@@ -1588,27 +1601,102 @@ bool applyMusicLayout() {
     const auto& map=logic->m_pWorld->m_tiles;
     return music_android::place(map.m_sizeX,map.m_sizeY);
 }
-void changeMusicView(bool editBpm) {
+void changeMusicView(MusicForm form) {
     if(auto* scroll=find("scroll_child",localPreviewDialog)) {
-        musicBpmForm=editBpm;
+        musicForm=form;
         musicRequestWorld=real::GetApp()->GetGameLogic()->m_pWorld;
         killDialog(scroll,false,false);
     }
 }
+std::string rackField(const char* kind,size_t index) {
+    return std::string("rack_")+kind+music_preview::decimal(index);
+}
+bool rackNumber(const std::string& field,int& value) {
+    auto* input=find("input_string|"+field,localPreviewDialog);
+    auto* component=input?n.component(input,"InputTextRender",false):nullptr;
+    auto* text=component?component->GetShared()->GetVarIfExists("text"):nullptr;
+    if(!text || text->GetType()!=Variant::TYPE_STRING)return false;
+    char extra;
+    std::istringstream in(text->GetString());
+    return (in>>value) && !(in>>extra);
+}
+bool applyRack() {
+    auto& preview=music_android::preview;
+    if(musicTile<0 || static_cast<size_t>(musicTile)>=preview.song.cells.size()) return false;
+    auto rack=preview.song.cells[musicTile].rack;
+    if(!rackNumber("rack_volume",rack.volume)) return false;
+    for(size_t i=0;i<rack.slots.size();++i) {
+        auto& slot=rack.slots[i];
+        if(!rackNumber(rackField("type",i),slot.type) ||
+           (slot.type && !rackNumber(rackField("row",i),slot.row))) return false;
+    }
+    return preview.editRack(musicTile,rack);
+}
+std::string musicTileText() {
+    const auto& cells=music_android::preview.song.cells;
+    if(musicTile<0 || static_cast<size_t>(musicTile)>=cells.size())return {};
+    const auto& cell=cells[musicTile];
+    std::string text;
+    if(cell.type==15) {
+        text+="add_label|small|Audio Rack Preview|left|\n";
+        text+="add_smalltext|Type 0 clears a slot. Rows 0-13 run from top to bottom.|\n";
+        text+="add_text_input|rack_volume|Volume (0-100)|"+music_preview::decimal(cell.rack.volume)+"|3|\n";
+        for(size_t i=0;i<cell.rack.slots.size();++i) {
+            const auto& slot=cell.rack.slots[i];
+            const auto label="Slot "+music_preview::decimal(i+1);
+            const auto sample=music_preview::samplePath({slot.type,slot.row,100});
+            if(!sample.empty())text+="add_smalltext|"+label+" "+sample.substr(12,sample.size()-16)+"|\n";
+            text+="add_text_input|"+rackField("type",i)+"|"+label+" type|"+music_preview::decimal(slot.type)+"|2|\n";
+            text+="add_text_input|"+rackField("row",i)+"|"+label+" row|"+music_preview::decimal(slot.row)+"|2|\n";
+        }
+        text+="add_button|qol_music_rack_apply|Apply locally|noflags|0|0|\n";
+    } else if(cell.type==12 || cell.type==13) {
+        text+=cell.type==12?"add_label|small|Repeat Start Preview|left|\n":"add_label|small|Repeat End Preview|left|\n";
+        text+="add_smalltext|Staff row "+music_preview::decimal(cell.row)+". This gear carries no editable fields.|\n";
+    } else return {};
+    return text+"end_dialog|qol_local_music_tile|Close||\n";
+}
 void selectMusicButton(const std::string& name) {
     if(!world())return;
-    if(musicBpmForm) {
+    if(musicForm==MusicForm::Delete) {
+        if(name=="qol_music_confirm_delete") {
+            if(music_android::deleteSelected(pendingSongDelete) && !music_android::songs.empty()) {
+                musicPage=music_android::selected/kMusicPageSize;
+                applyMusicLayout();
+            }
+            pendingSongDelete.clear();
+            changeMusicView(MusicForm::Library);
+        } else if(name=="button_cancel") {
+            pendingSongDelete.clear();
+            changeMusicView(MusicForm::Library);
+        }
+        return;
+    }
+    if(musicForm==MusicForm::Tile) {
+        if(name=="qol_music_rack_apply") {
+            if(applyRack()) {
+                if(auto* scroll=find("scroll_child",localPreviewDialog))killDialog(scroll,true,false);
+            } else real::LogToConsole("`oEnter a playable type, row 0-13 and volume 0-100.");
+        }
+        return;
+    }
+    if(musicForm==MusicForm::Bpm) {
         if(name=="qol_music_bpm_apply") {
-            if(applyMusicBpmField())changeMusicView(false);
+            if(applyMusicBpmField())changeMusicView(MusicForm::Library);
             else real::LogToConsole("`oEnter a BPM from 20 to 200.");
         } else if(name=="qol_music_bpm_reset") {
             music_android::setBpm(music_android::preview.song.bpm);
             syncMusicBpmField();
-        } else if(name=="qol_music_bpm_back"||name=="button_cancel")changeMusicView(false);
+        } else if(name=="qol_music_bpm_back"||name=="button_cancel")changeMusicView(MusicForm::Library);
+        return;
+    }
+    if(name=="qol_music_delete" && music_android::selected<music_android::songs.size()) {
+        pendingSongDelete=music_android::songs[music_android::selected];
+        changeMusicView(MusicForm::Delete);
         return;
     }
     if(name=="qol_music_bpm_edit") {
-        if(music_android::preview.world)changeMusicView(true);
+        if(music_android::preview.world)changeMusicView(MusicForm::Bpm);
         return;
     }
     if(name=="qol_music_page_prev"||name=="qol_music_page_next") {
@@ -1663,14 +1751,23 @@ void updateMusic() {
     }
     weatherForm=0;
     std::string text="set_default_color|`o\n";
-    if(musicBpmForm&&music_android::preview.world==current) {
+    if(musicForm==MusicForm::Tile) {
+        const auto form=musicTileText();
+        if(form.empty())return;
+        text+=form;
+    } else if(musicForm==MusicForm::Delete) {
+        text+="add_label|small|Delete imported song?|left|\n";
+        text+="add_smalltext|"+safeMusicText(pendingSongDelete)+"|\n";
+        text+="add_button|qol_music_confirm_delete|Delete|noflags|0|0|\n";
+        text+="end_dialog|qol_local_music_delete|Keep song||\n";
+    } else if(musicForm==MusicForm::Bpm&&music_android::preview.world==current) {
         text+="add_label|small|Music tempo|left|\n";
         text+="add_text_input|music_bpm|BPM (20-200)|"+music_preview::decimal(music_android::preview.bpm())+"|3|\n";
         text+="add_button|qol_music_bpm_apply|Apply BPM|noflags|0|0|\n";
         text+="add_button|qol_music_bpm_reset|Reset BPM|noflags|0|0|\n";
         text+="end_dialog|qol_local_music_bpm|Back||\n";
     } else {
-        musicBpmForm=false;
+        musicForm=MusicForm::Library;
         text+="add_spacer|small|\nend_dialog|qol_local_music|||\n";
     }
     openLocalPreviewDialog(parent,text,false,false,true);
@@ -1699,7 +1796,7 @@ void selectDialogButton(VariantList* args) {
         name.erase(0,sizeof(nativePrefix)-1);
     if (cancel) {
 #ifdef __ANDROID__
-        if(musicDialog&&musicBpmForm) {selectMusicButton("button_cancel");return;}
+        if(musicDialog&&(musicForm==MusicForm::Bpm||musicForm==MusicForm::Delete)) {selectMusicButton("button_cancel");return;}
 #endif
         if (Entity* scroll=find("scroll_child",localPreviewDialog))
             killDialog(scroll,true,false);
@@ -1980,7 +2077,9 @@ void showMenus(bool skipLog,bool skipItems,bool enableDrag,bool enableControls) 
 void setConnecting(bool active) {
 #ifdef __ANDROID__
     musicRequestWorld=nullptr;
-    musicBpmForm=false;
+    musicForm=MusicForm::Library;
+    pendingSongDelete.clear();
+    musicTile=-1;
     music_android::clear();
 #endif
     connecting=active;
@@ -2427,7 +2526,7 @@ void sendPacket(int type,const std::string& message,void* peer) {
     };
 #ifdef __ANDROID__
     if (matchesChatCommand("/music")) {
-        musicBpmForm=false;
+        musicForm=MusicForm::Library;
         musicRequestWorld=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
         return;
     }
@@ -2534,10 +2633,38 @@ bool dialogIsOpen(GameLogicComponent* logic) {
 }
 
 void levelTouch(void* component,const CL_Vec2f& worldPoint,bool firstPress) {
+#ifdef __ANDROID__
+    const auto& preview=music_android::preview;
+    if(preview.sheets && world() && worldPoint.x>=0 && worldPoint.y>=0 &&
+       worldPoint.x<8192 && worldPoint.y<8192) {
+        auto* logic=real::GetApp()->GetGameLogic();
+        int tool;
+        // Exact 4.03 LevelTouchComponent reads the selected item at +0x288.
+        std::memcpy(&tool,reinterpret_cast<const unsigned char*>(logic)+0x288,sizeof(tool));
+        if(tool==32 || tool==9638) {
+            const auto& map=logic->m_pWorld->m_tiles;
+            const int x=static_cast<int>(worldPoint.x/32.f),y=static_cast<int>(worldPoint.y/32.f);
+            const size_t index=static_cast<size_t>(y)*map.m_sizeX+x;
+            if(x<map.m_sizeX && y<map.m_sizeY && index<map.m_tiles.size()) {
+                const auto& tile=map.m_tiles[index];
+                const int target=preview.wrenchTarget(logic->m_pWorld,tool,worldPoint.x,worldPoint.y,
+                                                      tile.m_itemID,tile.m_itemBGID);
+                if(target>=0) {
+                    if(firstPress && !n.nativeUI() && !n.dialogIsOpen(logic) && !menuOpen() && !editor) {
+                        musicTile=target;
+                        musicForm=MusicForm::Tile;
+                        musicRequestWorld=logic->m_pWorld;
+                    }
+                    return;
+                }
+            }
+        }
+    }
+#endif
     bool passThrough=false;
     bool sidePicker=wardrobeDialog;
 #ifdef __ANDROID__
-    sidePicker=sidePicker||(musicDialog&&!musicBpmForm);
+    sidePicker=sidePicker||(musicDialog&&!musicHasForm());
 #endif
     if (sidePicker && localPickerOpen() && !n.nativeUI()) {
         // OnTouchStart and OnOverMove write the screen point used by the
@@ -2865,8 +2992,14 @@ void update(VariantList*) {
 }
 // Create and remove editor entities after the complete native App update.
 void appUpdate(App* app) {
+#ifdef __ANDROID__
+    auto* timingOption=ready&&app?app->GetVar(kMusicTiming):nullptr;
+    const bool trace=timingOption && timingOption->GetType()==Variant::TYPE_UINT32 && timingOption->GetUINT32()!=0;
+    music_android::timingBegin(trace,trace&&world()?n.worldRenderer():nullptr);
+#endif
     n.appUpdate(app);
 #ifdef __ANDROID__
+    if(trace)music_android::timingEnd(world()?n.worldRenderer():nullptr);
     if ((!ready || !root()) && music_android::preview.world) music_android::clear();
 #endif
     panelHandleOverlay=nullptr;
@@ -3118,6 +3251,10 @@ public:
         game.hookFunction(arcadeTarget,&arcadeInput,&n.arcadeInput);
         game.hookFunction(drawTarget,&drawOverlay,&n.drawOverlay);
         game.hookFunction(appUpdateTarget,&appUpdate,&n.appUpdate);
+#ifdef __ANDROID__
+        game::OptionsManager::get().addCheckboxOption("qol","Performance",kMusicTiming,"Log music timing",
+            [](VariantList* args) {toggleSetting(args,kMusicTiming);});
+#endif
         game::OptionsManager::get().addCheckboxOption("qol","UI",kEnabled,"Web chat size and position",&toggle);
         game::OptionsManager::get().addCheckboxOption("qol","UI",kHandles,"Web handles for chat and backpack",&toggleHandles);
         game::OptionsManager::get().addCheckboxOption("qol","UI",kPanelChat,"Interactive chat in menus and dialogs",&togglePanelChat);
@@ -3159,7 +3296,7 @@ void addOptions(Entity* content,float x,float& y,unsigned font,float fs) {
 #ifdef __ANDROID__
     if (!world() && !connecting && !find("WorldSelectMenu") && !find("InitConnection")) {
         y+=real::iPadMapY(12);
-        Entity* import=button(content,"qol_music_import","Import music (.GMSF)",x,y,font,fs,0xccb887ffu);
+        Entity* import=button(content,"qol_music_import","Import music (.GMSF or .ZIP)",x,y,font,fs,0xccb887ffu);
         if(import) {
             import->GetFunction("OnButtonSelected")->sig_function.connect([](VariantList*) {
                 if(world()||connecting||find("WorldSelectMenu")||find("InitConnection"))return;

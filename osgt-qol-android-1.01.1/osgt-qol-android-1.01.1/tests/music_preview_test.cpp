@@ -1,4 +1,4 @@
-#include "game/music_preview.hpp"
+#include "game/music_library.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -15,6 +15,36 @@ static std::vector<uint8_t> fixture() {
     }
     b.insert(b.end(),{77,69,84,65,0,70,83,77,71}); return b;
 }
+static void libraryTest(const std::vector<uint8_t>& bytes) {
+    char temp[]="/tmp/qol-music-XXXXXX";
+    assert(mkdtemp(temp));
+    const std::string root=temp,dir=root+"/imported";
+    assert(mkdir(dir.c_str(),0700)==0);
+    const auto write=[&](const std::string& path) {
+        std::ofstream output(path,std::ios::binary);
+        assert(output.write(reinterpret_cast<const char*>(bytes.data()),bytes.size()));
+    };
+    write(root+"/bundled.GMSF");
+    write(dir+"/Song.GMSF");
+    write(dir+"/Second.gmsf");
+    assert(symlink("../bundled.GMSF",(dir+"/external.gmsf").c_str())==0);
+    assert((music_library::list(dir)==std::vector<std::string>{"Second.gmsf","Song.GMSF"}));
+    Song song;
+    std::string error;
+    assert(music_library::load(dir,"Song.GMSF",song,error)&&song.bpm==150);
+    assert(!music_library::erase(dir,"../bundled.GMSF"));
+    assert(!music_library::erase(dir,"external.gmsf"));
+    assert(music_library::erase(dir,"Song.GMSF"));
+    assert(!music_library::load(dir,"Song.GMSF",song,error));
+    assert((music_library::list(dir)==std::vector<std::string>{"Second.gmsf"}));
+    assert(music_library::erase(dir,"Second.gmsf"));
+    assert(music_library::list(dir).empty());
+    assert(access((root+"/bundled.GMSF").c_str(),F_OK)==0);
+    assert(unlink((dir+"/external.gmsf").c_str())==0);
+    assert(unlink((root+"/bundled.GMSF").c_str())==0);
+    assert(rmdir(dir.c_str())==0 && rmdir(root.c_str())==0);
+}
+
 int main(int argc,char** argv) {
     Song s; std::string error; auto b=fixture(); assert(parse(b,s,error));
     assert(s.columnMs()==100 && s.columns[1].size()==2 && s.columns[2].size()==2);
@@ -40,6 +70,23 @@ int main(int argc,char** argv) {
     assert(!showWallpaper(sheet,424,0,false)&&showWallpaper(sheet,424,0,true));
     assert(!showWallpaper(sheet,420,0,false)&&!showWallpaper(sheet,420,0,true));
     assert(showWallpaper(rack,100,0,false)&&!showWallpaper(rack,0,4632,true));
+    const int rackCell=v.wrenchTarget(&s,32,65,129,0,0);
+    assert(rackCell>=0 && v.song.cells[rackCell].type==15);
+    assert(v.wrenchTarget(&s,32,65,129,4632,0)==-1);
+    assert(v.wrenchTarget(&s,18,65,129,0,0)==-1);
+    assert(v.wrenchTarget(&s,9638,96,0,0,0)>=0);
+    assert(v.wrenchTarget(&s,9638,96,0,0,4642)==-1);
+    auto config=v.song.cells[rackCell].rack;
+    assert(config.slots[0].type==1 && config.slots[0].row==13 && config.volume==70);
+    assert(v.start(3000));
+    config.slots[3]={6,9};
+    config.volume=42;
+    assert(v.editRack(rackCell,config) && v.noteColumns[2].size()==3);
+    assert(v.noteColumns[2].back().type==6 && v.noteColumns[2].back().volume==42);
+    assert(s.columns[2].size()==2 && s.columns[2][0].volume==70);
+    config.slots[3].type=12;
+    assert(!v.editRack(rackCell,config));
+    libraryTest(b);
     v.overlayWallpapers=true;
     v.checkWorld(nullptr);assert(!v.sheets&&!v.playing&&!v.overlayWallpapers&&v.placements.empty());
     for(size_t i=0;i<b.size()-9;++i){auto shortB=std::vector<uint8_t>(b.begin(),b.begin()+i);assert(!parse(shortB,s,error));}

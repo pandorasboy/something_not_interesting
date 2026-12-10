@@ -1,11 +1,12 @@
 package com.osgtqol.music;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Application;
 import android.app.Fragment;
 import android.app.FragmentManager;
 import java.lang.ref.WeakReference;
-import java.io.FilenameFilter;
+
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
@@ -14,14 +15,18 @@ import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.widget.Toast;
 import java.io.File;
-import java.io.FileOutputStream;
+
 import java.io.InputStream;
 import java.io.IOException;
-import java.util.Locale;
+import java.util.List;
+import java.util.Collections;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 public final class MusicImportActivity extends Fragment {
     private static final int PICK=4031;
-    private static final int MAX_FILE=12+168*4096+9;
+    private static final Executor IMPORTS=Executors.newSingleThreadExecutor();
+    private static native String validateSong(byte[] bytes);
     private static volatile WeakReference<Activity> active=new WeakReference<Activity>(null);
     private static boolean installed;
     private static final String TAG="osgtqol.music.picker";
@@ -34,7 +39,12 @@ public final class MusicImportActivity extends Fragment {
             public void onActivityResumed(Activity a){active=new WeakReference<Activity>(a);}
             public void onActivityPaused(Activity a){}
             public void onActivityStopped(Activity a){}
-            public void onActivitySaveInstanceState(Activity a,Bundle b){}
+            public void onActivitySaveInstanceState(Activity a,Bundle b){
+                if(android.os.Build.VERSION.SDK_INT<26)return;
+                List<Fragment> fragments=a.getFragmentManager().getFragments();
+                if(fragments.size()==1 && fragments.get(0) instanceof MusicImportActivity)
+                    b.remove("android:fragments");
+            }
             public void onActivityDestroyed(Activity a){if(active.get()==a)active=new WeakReference<Activity>(null);}
         });
         installed=true;
@@ -47,6 +57,10 @@ public final class MusicImportActivity extends Fragment {
                 try {
                     FragmentManager fm=a.getFragmentManager();
                     if(fm.findFragmentByTag(TAG)!=null)return;
+                    if(android.os.Build.VERSION.SDK_INT>=26 && !fm.getFragments().isEmpty()) {
+                        Toast.makeText(a,"Close the current Android dialog before importing",Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     fm.beginTransaction().add(new MusicImportActivity(),TAG).commitAllowingStateLoss();
                     fm.executePendingTransactions();
                 } catch(RuntimeException e) {Toast.makeText(a,"Document picker unavailable",Toast.LENGTH_LONG).show();}
@@ -70,9 +84,9 @@ public final class MusicImportActivity extends Fragment {
         FragmentManager fm=getFragmentManager();
         if(fm!=null)fm.beginTransaction().remove(this).commitAllowingStateLoss();
     }
-    private String fileName(Uri uri) {
+    private static String fileName(Context context,Uri uri) {
         String n=null;
-        try(Cursor c=getActivity().getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)) {
+        try(Cursor c=context.getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)) {
             if(c!=null&&c.moveToFirst())n=c.getString(0);
         } catch(RuntimeException ignored) {}
         return n;
@@ -81,64 +95,30 @@ public final class MusicImportActivity extends Fragment {
         super.onActivityResult(request,result,data);
         if(request!=PICK)return;
         if(result!=Activity.RESULT_OK||data==null||data.getData()==null){closePicker();return;}
-        File tmp=null;
-        try {
-            Uri uri=data.getData();String name=fileName(uri);
-            if(name==null||!name.toLowerCase(Locale.ROOT).endsWith(".gmsf"))throw new IOException("Select a .GMSF file");
-            String stem=name.substring(0,name.length()-5).replaceAll("[^A-Za-z0-9._ -]","_");
-            if(stem.length()>80)stem=stem.substring(0,80);
-            if(stem.trim().isEmpty())stem="Song";
-            File dir=new File(getActivity().getFilesDir(),"music-preview");
-            if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Cannot create music folder");
-            String[] existing=dir.list(new FilenameFilter() { public boolean accept(File d,String n) { return n.toLowerCase(Locale.ROOT).endsWith(".gmsf"); } });
-            if(existing!=null&&existing.length>=64)throw new IOException("Song library is full (64 files)");
-            File dest=new File(dir,stem+".GMSF");
-            for(int i=2;dest.exists();++i)dest=new File(dir,stem+" ("+i+").GMSF");
-            tmp=File.createTempFile("import-",".part",dir);
-            int total=0;
-            try(InputStream in=getActivity().getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(tmp)) {
-                if(in==null)throw new IOException("Cannot open file");
-                byte[] buf=new byte[8192];int got;
-                while((got=in.read(buf))!=-1) {
-                    if(got==0)continue;
-                    total+=got;if(total>MAX_FILE)throw new IOException("GMSF file too large");
-                    out.write(buf,0,got);
+        final Activity host=getActivity();
+        closePicker();
+        if(host==null)return;
+        final Context context=host.getApplicationContext();
+        final Uri uri=data.getData();
+        IMPORTS.execute(() -> {
+            List<String> results;
+            try(InputStream in=context.getContentResolver().openInputStream(uri)) {
+                results=MusicFiles.importFile(in,fileName(context,uri),
+                        new File(context.getFilesDir(),"music-preview"),context.getCacheDir(),
+                        MusicImportActivity::validateSong);
+            } catch(IOException|RuntimeException e) {
+                results=Collections.singletonList("Import failed: "+e.getMessage());
+            }
+            final String report=android.text.TextUtils.join("\n",results);
+            host.runOnUiThread(() -> {
+                if(host.isFinishing()||host.isDestroyed()) {
+                    Toast.makeText(context,"Music import finished. Open /music to see saved songs.",
+                            Toast.LENGTH_LONG).show();
+                    return;
                 }
-                out.getFD().sync();
-            }
-            // Check the same structural bounds as the native parser before accepting the file.
-            byte[] b=new byte[total];
-            try(java.io.FileInputStream in=new java.io.FileInputStream(tmp)) {
-                int pos=0;while(pos<b.length){int got=in.read(b,pos,b.length-pos);if(got<0)throw new IOException("Truncated file");pos+=got;}
-            }
-            validate(b);
-            if(!tmp.renameTo(dest))throw new IOException("Cannot save song");
-            tmp=null;message("Imported "+dest.getName());
-        } catch(IOException|RuntimeException e) {message("Import failed: "+e.getMessage());}
-        finally {if(tmp!=null)tmp.delete();closePicker();}
+                new AlertDialog.Builder(host).setTitle("Music import").setMessage(report)
+                        .setPositiveButton(android.R.string.ok,null).show();
+            });
+        });
     }
-    private static int u(byte b){return b&255;}
-    private static boolean audible(int t){return t>=1&&t<=34&&t!=8&&t!=12&&t!=13&&t!=15;}
-    private static void validate(byte[] b)throws IOException {
-        if(b.length<12||b[0]!='G'||b[1]!='M'||b[2]!='S'||b[3]!='F'||b[4]!=1||b[5]!=15||b[10]!=14)throw new IOException("Unsupported GMSF header");
-        int bpm=u(b[6]),w=u(b[8])+256*u(b[9]),p=12;boolean any=false;
-        if(bpm<20||bpm>200||w<1||w>4096||b.length<12+14*w||b.length>12+168*w+9)throw new IOException("Invalid GMSF dimensions");
-        for(int i=0;i<14*w;i++) {
-            if(p>=b.length)throw new IOException("Truncated grid");
-            int t=u(b[p++]);if(t>34)throw new IOException("Unknown sheet");
-            any|=t!=0;
-            if(t==15) {
-                if(b.length-p<11||u(b[p+10])>100)throw new IOException("Invalid audio rack");
-                for(int k=0;k<5;k++){int n=u(b[p+2*k]);if(n!=0&&(!audible(n)||u(b[p+2*k+1])>=14))throw new IOException("Invalid rack note");}
-                p+=11;
-            }
-        }
-        byte[] trailer={77,69,84,65,0,70,83,77,71};
-        if(p!=b.length) {
-            if(b.length-p!=trailer.length)throw new IOException("Unsupported trailer");
-            for(int i=0;i<trailer.length;i++)if(b[p+i]!=trailer[i])throw new IOException("Invalid trailer");
-        }
-        if(!any)throw new IOException("Empty song");
-    }
-
 }

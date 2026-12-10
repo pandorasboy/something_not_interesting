@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -14,7 +15,9 @@ template<class Integer> inline std::string decimal(Integer value) {
     std::ostringstream s; s << value; return s.str();
 }
 struct Note { int type, row, volume; };
-struct Cell { int x, row, type; std::vector<Note> notes; };
+struct RackSlot { int type=0, row=0; };
+struct Rack { std::array<RackSlot,5> slots; int volume=100; };
+struct Cell { int x, row, type; std::vector<Note> notes; Rack rack{}; };
 struct Song {
     int bpm=0, width=0;
     std::vector<Cell> cells;
@@ -23,6 +26,19 @@ struct Song {
     double columnMs() const { return bpm ? 15000.0/bpm : 0; }
 };
 inline bool audible(int t) { return t>=1 && t<=34 && t!=8 && t!=12 && t!=13 && t!=15; }
+inline bool configurable(int type) { return type==12 || type==13 || type==15; }
+inline bool validRack(const Rack& rack) {
+    if(rack.volume<0 || rack.volume>100) return false;
+    for(const auto& slot:rack.slots)
+        if(slot.type && (!audible(slot.type) || slot.row<0 || slot.row>=14)) return false;
+    return true;
+}
+inline std::vector<Note> rackNotes(const Rack& rack) {
+    std::vector<Note> notes;
+    for(const auto& slot:rack.slots)
+        if(slot.type) notes.push_back({slot.type,slot.row,rack.volume});
+    return notes;
+}
 inline bool parse(const std::vector<uint8_t>& b, Song& out, std::string& error) {
     error.clear();
     auto fail=[&](const char* s){ error=s; return false; };
@@ -40,13 +56,10 @@ inline bool parse(const std::vector<uint8_t>& b, Song& out, std::string& error) 
         Cell c{x,y,t,{}};
         if(t==15) {
             if(b.size()-p<11) return fail("Truncated audio rack");
-            int volume=b[p+10]; if(volume>100) return fail("Invalid rack volume");
-            for(int k=0;k<5;++k) {
-                int nt=b[p+2*k], row=b[p+2*k+1];
-                if(!nt) continue;
-                if(!audible(nt) || row>=14) return fail("Unsupported rack note");
-                c.notes.push_back({nt,row,volume});
-            }
+            c.rack.volume=b[p+10];
+            for(int k=0;k<5;++k) c.rack.slots[k]={b[p+2*k],b[p+2*k+1]};
+            if(!validRack(c.rack)) return fail("Invalid audio rack notes or volume");
+            c.notes=rackNotes(c.rack);
             p+=11;
         } else if(audible(t)) c.notes.push_back({t,y,100});
         auto& col=s.columns[x]; col.insert(col.end(),c.notes.begin(),c.notes.end());
@@ -85,16 +98,17 @@ inline std::string samplePath(const Note& n) {
     }
     return stem?std::string("audio/notes/")+stem+"_"+decimal(std::max(0,std::min(25,pitch[n.row]+offset)))+".wav":std::string();
 }
-struct Placement { int x,y,type,item,column; std::vector<Note> rack; };
+struct Placement { int x,y,type,item,column; std::vector<Note> rack; size_t cell=0; };
 // Preserve the original grid column; wrap at the right edge in 14-row staffs.
 inline bool layout(const Song& s,int startX,int startY,int worldW,int worldH,std::vector<Placement>& out) {
     if(startX<0 || startY<0 || startX>=worldW || startY>=worldH || s.first<0) return false;
     const int span=worldW-startX;
     std::vector<Placement> p; p.reserve(s.cells.size());
-    for(const auto& c:s.cells) {
+    for(size_t i=0;i<s.cells.size();++i) {
+        const auto& c=s.cells[i];
         int col=c.x, x=startX+col%span, y=startY+14*(col/span)+c.row;
         if(y>=worldH) return false;
-        p.push_back({x,y,c.type,itemId(c.type),c.x,c.type==15?c.notes:std::vector<Note>{}});
+        p.push_back({x,y,c.type,itemId(c.type),c.x,c.type==15?c.notes:std::vector<Note>{},i});
     }
     out.swap(p); return true;
 }
@@ -164,6 +178,27 @@ struct Preview {
         if(playing&&oldStep>0&&now>=startedMs)
             startedMs=now-(now-startedMs)/oldStep*(15000.0/value);
         bpmOverride=value==song.bpm?0:value;
+        return true;
+    }
+    int wrenchTarget(const void* w,int tool,float x,float y,int fg,int bg) const {
+        if(!sheets || !w || w!=world || (tool!=32 && tool!=9638) ||
+           fg || bg==itemId(12) || bg==itemId(13) ||
+           !(x>=0.f && y>=0.f && x<8192.f && y<8192.f)) return -1;
+        const int tx=static_cast<int>(x/32.f),ty=static_cast<int>(y/32.f);
+        for(const auto& p:placements)
+            if(p.x==tx && p.y==ty && configurable(p.type) && showWallpaper(p,bg,fg,overlayWallpapers))
+                return static_cast<int>(p.cell);
+        return -1;
+    }
+    bool editRack(size_t i,const Rack& rack) {
+        if(i>=song.cells.size() || song.cells[i].type!=15 || !validRack(rack)) return false;
+        auto& cell=song.cells[i];
+        cell.rack=rack;
+        cell.notes=rackNotes(rack);
+        for(auto& p:placements) if(p.cell==i) p.rack=cell.notes;
+        auto& col=song.columns[cell.x];col.clear();
+        for(const auto& c:song.cells) if(c.x==cell.x) col.insert(col.end(),c.notes.begin(),c.notes.end());
+        if(playing) noteColumns[cell.x]=notesAt(placements,cell.x);
         return true;
     }
     void clear() { *this=Preview(); }

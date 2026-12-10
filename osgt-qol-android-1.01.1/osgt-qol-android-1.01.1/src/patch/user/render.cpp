@@ -78,6 +78,9 @@ REGISTER_GAME_FUNCTION(WorldTileMapChooseVisual_SmartEdge,
 REGISTER_GAME_FUNCTION(DrawTile, "_ZN13WorldRenderer8DrawTileEti7CL_Vec2IfEjP4Tilebb", void, WorldRenderer* param_1,
                        unsigned short param_2, int param_3, CL_Vec2f* param_4, unsigned int param_5, Tile* param_6,
                        uint8_t param_7, char param_8);
+REGISTER_GAME_FUNCTION(MusicTileSheetManager, "_Z19GetTileSheetManagerv", void*);
+REGISTER_GAME_FUNCTION(MusicTileSheet, "_ZN16TileSheetManager16GetTileSheetByIDEtb", SurfaceAnim*,
+                       void*, unsigned short, bool);
 REGISTER_GAME_FUNCTION(TextManagerAddTextByTile,
                        "_ZN11TextManager13AddTextByTileEP4TileRKSsbbN8TextItem13eTimingMethodEb", TextObject*, void*,
                        Tile* pTile, std::string msg, bool bPushToFront, bool bOnlyAddIfTileBlank, int timing,
@@ -1379,6 +1382,8 @@ class Buildomatica : public patch::BasePatch
         RESOLVE_SYMBOL(WorldTileMapChooseVisual);
         RESOLVE_SYMBOL(WorldTileMapChooseVisual_Flag);
         RESOLVE_SYMBOL(DrawTile);
+        RESOLVE_SYMBOL(MusicTileSheetManager);
+        RESOLVE_SYMBOL(MusicTileSheet);
         RESOLVE_SYMBOL(TextManagerAddTextByTile);
         real::g_fireBatcher = (void*)dlsym(game.getGameHandle(), pattern::g_fireBatcher.c_str());
 
@@ -1831,14 +1836,16 @@ class Buildomatica : public patch::BasePatch
             tile.currentColor=0xffffff88;
             CL_Vec2f screen;
             renderer->m_camera.WorldToScreen(&screen,CL_Vec2f(x,y));
-            if(p.type==15) {
-                // A rack needs native TileExtra. Keep its placeholder in the
-                // background layer, and never cover a real foreground object.
-                CL_Vec2f end,zero(0.f,0.f);
-                renderer->m_camera.WorldToScreen(&end,CL_Vec2f(x+32.f,y+32.f));
-                Rectf rect;
-                rect.left=screen.x;rect.top=screen.y;rect.right=end.x;rect.bottom=end.y;
-                real::DrawFilledRect(rect,0x36c9de88,0.f,&zero);
+            if(music_preview::configurable(p.type)) {
+                // Read the native item's base atlas frame without invoking a
+                // configured-world-tile renderer on a virtual tile.
+                auto* manager=real::MusicTileSheetManager?real::MusicTileSheetManager():nullptr;
+                auto* atlas=manager&&real::MusicTileSheet?real::MusicTileSheet(manager,id,false):nullptr;
+                const auto& info=items[id];
+                if(atlas && info.m_frameX<atlas->GetFramesX() && info.m_frameY<atlas->GetFramesY())
+                    atlas->BlitScaledAnim(screen.x,screen.y,info.m_frameX,info.m_frameY,
+                        &renderer->m_camera.m_vScale,ALIGNMENT_UPPER_LEFT,0xffffff88,0.f,
+                        CL_Vec2f(0.f,0.f),false,false,real::g_globalBatcher);
             } else {
                 tile.m_itemBGID=id;
                 real::DrawTile(renderer,id,0,&screen,0xffffff88,&tile,1,0);

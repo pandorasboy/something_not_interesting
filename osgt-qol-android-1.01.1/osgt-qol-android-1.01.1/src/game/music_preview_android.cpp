@@ -1,4 +1,8 @@
 #include "music_preview_android.hpp"
+#include "music_library.hpp"
+#include <array>
+#include <android/log.h>
+#include <cmath>
 #include "game/game.hpp"
 #include "game/signatures.hpp"
 #include "game/struct/components/gamelogic.hpp"
@@ -15,14 +19,13 @@
 
 namespace music_android {
 music_preview::Preview preview;
-std::vector<Entry> songs;
+std::vector<std::string> songs;
 size_t selected=0;
 std::string status;
 bool preparing=false;
 namespace {
 constexpr const char* kHelper="com.osgtqol.music.MusicImportActivity";
-constexpr size_t kMaxFile=12+168*4096+9;
-constexpr size_t kMaxSongs=64;
+jstring JNICALL validateSong(JNIEnv*,jclass,jbyteArray);
 std::mutex helperMutex;
 jclass helperClass=nullptr;
 struct Jni {
@@ -107,6 +110,9 @@ struct Jni {
         if(!ok()||!load)return nullptr;
         auto c=static_cast<jclass>(e->CallObjectMethod(loader,load,e->NewStringUTF(kHelper)));
         if(!ok()||!c)return nullptr;
+        const JNINativeMethod imports[]={{"validateSong","([B)Ljava/lang/String;",reinterpret_cast<void*>(&validateSong)}};
+        const auto registered=e->RegisterNatives(c,imports,1);
+        if(!ok()||registered!=JNI_OK)return nullptr;
         jmethodID install=e->GetStaticMethodID(c,"install","(Landroid/content/Context;)V");
         if(!ok()||!install)return nullptr;
         e->CallStaticVoidMethod(c,install,a);
@@ -128,64 +134,139 @@ std::string folder() {
     if(!j.ok()||!path) return {};
     const char* p=j.e->GetStringUTFChars(path,nullptr); if(!p) {j.ok();return {};}
     std::string result(p); j.e->ReleaseStringUTFChars(path,p);
-    return result+"/music-preview/";
+    return result+"/music-preview";
 }
 double nowMs() {
     return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
+struct Timing {
+    unsigned count=0;
+    double total=0,max=0;
+    void add(double ms) {++count;total+=ms;max=std::max(max,ms);}
+    double mean() const {return count?total/count:0;}
+};
+struct ClockSample {
+    const void* renderer=nullptr;
+    int column=-1;
+    float elapsed=0,interval=0;
+};
+ClockSample stockClock(const void* renderer) {
+    ClockSample result;
+    if(!renderer)return result;
+    const auto* bytes=static_cast<const unsigned char*>(renderer);
+    result.renderer=renderer;
+    // 4.03 WorldRenderer::OnUpdate uses this cursor, accumulator and interval.
+    std::memcpy(&result.column,bytes+0x15c,sizeof(result.column));
+    std::memcpy(&result.elapsed,bytes+0x16c,sizeof(result.elapsed));
+    std::memcpy(&result.interval,bytes+0x174,sizeof(result.interval));
+    return result;
+}
+struct MusicTiming {
+    bool enabled=false;
+    double start=0,lastStart=0,window=0;
+    ClockSample before;
+    unsigned long20=0,long33=0;
+    Timing cadence,update,stockOvershoot,previewLate,previewDispatch;
+    void report() const {
+        if(!update.count)return;
+        constexpr const char* tag="OSGTMusicTiming";
+        __android_log_print(ANDROID_LOG_INFO,tag,
+            "frames=%u cadence_avg_ms=%.3f cadence_max_ms=%.3f gt20=%u gt33=%u update_avg_ms=%.3f update_max_ms=%.3f",
+            cadence.count,cadence.mean(),cadence.max,long20,long33,update.mean(),update.max);
+        __android_log_print(ANDROID_LOG_INFO,tag,
+            "stock_observed_column_transitions=%u capped_clock_overshoot_avg_ms=%.3f capped_clock_overshoot_max_ms=%.3f",
+            stockOvershoot.count,stockOvershoot.mean(),stockOvershoot.max);
+        __android_log_print(ANDROID_LOG_INFO,tag,
+            "preview_notes=%u dispatch_late_avg_ms=%.3f dispatch_late_max_ms=%.3f native_audio_avg_ms=%.3f native_audio_max_ms=%.3f",
+            previewDispatch.count,previewLate.mean(),previewLate.max,previewDispatch.mean(),previewDispatch.max);
+    }
+};
+MusicTiming timings;
 // Native 4.03 sheet-note audio path. Only resolve ABI-exact exported names;
 // do not call the live world's AdvanceSong or edit its music/lock state.
-using NativeMusicRefGain=void(*)(GameLogicComponent*,const std::string&,float);
 using NativeMusicValueGain=void(*)(GameLogicComponent*,std::string,float);
-using NativeMusicRef=void(*)(GameLogicComponent*,const std::string&);
-using NativeMusicValue=void(*)(GameLogicComponent*,std::string);
-using NativeMusicCStrGain=void(*)(GameLogicComponent*,const char*,float);
-using NativeMusicCStr=void(*)(GameLogicComponent*,const char*);
-NativeMusicRefGain nativeRefGain=nullptr;
-NativeMusicValueGain nativeValueGain=nullptr;
-NativeMusicRef nativeRef=nullptr;
-NativeMusicValue nativeValue=nullptr;
-NativeMusicCStrGain nativeCStrGain=nullptr;
-NativeMusicCStr nativeCStr=nullptr;
+NativeMusicValueGain nativeNote=nullptr;
+std::array<std::array<std::string,14>,35> samplePaths;
 bool resolveNativeAudio() {
-    void* handle=game::GameHarness::get().getGameHandle();
-    if(!handle)return false;
-    nativeRefGain=reinterpret_cast<NativeMusicRefGain>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicERKSsf"));
-    nativeValueGain=reinterpret_cast<NativeMusicValueGain>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicESsf"));
-    nativeRef=reinterpret_cast<NativeMusicRef>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicERKSs"));
-    nativeValue=reinterpret_cast<NativeMusicValue>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicESs"));
-    nativeCStrGain=reinterpret_cast<NativeMusicCStrGain>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicEPKcf"));
-    nativeCStr=reinterpret_cast<NativeMusicCStr>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicEPKc"));
-    return nativeRefGain||nativeValueGain||nativeRef||nativeValue||nativeCStrGain||nativeCStr;
+    auto handle=game::GameHarness::get().getGameHandle();
+    if(!handle) return false;
+    // Verified Android 4.03 symbol 0xbdeab8. The GNU STL by-value argument
+    // has the original indirect AArch64 calling convention.
+    nativeNote=reinterpret_cast<NativeMusicValueGain>(dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicESsf"));
+    return nativeNote!=nullptr;
 }
 void stopAudio() {} // Native one-shot notes finish naturally; never stop the real world's music.
 bool prepareAudio() {
     if(preview.placements.empty()) {status="Song does not fit in this world";return false;}
     if(!resolveNativeAudio()) {status="Native music function unavailable";return false;}
+    for(int type=1;type<=34;++type) if(music_preview::audible(type))
+        for(int row=0;row<14;++row) samplePaths[type][row]=music_preview::samplePath({type,row,100});
     return true;
 }
-void emit(const std::vector<music_preview::Note>& notes) {
+void emit(const std::vector<music_preview::Note>& notes,double due) {
     auto* app=real::GetApp();
     auto* logic=app?app->GetGameLogic():nullptr;
     if(!logic||logic->m_pWorld!=preview.world)return;
+    const bool trace=timings.enabled;
     for(const auto& note:notes) {
-        const auto p=music_preview::samplePath(note);if(p.empty())continue;
-        const float gain=note.volume/100.f;
-        if(nativeRefGain)nativeRefGain(logic,p,gain);
-        else if(nativeValueGain)nativeValueGain(logic,p,gain);
-        else if(nativeCStrGain)nativeCStrGain(logic,p.c_str(),gain);
-        else if(nativeRef)nativeRef(logic,p);
-        else if(nativeValue)nativeValue(logic,p);
-        else if(nativeCStr)nativeCStr(logic,p.c_str());
+        const auto& path=samplePaths[note.type][note.row];
+        if(path.empty())continue;
+        const double start=trace?nowMs():0;
+        nativeNote(logic,path,note.volume/100.f);
+        if(trace) {
+            timings.previewLate.add(start-due);
+            timings.previewDispatch.add(nowMs()-start);
+        }
     }
 }
-bool extension(const std::string& name) {
-    if(name.size()<5)return false;
-    std::string ext=name.substr(name.size()-5);
-    for(char& c:ext)if(c>='A'&&c<='Z')c+=32;
-    return ext==".gmsf";
+jstring JNICALL validateSong(JNIEnv* env,jclass,jbyteArray bytes) {
+    const auto size=env->GetArrayLength(bytes);
+    if(size<12 || static_cast<size_t>(size)>music_library::kMaxFile)
+        return env->NewStringUTF("Invalid GMSF file size");
+    std::vector<uint8_t> data(static_cast<size_t>(size));
+    env->GetByteArrayRegion(bytes,0,size,reinterpret_cast<jbyte*>(data.data()));
+    if(env->ExceptionCheck()) return nullptr;
+    music_preview::Song song;
+    std::string error;
+    return music_preview::parse(data,song,error)?nullptr:env->NewStringUTF(error.c_str());
 }
 }
+void timingBegin(bool enabled,const void* renderer) {
+    if(!enabled) {
+        if(timings.enabled) {timings.report();timings={};}
+        return;
+    }
+    const double start=nowMs();
+    if(timings.window && start-timings.window>=10000) {
+        timings.report();
+        const double last=timings.lastStart;
+        timings={};
+        timings.lastStart=last;
+    }
+    if(!timings.window)timings.window=start;
+    timings.enabled=true;
+    timings.start=start;
+    if(timings.lastStart) {
+        const double delta=start-timings.lastStart;
+        timings.cadence.add(delta);
+        timings.long20+=delta>20;
+        timings.long33+=delta>33.333;
+    }
+    timings.lastStart=start;
+    timings.before=stockClock(renderer);
+}
+
+void timingEnd(const void* renderer) {
+    if(!timings.enabled)return;
+    timings.update.add(nowMs()-timings.start);
+    const auto& before=timings.before;
+    if(!renderer || before.renderer!=renderer)return;
+    const auto after=stockClock(renderer);
+    if(before.column>=0 && after.column>=0 && after.interval>0 && std::isfinite(after.elapsed) &&
+       (before.column!=after.column || after.elapsed<before.elapsed))
+        timings.stockOvershoot.add(1000*std::max(0.f,after.elapsed));
+}
+
 void initialize() {Jni j; j.helper(j.app());}
 bool openPicker() {
     Jni j; jobject a=j.app(); jclass c=j.helper(a);
@@ -194,32 +275,25 @@ bool openPicker() {
     if(!j.ok()||!m)return false;
     bool r=j.e->CallStaticBooleanMethod(c,m,a);
     if(!j.ok()||!r) {status="Could not open document picker (activity not ready)";return false;}
-    status="Select a GMSF file";return true;
+    status="Select a GMSF or ZIP file";return true;
 }
 void refreshSongs() {
     songs.clear(); selected=0;
     const auto dir=folder(); if(dir.empty()) {status="App storage unavailable";return;}
-    DIR* d=opendir(dir.c_str()); if(!d) {status="Import a song from Options first";return;}
-    std::vector<std::string> names;
-    while(auto* ent=readdir(d)) {
-        std::string name(ent->d_name); if(extension(name))names.push_back(name);
-    }
-    closedir(d);
-    std::sort(names.begin(),names.end());
-    size_t invalid=0;
-    for(const auto& name:names) {
-        if(songs.size()>=kMaxSongs)break;
-        auto path=dir+name;struct stat st{};
-        if(lstat(path.c_str(),&st)!=0||!S_ISREG(st.st_mode)||st.st_size<12||static_cast<size_t>(st.st_size)>kMaxFile){++invalid;continue;}
-        std::ifstream f(path,std::ios::binary);
-        std::vector<uint8_t> b(static_cast<size_t>(st.st_size));
-        if(!f.read(reinterpret_cast<char*>(b.data()),b.size())){++invalid;continue;}
-        music_preview::Song song; std::string err;
-        if(!music_preview::parse(b,song,err)){++invalid;continue;}
-        songs.push_back({name,std::move(song)});
-    }
+    songs=music_library::list(dir);
     status=music_preview::decimal(songs.size())+" local song(s)";
-    if(invalid)status+="; "+music_preview::decimal(invalid)+" invalid file(s)";
+}
+bool deleteSelected(const std::string& expected) {
+    if(selected>=songs.size() || songs[selected]!=expected) return false;
+    if(!music_library::erase(folder(),expected)) {status="Could not delete imported song";return false;}
+    const auto* world=preview.world;
+    const size_t replacement=selected;
+    clear();
+    refreshSongs();
+    preview.world=world;
+    if(!songs.empty()) select(std::min(replacement,songs.size()-1),world);
+    status="Deleted "+expected;
+    return true;
 }
 void clear() {
     if(preview.playing||preparing||preview.world)stopAudio();
@@ -229,8 +303,8 @@ void clear() {
 void select(size_t i,const void* world) {
     if(i>=songs.size()||!world)return;
     stopAudio();preparing=false;preview.clear();
-    selected=i;preview.world=world;preview.song=songs[i].song;
-    status="Ready";
+    selected=i;preview.world=world;
+    if(music_library::load(folder(),songs[i],preview.song,status)) status="Ready";
 }
 bool place(int width,int height) {
     preview.placements.clear();preview.staffWidth=0;
@@ -253,7 +327,12 @@ void tick(const void* world) {
     if(!preview.world)return;
     // No separate Android audio pool: native one-shot notes are played by the game.
     const bool wasPlaying=preview.playing;
-    preview.tick(nowMs(),emit);
+    const double now=nowMs();
+    preview.tick(now,[now](const std::vector<music_preview::Note>& notes) {
+        const double step=preview.columnMs();
+        const double due=preview.startedMs+std::floor((now-preview.startedMs)/step)*step;
+        emit(notes,due);
+    });
     if(wasPlaying&&!preview.playing)status="Playback finished";
 }
 }

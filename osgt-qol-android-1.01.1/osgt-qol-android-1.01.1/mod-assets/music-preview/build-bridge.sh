@@ -10,7 +10,7 @@ out="$PWD/build/music-preview"
 mkdir -p "$out"
 rm -rf "$out/classes" "$out/dex"
 mkdir -p "$out/classes" "$out/dex"
-javac -source 8 -target 8 -classpath "$jar" -d "$out/classes" mod-assets/music-preview/com/osgtqol/music/MusicImportActivity.java
+javac --release 8 -classpath "$jar" -d "$out/classes" mod-assets/music-preview/com/osgtqol/music/*.java
 mapfile -t classes < <(find "$out/classes" -name "*.class" -type f)
 "$d8" --min-api 21 --lib "$jar" --output "$out/dex" "${classes[@]}"
 test -s "$out/dex/classes.dex"

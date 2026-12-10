@@ -12,11 +12,19 @@ There is only one deliverable, libosgtqol.so. The Android document-picker helper
 
 ## Music Preview
 
-Import a .GMSF from the start menu Options, then enter a world and type /music. Playback and sheet preview are independent and local-only. The import is saved in private app storage. The in-game world is not changed.
+Import a .GMSF or ZIP from the start menu Options, then enter a world and type /music. Playback and sheet preview are independent and local-only. The picker reports each import result. ZIPs support nested folders, up to 128 entries and a 24 MiB archive. Unsafe paths and corrupt entries are rejected. Conflicting filenames receive a numbered suffix. In `/music`, select a song and confirm **Delete selected song** to remove it from private app storage.
+
+With **Show sheets** enabled, wrench a preview-only Audio Rack to inspect and edit its five local note slots and volume. The Repeat Start and Repeat End forms show the imported staff row. Preview blocks use the corresponding 4.03 atlas at 136/255 alpha. Real foreground blocks and placed repeat gears retain priority.
 
 Tap BPM on the right-side picker to open a stock native text-entry dialog, then enter 20–200 and Apply BPM. Reset BPM restores the imported tempo. The only preview commands are the 4.03-native /items, /effects, /weather, and /music. Newer-client catalogs, bundled texture tooling and carrier previews are not included.
 
-Regular world music: a guarded native FindMusic cache reuses sheet-discovery results on stable tilemaps, invalidates on map/revision changes and periodically revalidates. It does not replace native audio scheduling. Preview note columns are pre-indexed. Native symbol availability, actual timing improvements, picker lifecycle, rendering and packet isolation still require testing on an original 4.03 ARM64 client.
+## Music timing
+
+Enable **OSGT-QOL Settings → Performance → Log music timing** and capture `adb logcat -s OSGTMusicTiming:I`. Test stock world music and `/music` separately at the same FPS limit and volume. Use the same dense sheet with a repeat and tempo change, once after process restart and again with warm samples.
+
+The stock log estimates capped song-clock overshoot from observed cursor and accumulator transitions. The preview log records note lateness and native audio-call duration. Frame cadence and update duration are logged separately. The existing app-update hook samples the native renderer state without adding audio startup hooks.
+
+The branch retains native stock sequencing after the earlier timer detour, PCM scheduler, and cache look-ahead experiments. Preview paths are now generated once at playback start and reused across dispatches. The exact 4.03 ARM64 clock test shows one advance per update and capped overshoot after a long frame. Android audio, frame-time gains, picker lifecycle, overlay appearance and packet routing require a device run.
 
 ## Local build
 
