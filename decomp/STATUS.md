@@ -563,3 +563,43 @@ Five new named semantic models were added for `CL_Vec2`: both double dot overloa
 The catalog reports 80 native semantic replay cases and 80 compiled C++ semantic replay cases for this batch. The five functions have **no machine-lift coverage credit**. Their FP domain is FPCR=0, finite normal values/signed zeros, and cumulative FPSR.IXC only. No original class layout, calling convention or ABI is inferred.
 
 The next 100-entry evidence batch remains bounded and includes 17 `CL_Vec2` candidates, 17 `GameLogicComponent`, 17 `Tile`, 16 `WorldRenderer`, 16 `WorldTileMap`, 6 `TileExtra`, 4 `AudioManagerAndroid`, 4 `Variant`, and 3 `BaseApp`. The immediate related geometry targets are the two `CL_Vec2<double>::round` overloads, float/double `length()`, and the float-from-double point conversion constructor. The length functions contain a NaN-only `sqrt@plt` fallback; any semantic promotion must explicitly exclude that path and validate the finite normal/zero path only.
+
+
+## 2026-12-10 follow-up — verified CL_Vec2 geometry and point conversions
+
+The latest successful whole-native catalog is workflow run **53**, artifact **16381820393** (SHA-256 `eaeb917451bd65e670f3498d3f11b8b6e0c3e4ea9ecbdbd71dcd289d94b45be6`). The authorized ELF SHA-256 remains `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52`.
+
+| Measure | Run 53 |
+|---|---:|
+| Native text entries | 57,572 |
+| Defined dynamic starts | 48,120 |
+| Machine lifts | 15,186 |
+| Semantic models | 4,816 |
+| Unique modeled entries | 15,379 |
+| Unique modeled dynamic starts | 15,368 |
+| Compiled/native machine-oracle cases | 29,198 |
+
+Three bounded semantic batches are now independently replayed and validated by the catalog:
+
+| Batch | Named functions | Native cases | Compiled C++ output comparisons |
+|---|---:|---:|---:|
+| Dot/component multiplication | 5 | 80 | 80 |
+| Round/length/point conversion | 5 | 80 | 80 |
+| Integer point constructors | 12 | 192 | 192 |
+| **Total** | **22** | **352** | **352** |
+
+The 12 constructor models cover signed/unsigned 32-bit, 16-bit and 8-bit vector components, each from float and double point sources. They preserve the source-precision addition of 0.5, FCVTMS/FCVTMU behavior and the original 32/16/8-bit stores. Out-of-range saturation, NaN/infinity, subnormal and non-default FPCR behavior are excluded.
+
+The five geometry models preserve both double round overloads, float/double length and the float-from-double point constructor. The two length models cover only the finite path; their NaN-only external sqrt/sqrtf fallback is excluded. FPSR.IXC was compared against C++ for the 32 length and 16 point-conversion geometry cases; round and integer conversion outputs were bit-compared without claiming host exception-flag equivalence.
+
+All 22 entries have **zero machine-lift coverage credit**. The catalog builder now independently checks each batch artifact, native symbol extent, exact instruction-body SHA-256, fixture count and compiled C++ result before promoting semantic manifest entries. No original class layout, calling convention, object lifetime or ABI is inferred.
+
+### Next bounded geometry work
+
+The run-53 next-evidence batch contains further `CL_Vec2` candidates:
+- Float and double `distance(const CL_Vec2&)` overloads.
+- Integer and unsigned-integer `length()` overloads.
+- Byte, character, short and unsigned-short `length()` overloads.
+- Integer/unsigned `distance` and `normalize` overloads.
+
+Prioritize the float/double distance pair next, with finite-input-only handling of their NaN sqrt fallback. Then evaluate integer length/distance methods with explicit integer overflow and conversion bounds. Continue to keep machine-lift coverage separate from named semantic replay.
