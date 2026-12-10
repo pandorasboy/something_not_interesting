@@ -1,0 +1,66 @@
+name: Independent exact image reference reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/image_reference.py'
+      - 'decomp/reconstruction/include/gt403/image_reference.hpp'
+      - 'decomp/reconstruction/tests/image_reference_native.cpp'
+      - '.github/workflows/reconstruction-image-references.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  image-references:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16445621643 02bde82556368da2eb40ee5b544a11b85542d437709e86a102ca1920887debf0 catalog
+
+          fetch 16325867956 d89bfb12357aeda42b48959088c652b523e59efcc79214e55753546aa205055b leaf
+          fetch 16448340636 7e768cca1b2722778f39c45ff07c01023fc64aff22e721ea0136920372490e2c primitive
+          fetch 16450535382 c9f6bbf7e1f28f4c96f9f1e302add4a560b769b4e6047ab7fde483693a235b14 family
+          fetch 16452570337 9fb1e5d8c99d6ad748b6ae996709b9a15fee3562b1bcecb03b17fa5c8f07bf41 scalar
+
+      - name: Native differential and independent compiled model
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/image_reference.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
+            --leaf "$RUNNER_TEMP/leaf" --primitive "$RUNNER_TEMP/primitive" --family "$RUNNER_TEMP/family" --scalar "$RUNNER_TEMP/scalar" --out "$RUNNER_TEMP/primitives"
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/image_reference_native.cpp -o "$RUNNER_TEMP/primitive-native"
+          "$RUNNER_TEMP/primitive-native" "$RUNNER_TEMP/primitives/image-reference-fixtures.txt" \
+            | tee "$RUNNER_TEMP/primitives/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-image-references
+          path: ${{ runner.temp }}/primitives/
+          if-no-files-found: ignore
+          retention-days: 30
