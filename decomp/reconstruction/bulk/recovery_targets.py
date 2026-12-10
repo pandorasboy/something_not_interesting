@@ -63,62 +63,64 @@ def linked(initial, seed, va, offset):
 
 
 def facade(initial, seed, va, profile):
-    """Hypothesis: early object pointers lead to the observed +0x78/+0xc0 loads.
-
-    Distinct bounded synthetic nodes prevent accidental aliasing. Scalar
-    parameters are only set for the two named feature-switch signatures.
-    """
+    """Bounded smart-pointer chain; wrapper/Job layouts remain hypotheses."""
     if va in (0x1489a98, 0x14a9454):
         initial[1] = seed
         if va == 0x1489a98:
             initial[2] = seed
     words = {}
-    slots = (0, 8, 16, 24, 32, 0x78, 0xc0)
-    for reg in (0, 1):
-        base = initial[reg]
-        if base < 0x10000:
-            continue
-        for off in range(0, 0x108, 8):
-            words[base + off] = 0
-        for index, off in enumerate(slots):
-            child = 0x3a000000 + (seed << 32) + reg * 0x100000 + index * 0x10000
-            words[base + off] = child
-            for field in range(0, 0x108, 8):
-                words[child + field] = 0
-            for k, field in enumerate((0, 8, 0x78, 0xc0)):
-                if profile == "facade_terminal" and field in (0x78, 0xc0):
-                    continue
-                terminal = child + 0x1000 + k * 0x1000
-                words[child + field] = terminal
-                for tail in range(0, 0x28, 8):
-                    words[terminal + tail] = 0
+    base = initial[0]
+    internal = 0x3a000000 + (seed << 32)
+    manager = internal + 0x10000
+    session = internal + 0x20000
+    facade_object = internal + 0x30000
+    for node in (base, internal, manager, session, facade_object):
+        for off in range(0, 0x308, 8):
+            words[node + off] = 0
+    # Exact getManager uses +192, the SmartPtr helper reads +120,
+    # and ConfigurationClient::isReady loads its manager at +24.
+    # Root +0, +8 and +152 remain explicit wrapper/job hypotheses.
+    words[base] = internal if profile == "facade_chain" else facade_object
+    words[base+8] = internal
+    words[base+24] = manager
+    words[base+152] = internal
+    words[base+192] = manager
+    words[facade_object] = internal
+    words[facade_object+8] = internal
+    words[facade_object+24] = manager
+    words[facade_object+192] = manager
+    words[internal] = internal
+    words[internal+192] = manager
+    words[manager+120] = session
+    if va == 0x14a953c:
+        for off in range(0, 64, 8):
+            words[initial[8]+off] = 0
     return words
 
 
 def punch(initial, seed, va, row):
-    """Seed finite float lanes at bounded immediate offsets seen in the exact root.
+    """Exact callers share 7600/7604 angle and 7704 step fields.
 
-    Do not replace already supplied pointer fields or literal image bytes.
-    Guard checks and full native trace remain authoritative.
+    Render-object methods take the avatar in X1; avatar methods in X0.
+    Explicit finite lanes and adjacent control bytes precede execution.
     """
-    words = ORIGINAL_OVERLAY(initial, seed, "avatar_inline")
     if va in PUNCH[:5]:
         initial[2] = seed
         initial[3] = seed + 1
-    offsets = set()
-    for op in row["ops"]:
-        if op[0] == "v_mem" and op[3] == 32 and op[4] and 0 <= op[2] < 0x3000:
-            offsets.add(op[2])
-    for word in row["words"]:
-        w = int(word, 16)
-        if w & 0xff000000 == 0x91000000:
-            off = ((w >> 10) & 0xfff) << (12 if w & (1 << 22) else 0)
-            if off < 0x3000:
-                offsets.add(off)
-    value = 0x0000000000000000 if seed == 0 else 0x400000003f800000
-    for base in initial[:2]:
-        for off in offsets:
-            words.setdefault(base + (off & ~7), value)
+        base = initial[1]
+        words = {initial[0]+24: 0}
+    else:
+        base = initial[0]
+        words = {base+9464:0}
+        for off in (10400,10408,10416,10424):
+            words[base+off] = 0
+    for off in range(7480, 7712, 8):
+        words[base+off] = 0
+    words[base+7704] = 0x3d800000 if seed == 0 else 0x3e000000
+    words[base+7600] = 0x41a0000041200000 if seed == 0 else 0xc1a00000c1200000
+    words[base+7560] = 0x3f000000 if seed == 0 else 0x3f800000
+    words[base+7584] = 0x3f80000041200000 if seed == 0 else 0x40000000c1200000
+    words[base+7592] = 0x3f80000041a00000 if seed == 0 else 0x40000000c1a00000
     return words
 
 
@@ -158,9 +160,10 @@ def check_fixture(va, seed, fixture):
     seeded = {a+j for a, _ in state["got"] for j in range(8)}
     immutable = {a for a, _ in state["image_bytes"]}
     sp = initial[32]
-    if any(a not in seeded and a not in immutable and not sp-0x10000 <= a < sp+0x10000
-           for a in state["reads"]):
-        return "read_outside_explicit_fixture"
+    missing = sorted(a for a in state["reads"] if a not in seeded and a not in immutable
+                     and not sp-0x10000 <= a < sp+0x10000)
+    if missing:
+        return "read_outside_explicit_fixture:" + ",".join(hex(a) for a in missing[:32])
     return None
 
 
@@ -178,11 +181,16 @@ def generate(a):
     available, _, uses_global, graph = fde.collect(data, a.leaf, a.previous)
     global_record = glob.binding(image, available)
     a.out.mkdir()
-    roots = FACADE + PUNCH + LIST
+    roots = FACADE + PUNCH if a.retry_only else FACADE + PUNCH + LIST
     assert len(set(roots)) == len(roots)
     evidence, rejected, accepted = [], [], []
     inspection = {}
-    for va in roots + HELPERS + (ANGLE,):
+    # Failure PCs are interior instructions; preserve actual enclosing starts.
+    helper_starts = (0x15218a4, 0x15261a8)
+    helper_words = ['d10043ff','f90007e0','f94007e0','f9400000','910043ff','d65f03c0']
+    assert all(available[h]['words'] == helper_words for h in helper_starts)
+    graph_members = {t for va in roots if va in available for t in calls.closure(va, available)}
+    for va in sorted(graph_members | set(roots) | set(helper_starts) | {ANGLE}):
         row = available.get(va)
         if row:
             raw = b"".join(struct.pack("<I", int(w,16)) for w in row["words"])
@@ -278,6 +286,7 @@ def generate(a):
 
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--retry-only",action="store_true",help="exclude the three verified linked-list roots")
     for arg in ("elf","catalog","leaf","previous","out"):
         parser.add_argument("--"+arg,required=True,type=pathlib.Path)
     generate(parser.parse_args())

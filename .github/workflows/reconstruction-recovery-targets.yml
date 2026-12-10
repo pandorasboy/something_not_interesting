@@ -48,7 +48,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/bulk/recovery_targets.py \
             --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
             --leaf "$RUNNER_TEMP/leaf" --previous "$RUNNER_TEMP/calls" \
-            --out "$RUNNER_TEMP/recovery-source" | tee -a "$GITHUB_STEP_SUMMARY"
+            --retry-only --out "$RUNNER_TEMP/recovery-source" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compile and compare native trace and state
         run: |
           set -euo pipefail
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gt403-targeted-recovery
+          name: gt403-targeted-recovery-retry
           path: ${{ runner.temp }}/recovery-source/
           if-no-files-found: ignore
           retention-days: 30
