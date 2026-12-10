@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `6259ee48829aa197ac1f952f1928d14d0ee08debe141dd9ae291b9d76f60e846` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 18:24:17 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | 21 independent deque semantic models passed 882 native/compiled cases; pending consolidated catalog promotion. No new unique starts. |
+| Pending integration or verification | 21 independent deque semantic models passed 882 native/compiled cases; pending catalog promotion. Eight avatar pose semantics newly implemented; 1,560 planned native/compiled cases. |
 
 | Measure | Verified count |
 |---|---:|
@@ -51,7 +51,7 @@ Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actio
 | Priority | Target | Next action |
 |---|---|---|
 | Shared fixture recovery | All 25 facade/deque roots verified | Complete; no repeated native runs. |
-| Guarded FP recovery | 13 punch callers verified | Do not repeat the successful bounded fixtures; select new game-specific independent semantic candidates and prove domains. |
+| Guarded FP recovery | 13 punch callers verified | Eight game-specific independent pose models in semantic/avatar_pose.py, include/gt403/avatar_pose.hpp; exact TurnAngleToward closure; 1,560 planned cases. |
 | Containers | Remaining deque fixtures | Independent deque subtraction semantics in semantic/deque_subtract.py and include/gt403/deque_subtract.hpp; 21 roots, 882 cases with signed movement across non-contiguous blocks. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
 | Durable inputs | Pinned baseline and historic artifacts | Keep private copies outside the tracked tree and verify hashes and expiry before reuse. |
