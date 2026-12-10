@@ -1,62 +1,58 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-10 (catalog 84). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-10 (catalog 85). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
-This file is the compact, current handoff for Codex and ChatGPT web. Update it in place after each meaningful batch. [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the append-only evidence history; [STATUS.md](STATUS.md) contains older milestones. Actual remote HEAD, completed Actions results and validated catalog contents take precedence if these documents lag. Read [../AGENTS.md](../AGENTS.md) for the shared rules.
+This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
-## 1. Latest verified state (not a pending projection)
+## 1. Latest verified state
 
 | Field | Value |
 |---|---|
-| Last verified code/catalog commit | `f150831efa51bf036151d9632ab22fdd264658b6` |
-| Previous handoff-only commit | `5d9519635d9b701728c8fd0afad8359127636273` |
-| Catalog run | [84 / 48578035640](https://github.com/pandorasboy/something_not_interesting/actions/runs/48578035640) — success |
-| Semantic regression | [48578035234](https://github.com/pandorasboy/something_not_interesting/actions/runs/48578035234) — success |
-| Catalog artifact | `16421755083`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `ed67249380cfd1da01561147295586065c5a140558a18be416cfa1ff76bc428d` (rechecked from the downloaded ZIP) |
-| Catalog artifact expiry | 2027-01-09 15:18:05 UTC (check live metadata before use) |
+| Verified catalog/code commit | `f360c6d47d0a003e58782b0ec3752e769cef5835` |
+| Pending CL_Angle diagnostic commit | `b3c579cdade8055d5e7aa0493c0cb533ab168b9e` (diagnostic workflow/script; no native credit yet) |
+| Catalog run | [85 / 48584007463](https://github.com/pandorasboy/something_not_interesting/actions/runs/48584007463) — success |
+| Semantic regression | [48584007362](https://github.com/pandorasboy/something_not_interesting/actions/runs/48584007362) — success |
+| Catalog artifact | `16423372529`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `e0e53156a686b3e8aa05bd90fd81e2d45086885a0891bb6b3d24a1487f416665` (downloaded and rehashed) |
+| Catalog artifact expiry | 2027-01-09 15:45:57 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending promotion / unfinished code batch | None at this checkpoint |
+| Pending work | CL_Angle normalization at `0x9f1530` / `0x9f1580`; initial exact replay stopped at an out-of-extent tail target `0x979310`. No credit claimed. |
 
 | Measure | Verified count |
 |---|---:|
-| Distinct defined dynamic starts (denominator) | 48,120 |
-| Modeled defined dynamic starts (union) | 17,069 (35.47%) |
+| Distinct defined dynamic starts | 48,120 |
+| Modeled defined dynamic starts | 17,069 (35.47%) |
 | Remaining defined dynamic starts | 31,051 |
 | Machine lifts | 16,859 |
-| Semantic models | 4,914 |
+| Semantic models | 4,919 |
 | Other/non-library named semantic models | 1,492 |
 | Native/compiled machine-oracle cases | 33,712 |
 | Actual immutable-data-backed models | 192 |
 | Distinct bulk candidates / accepted / rejected | 1,832 / 1,601 / 231 |
 | Unmodeled dependency/type / complex CFG / small extension routes | 28,443 / 1,770 / 838 |
 
-The catalog also contains 57,572 native text entries and 17,080 unique modeled entries including entries outside the dynamic-start denominator. Do not mix these counts. The 9,441 unmodeled non-dynamic boundary/type review entries are separate. Route labels can overlap named-semantic work and are not independently verified implementation counts.
+The catalog also contains 57,572 native text entries and 17,080 unique modeled entries including entries outside the dynamic-start denominator. Do not mix these counts. Route labels overlap other semantic work and are not independent implementation counts.
 
-### Changes since catalog 81
+### Verified batches since catalog 84
 
-| Batch | Native replay | Accepted evidence |
+| Batch | Verification | Catalog effect |
 |---|---|---|
-| Tile query models at `17b59b2` | [48576923235](https://github.com/pandorasboy/something_not_interesting/actions/runs/48576923235), artifact `16420167912` | Four new modeled starts, 872 cases. Exact original bodies and PLT relocation identities with synthetic callees. ZIP SHA-256 `15c8ae39114803ac791674013d0feab2fd298c648859fba1e4ce83804be14b76`. |
-| Clothing query models at `47794e0` | [48577759034](https://github.com/pandorasboy/something_not_interesting/actions/runs/48577759034), artifact `16421035060` | Seven named models overlapping verified machine lifts, 1,302 cases. Exact locally bound original closures with isolated object fixtures. ZIP SHA-256 `a2299c86c229d7979af30b94ce8c5bf3cf6b4ca0d54a662afe9d38598b407fea`. |
+| `TurnAngleToward_Degrees` at `0xa55e6c` | Exact 148-byte body replay: [run 48583795574](https://github.com/pandorasboy/something_not_interesting/actions/runs/48583795574), artifact `16423417902`, ZIP SHA-256 `9d5c3e81965d0d0cf9e2695a7c363393572b7d8796889621ec62b401f90f23be`; all 5,184 native/compiled angle cases pass. Cached fixture TSV also passes local strict C++ replay. | Standalone typed replay/evidence; no machine-root increase. |
+| Five `std::deque` distance wrappers | [Run 48584007664](https://github.com/pandorasboy/something_not_interesting/actions/runs/48584007664), artifact `16420909835`, ZIP SHA-256 `5f1ddb374a45117a29df84e5c157e97d5c93f215bf09b56f92d6d12986e59f46`; 80 exact-closure native replays and 80 C++ comparisons. Re-run locally from cached call/catalog artifacts: 80/80 pass. | Five additional semantic models; roots already had machine lifts, so no new dynamic starts. Catalog 85 reports 4,919 semantic models. |
 
-Both ZIPs were downloaded and hashed, and both compiled runners passed again locally against the downloaded fixtures. Host release build and all 21 CTest tests passed. See the latest recovery handoff for individual addresses, domain limits, and rejected evidence.
+`TurnAngleToward_Degrees` is bounded to the recorded finite binary32/signed-zero and nonnegative-step grid, FPCR 0, the three exact immutable literals, and the observed pointer read/write set. The deque fixture models iterator fields and block sizes only; it does not claim the full libstdc++ ABI or arbitrary invalid iterators.
 
 ## 2. Resume priorities
 
-Select work using the latest `automation-inventory.tsv`, `native-functions.tsv`, `next-evidence-batch.tsv`, `reconstruction-queue.tsv`, and actual rejection artifacts. Prefer newly solvable shared dependencies and meaningful named game methods; do not blindly rerun old queues.
-
-| Priority | Concrete next target | Evidence/action |
+| Priority | Target | Next action |
 |---|---|---|
-| Shared fixture recovery | Start with `TurnAngleToward_Degrees` (`0xa55e6c`) and its callers. Five punch roots fail its input guard at `0xa55e78`. Eight additional avatar roots stop inside its loop at `0xa55ecc`, `0xa55ed0`, or `0xa55ed4`. | Use the exact closure and immutable reads in artifact `16410486587`. Trace each caller's source for current angle, target and delta, then test coherent finite bounded inputs. Keep the guarded FP domain and instruction budget. The facade/config PCs `0x15218b0` (9 roots) and `0x15261b4` (5) are a separate topology batch. |
-| Container dependencies | Linked-list distance/size, deque iterator failures | Recover precise access topology; preserve reject reasons; use exact original helper extents. |
-| Indirect dispatch | Inherited primary-vtable provenance, memory-derived bounded selectors | Prove owner/address point/relocation/field origin and executed targets; verify branch and default behavior; no guessed target set. |
-| Instruction and named semantics | 838 small extension candidates; meaningful avatar, tile/world, particle, rendering, UI methods | Rank shared unsupported encodings from fresh inventory, add microtests and full roots; independently compare typed models. |
-| Durable infrastructure | Archive expiring pinned inputs privately; reduce redundant workflow triggers when justified | See section 4; do not move or replace historic evidence silently. |
+| Pending angle candidate | `CL_Angle::normalize()` (`0x9f1530`) and `normalize_180()` (`0x9f1580`) | Initial workflow run [48584766306](https://github.com/pandorasboy/something_not_interesting/actions/runs/48584766306) failed before fixtures: exact decode found a tail target at `0x979310` outside the symbol extent. Resolve its section/symbol/relocation and replay the exact reachable code before changing or promoting the model. |
+| Shared fixture recovery | Facade/configuration roots `0x15218b0` (9 roots) and `0x15261b4` (5); guarded punch callers of `0xa55e6c` | Recover exact pointer topology and coherent inputs. Preserve exact closures, memory access sets, FP domains and budgets. |
+| Containers | Linked-list distance/size and remaining deque fixtures | Reconstruct exact access topology; keep reject reasons. |
+| Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, bounded memory-derived selectors, and remaining small instruction extensions | Use fresh catalog 85 inventory and prove exact selectors/targets and defaults; do not repeat failed searches unchanged. |
+| Durable inputs | Pinned baseline and historic artifacts | Keep private copies outside the tracked tree; verify hashes and expiry before reuse. |
 
-Already completed: exact immutable object and identical tree-helper retries; forward primary-vtable CFG; exact FDE closed dependencies; scheduled and signed-word switch tables with 13 roots and 1,194 machine cases; named origin/ratio and scheduled-switch methods, including 2,451 independent typed cases. Do not repeat the compact-only or exact relocation-only indirect searches unchanged: both yielded zero new accepted roots. The latest 231 bulk rejects must remain excluded until a substantive new fixture/decoder/dependency proof passes.
-
-Relevant last-stage rejection artifacts: expanded provenance `16410486587`, FDE `16411540172`, object/tree `16412659186`, forward virtual `16413656319`, immutable retry `16415477080`. Reconstruct the pending rejection set by removing accepted manifest roots before adding each later reject set; never sum repeated rows. Full history and exact hashes are in [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md).
+The latest reconstructed bulk rejection set remains 231 after accepted roots are removed. Do not count the pending angle-normalize draft as a promotion. See [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) for the exact failure and run history.
 
 ## 3. Start in either environment
 
@@ -71,7 +67,7 @@ git switch decomp-4.03
 git pull --ff-only origin decomp-4.03
 git rev-parse HEAD
 gh auth status
-gh run view 48578035640 --repo pandorasboy/something_not_interesting
+gh run view 48584007463 --repo pandorasboy/something_not_interesting
 ```
 
 If the working tree has changes or a divergence, preserve them and reconcile rather than discarding or force-pulling. A local authorized ELF is optional for reading documentation and writing code, but required for local native verification. Set its path yourself; do not put the URL or credentials into the repository. Example POSIX shell setup (replace the path):
@@ -103,7 +99,7 @@ The canonical complete input map (artifact IDs, run IDs, output paths, tool vers
 | Leaf source / native fixtures | 48385690040 | 16325867956 |
 | Direct call source / native fixtures | 48389033359 | 16328670471 |
 | ELF data provenance | 48309832173 | 16287907113 |
-| Latest catalog (84) | 48578035640 | 16421755083 |
+| Latest catalog (85) | 48584007463 | 16423372529 |
 
 With an authenticated `gh` CLI and appropriate repository/artifact permissions, download the exact catalog archive (rather than using a previously mounted chat file):
 
