@@ -1,0 +1,70 @@
+name: Native matrix and vector geometry reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/recovered_geometry.py'
+      - 'decomp/reconstruction/include/gt403/recovered_geometry.hpp'
+      - 'decomp/reconstruction/tests/recovered_geometry_native.cpp'
+      - '.github/workflows/reconstruction-recovered-geometry.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovered-geometry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire and verify the exact authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/recovered-geometry-input"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 \
+            "$BINARY_URL" -o "$RUNNER_TEMP/recovered-geometry-input/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/recovered-geometry-input/libgrowtopia.so" | sha256sum -c -
+      - name: Download the pinned run-69 exact native catalog
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16405998156'
+          run-id: '48546476327'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/recovered-geometry-catalog
+          merge-multiple: true
+      - name: Execute exact original geometry bodies under AArch64 emulation
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/recovered-geometry-venv"
+          "$RUNNER_TEMP/recovered-geometry-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/recovered-geometry-venv/bin/python" decomp/reconstruction/semantic/recovered_geometry.py \
+            --elf "$RUNNER_TEMP/recovered-geometry-input/libgrowtopia.so" \
+            --catalog "$RUNNER_TEMP/recovered-geometry-catalog" \
+            --out "$RUNNER_TEMP/recovered-geometry-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile semantic C++ and compare every native fixture
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror \
+            -fno-fast-math -ffp-contract=off -frounding-math \
+            -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/recovered_geometry_native.cpp \
+            -o "$RUNNER_TEMP/recovered-geometry-native"
+          "$RUNNER_TEMP/recovered-geometry-native" \
+            "$RUNNER_TEMP/recovered-geometry-source/geometry-fixtures.tsv" \
+            | tee "$RUNNER_TEMP/recovered-geometry-source/compiled-native-result.txt" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -Fx '480 direct native/compiled C++ recovered geometry cases passed' \
+            "$RUNNER_TEMP/recovered-geometry-source/compiled-native-result.txt"
+      - name: Preserve exact semantic candidates and native evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-recovered-geometry-semantic-candidates
+          path: ${{ runner.temp }}/recovered-geometry-source/
+          if-no-files-found: error
+          retention-days: 30
