@@ -14,6 +14,9 @@ import lift
 import fp_lift as fp
 import lift_calls as calls
 from elf_image import Image
+sys.path.insert(0, str(ROOT / "bulk"))
+import fde_batch
+from lift import decode as decode_word
 from unicorn import Uc, UC_ARCH_ARM64, UC_MODE_ARM, UC_HOOK_CODE, UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE, UC_MEM_WRITE
 from unicorn import arm64_const as ac
 
@@ -43,7 +46,7 @@ def decode_function(data, image, va, name, size):
     raw = data[text[4] + va - text[3]:text[4] + va - text[3] + size]
     words = list(struct.unpack("<" + "I" * (size // 4), raw))
     decoded, reason = calls.decode_extent(va, words)
-    assert reason is None and not decoded[1], (hex(va), reason, decoded[1])
+    assert reason is None, (hex(va), reason)
     ops, _ = decoded
     pc_bases, literal_loads = {}, set()
     for i, op in enumerate(ops):
@@ -58,7 +61,97 @@ def decode_function(data, image, va, name, size):
         content = image.immutable(address, 4)
         assert content is not None and not image.overlaps_reloc(address, 4)
         literals[address] = content
-    return raw, words, ops, literals
+    return raw, words, ops, literals, sorted(decoded[1])
+
+
+def target_identity(data, image, text, symbols, fdes, target):
+    """Classify an instruction-derived external transfer without guessing."""
+    aliases = symbols.get(target, [])
+    section = image.section(target, 4)
+    base = dict(target_va=f"{target:08x}", aliases=sorted({n for _, n in aliases}),
+                symbol_extents=sorted({n for n, _ in aliases}),
+                section=image.names[section] if section is not None else None)
+    if aliases:
+        extents = sorted({n for n, _ in aliases})
+        if len(extents) == 1:
+            size = extents[0]
+            raw = image.file_bytes(target, size)
+            if raw is not None:
+                base.update(identity="defined_dynamic_symbol", extent_bytes=size,
+                            body_sha256=hashlib.sha256(raw).hexdigest())
+                return base
+    if target in fdes:
+        extent = fdes[target]["size"]
+        raw = image.file_bytes(target, extent)
+        if raw is not None:
+            base.update(identity="exact_fde_body", extent_bytes=extent,
+                        body_sha256=hashlib.sha256(raw).hexdigest(), fde=fdes[target])
+            return base
+    for index, sec in enumerate(image.sections):
+        if image.names[index] not in (".plt", ".plt.sec") or not (sec[3] <= target < sec[3] + sec[5]):
+            continue
+        stub = image.file_bytes(target, 16)
+        if stub is None:
+            break
+        words = struct.unpack("<IIII", stub)
+        a, b, c = (decode_word(w) for w in words[:3])
+        if not (a and b and c and a[:3] == ("pcaddr", 16, 0) and a[4:] == (64, True)
+                and b[:3] == ("load", 17, 16) and b[4:] == (64,)
+                and c == ("add", 16, 16, b[3], 64) and words[3] == 0xd61f0220):
+            base.update(identity="unrecognized_plt_stub", extent_bytes=16,
+                        stub_sha256=hashlib.sha256(stub).hexdigest())
+            return base
+        slot = (target & ~0xfff) + a[3] + b[3]
+        relocs = [r for r in image.reloc_by_offset.get(slot, []) if r.kind == 1026]
+        record = dict(identity="plt_stub", extent_bytes=16,
+                      stub_sha256=hashlib.sha256(stub).hexdigest(),
+                      words=[f"{w:08x}" for w in words], got_slot_va=f"{slot:08x}")
+        if len(relocs) != 1:
+            record.update(import_identity="unresolved_jump_slot", matching_jump_slots=len(relocs))
+            base.update(record)
+            return base
+        reloc = relocs[0]
+        symbol = image.symbols[reloc.symbol]
+        record.update(relocation_type=reloc.kind, relocation_symbol_index=reloc.symbol,
+                      relocation_symbol=symbol["name"], relocation_addend=reloc.addend,
+                      symbol_section=symbol["section"], symbol_va=f"{symbol['va']:x}",
+                      symbol_size=symbol["size"],
+                      import_identity="undefined_import" if symbol["section"] == 0 else "defined_import")
+        base.update(record)
+        return base
+    # A bounded target may be an interior cold label without its own dynamic
+    # symbol/FDE. Record the containing section but do not infer its extent.
+    symbols_sorted = sorted(symbols)
+    before = max((a for a in symbols_sorted if a < target), default=None)
+    after = min((a for a in symbols_sorted if a > target), default=None)
+    base.update(identity="unbounded_text_target", previous_symbol=f"{before:08x}" if before is not None else None,
+                next_symbol=f"{after:08x}" if after is not None else None)
+    return base
+
+
+def inspect_targets(args):
+    data = args.elf.read_bytes()
+    assert hashlib.sha256(data).hexdigest() == lift.SHA
+    image = Image(data)
+    text, symbols = lift.read_elf(data)
+    fdes, fde_stats = fde_batch.fde_extents(data, text, symbols)
+    records = []
+    for va, (name, size) in METHODS.items():
+        aliases = symbols[va]
+        assert {n for n, _ in aliases} == {size}
+        raw = image.file_bytes(va, size)
+        assert raw is not None
+        words = list(struct.unpack("<" + "I" * (size // 4), raw))
+        decoded, reason = calls.decode_extent(va, words)
+        assert reason is None, (hex(va), reason)
+        records.append(dict(elf_va=f"{va:08x}", name=name, extent_bytes=size,
+                            exact_words_sha256=hashlib.sha256(raw).hexdigest(),
+                            targets=[target_identity(data, image, text, symbols, fdes, t)
+                                     for t in sorted(decoded[1])]))
+    result = dict(elf_sha256=lift.SHA, fde_summary=fde_stats, methods=records)
+    args.out.mkdir(parents=True, exist_ok=False)
+    (args.out / "angle-normalize-targets.json").write_text(json.dumps(result, indent=2) + "\n")
+    print(json.dumps(result, indent=2))
 
 
 def run_one(va, raw, ops, literals, input_bits, seed):
@@ -148,7 +241,8 @@ def main(args):
     with fixture_path.open("w") as f:
         f.write("gt403-angle-normalize-v1\n")
         for va, (name, size) in METHODS.items():
-            raw, words, ops, literals = decode_function(data, image, va, name, size)
+            raw, words, ops, literals, targets = decode_function(data, image, va, name, size)
+            assert not targets, (hex(va), [f"{t:08x}" for t in targets])
             sha = hashlib.sha256(raw).hexdigest()
             item = {"elf_va": f"{va:08x}", "name": name, "extent_bytes": size,
                     "exact_words_sha256": sha, "cases": 0,
@@ -171,4 +265,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--elf", type=pathlib.Path, required=True)
     parser.add_argument("--out", type=pathlib.Path, required=True)
-    main(parser.parse_args())
+    parser.add_argument("--inspect-targets", action="store_true")
+    parsed = parser.parse_args()
+    inspect_targets(parsed) if parsed.inspect_targets else main(parsed)
