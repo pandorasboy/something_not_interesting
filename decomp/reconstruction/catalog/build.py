@@ -383,17 +383,17 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     vector_geometry_fixture_cases=collections.Counter()
     if vector_geometry is not None:
         geometry_report=json.loads((vector_geometry/"vector-geometry-summary.json").read_text())
-        assert geometry_report["elf_sha256"]==SHA and geometry_report["catalog_artifact_id"]==16379496932
-        assert geometry_report["catalog_run_id"]==48499518208
-        assert geometry_report["candidate_functions"]==5 and geometry_report["native_cases"]==80
+        assert geometry_report["elf_sha256"]==SHA and geometry_report["catalog_artifact_id"]==16381820393
+        assert geometry_report["catalog_run_id"]==48503037062
+        assert geometry_report["candidate_functions"]==7 and geometry_report["native_cases"]==112
         assert geometry_report["machine_lift_coverage_credit"]==0
-        assert (vector_geometry/"compiled-native-result.txt").read_text().strip()=="80 direct native/compiled C++ vector geometry cases passed"
+        assert (vector_geometry/"compiled-native-result.txt").read_text().strip()=="112 direct native/compiled C++ vector geometry cases passed"
         vector_geometry_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in disk_tsv(vector_geometry/"vector-geometry-evidence.tsv")}
         geometry_candidates={int(r["elf_va"],16)+IMAGE_BASE:r["model"] for r in disk_tsv(vector_geometry/"semantic-addresses-candidate.tsv")}
-        assert len(vector_geometry_rows)==5 and geometry_candidates=={a:r["semantic_model"] for a,r in vector_geometry_rows.items()}
+        assert len(vector_geometry_rows)==7 and geometry_candidates=={a:r["semantic_model"] for a,r in vector_geometry_rows.items()}
         geometry_fixtures=disk_tsv(vector_geometry/"vector-geometry-fixtures.tsv")
         vector_geometry_fixture_cases=collections.Counter(int(r["elf_va"],16)+IMAGE_BASE for r in geometry_fixtures)
-        assert len(geometry_fixtures)==80 and set(vector_geometry_fixture_cases)==set(vector_geometry_rows)
+        assert len(geometry_fixtures)==112 and set(vector_geometry_fixture_cases)==set(vector_geometry_rows)
         assert all(count==16 for count in vector_geometry_fixture_cases.values())
         for a,row in vector_geometry_rows.items():
             va=a-IMAGE_BASE

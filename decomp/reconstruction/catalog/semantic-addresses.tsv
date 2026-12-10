@@ -4815,3 +4815,5 @@ elf_va	model
 00a013e0	VectorPointConversionModel::i8
 00a0141c	VectorPointConversionModel::u8
 00a01444	VectorPointConversionModel::u8
+00a014bc	VectorGeometryModel::distance
+00a014e8	VectorGeometryModel::distance

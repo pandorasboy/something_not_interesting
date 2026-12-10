@@ -80,3 +80,8 @@ Five further named functions were promoted after exact-ELF AArch64 emulation and
 ## CL_Vec2 integer point-conversion semantic replay
 
 Twelve integer-vector constructors were promoted after exact-ELF native emulation and compiled C++ replay: signed/unsigned 32-bit, 16-bit and 8-bit outputs, each from float and double point components. Each has 16 native fixtures; all 192 output comparisons passed. The models preserve the original add-half, FCVTMS/FCVTMU, and 32/16/8-bit store behavior within representable destination ranges. Native saturation/out-of-range behavior and ABI/layout claims are excluded. See `vector-point-conversion-semantic-batch-2026-12-10.md` and `vector-point-conversion-evidence.tsv`.
+
+
+### CL_Vec2 distance semantic replay
+
+Float and double `CL_Vec2::distance` overloads were added to the geometry semantic batch. Each has 16 exact-native fixtures; all 32 native cases and compiled C++ output comparisons passed, including FPSR.IXC comparison. The finite-only model covers component subtraction, squaring, summation and square root. The NaN-only external sqrt fallback is excluded. Combined geometry evidence now covers seven functions and 112 cases, artifact `16382701367`. No machine-lift or ABI credit is claimed.

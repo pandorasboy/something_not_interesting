@@ -32,3 +32,19 @@ The replay re-hashed the authorized ELF, checked each exact catalog symbol and e
 - Exact memory read/write sets, unchanged GPRs and SP, NZCV behavior, FPCR, permitted FPSR flags, instruction traces, and guard bytes were checked in native emulation.
 
 These are named semantic reconstructions only. **No machine-lift coverage credit is added.** Original class layout, member offsets, object lifetime, calling convention, and aggregate ABI are not asserted.
+
+
+## CL_Vec2 distance semantic replay
+
+Two additional distance overloads were promoted after exact-ELF AArch64 emulation and compiled C++ replay:
+
+| ELF VA | Native function | Extent | Native cases |
+|---|---|---:|---:|
+| `00a014bc` | `CL_Vec2<float>::distance(CL_Vec2<float> const&) const` | 44 bytes | 16 |
+| `00a014e8` | `CL_Vec2<double>::distance(CL_Vec2<double> const&) const` | 52 bytes | 16 |
+
+The model subtracts corresponding components, squares the differences, adds the squared values, and takes the square root. **32/32** original-body executions and **32/32** compiled C++ output comparisons passed, including FPSR.IXC comparison.
+
+The native NaN-only external `sqrtf`/`sqrt` fallback is excluded. Inputs, intermediates and outputs are finite normal values or signed zeros under FPCR=0. No subnormal, infinity, overflow, underflow, alternate rounding mode, original object layout or ABI behavior is claimed. The two entries add no machine-lift coverage credit.
+
+The combined geometry batch now contains seven functions and 112 replay cases. Distance evidence artifact: `16382701367`, workflow run `48504628916`, SHA-256 `3a43969811f19fed0dc19e774983dedae1696220cd855d1e67834e5eee0d6509`.
