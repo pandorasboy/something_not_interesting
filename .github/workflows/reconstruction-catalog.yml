@@ -259,7 +259,9 @@ jobs:
       - name: Build native catalog and next reconstruction evidence batch
         run: |
           set -euo pipefail
-          python3 decomp/reconstruction/catalog/build.py \
+          python3 -m venv "$RUNNER_TEMP/catalog-venv"
+          "$RUNNER_TEMP/catalog-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/catalog-venv/bin/python" decomp/reconstruction/catalog/build.py \
             --elf "$RUNNER_TEMP/catalog-input/libgrowtopia.so" \
             --baseline "$RUNNER_TEMP/catalog-input/baseline/gt403-decomp.tar.gz" \
             --control "$RUNNER_TEMP/catalog-input/control" \
