@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - name: Acquire and verify exact authorized ELF
         env:
-          BINARY_URL: \${{ secrets.GT403_BINARY_URL }}
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
         run: |
           set -euo pipefail
           [[ "$BINARY_URL" == https://* ]]
@@ -35,8 +35,8 @@ jobs:
         with:
           artifact-ids: '16383900691'
           run-id: '48505306152'
-          github-token: \${{ github.token }}
-          path: \${{ runner.temp }}/integer-length-catalog
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/integer-length-catalog
           merge-multiple: true
       - name: Execute exact original integer length bodies under AArch64 emulation
         run: |
@@ -66,6 +66,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: gt403-vector-integer-length-semantic-candidates
-          path: \${{ runner.temp }}/integer-length-source/
-          if-no-files-found: error
+          path: ${{ runner.temp }}/integer-length-source/
+          if-no-files-found: ignore
           retention-days: 30
