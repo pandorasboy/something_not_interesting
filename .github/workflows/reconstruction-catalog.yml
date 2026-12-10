@@ -154,6 +154,13 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
+          artifact-ids: '16430913883'
+          run-id: '48600983956'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/integer-normalize-copy
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
           artifact-ids: '16402986524'
           run-id: '48538150388'
           github-token: ${{ github.token }}
@@ -344,6 +351,7 @@ jobs:
             --vector-small-integer-normalize "$RUNNER_TEMP/catalog-input/vector-small-integer-normalize" \
             --vector-normalize-copy "$RUNNER_TEMP/catalog-input/vector-normalize-copy" \
             --angle-normalize "$RUNNER_TEMP/catalog-input/angle-normalize" \
+            --integer-normalize-copy "$RUNNER_TEMP/catalog-input/integer-normalize-copy" \
             --bulk-local-fp "$RUNNER_TEMP/catalog-input/bulk-local-fp" \
             --bulk-closed "$RUNNER_TEMP/catalog-input/bulk-closed" \
             --bulk-closed-tail "$RUNNER_TEMP/catalog-input/bulk-closed-tail" \

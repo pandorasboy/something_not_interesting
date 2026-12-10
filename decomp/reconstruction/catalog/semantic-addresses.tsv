@@ -4920,3 +4920,9 @@ elf_va	model
 0168e0d0	DequeDistanceModel::distance
 009f1530	AngleNormalizeModel::normalize
 009f1580	AngleNormalizeModel::normalize_180
+00a015d0	VectorIntegerNormalizeCopyModel::normalize
+00a01e2c	VectorIntegerNormalizeCopyModel::normalize
+00a02688	VectorIntegerNormalizeCopyModel::normalize
+00a02f04	VectorIntegerNormalizeCopyModel::normalize
+00a037b8	VectorIntegerNormalizeCopyModel::normalize
+00a03ed0	VectorIntegerNormalizeCopyModel::normalize

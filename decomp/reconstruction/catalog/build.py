@@ -42,6 +42,44 @@ def write_tsv(path,fields,rows):
         w.writeheader()
         w.writerows(rows)
 
+def verify_integer_normalize_copy(directory, data, boundaries, native, machine_rows, semantic_rows):
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "semantic"))
+    import vector_integer_normalize_copy as replay
+
+    _, binding = replay.code_and_binding(data)
+    report = json.loads((directory / "integer-normalize-copy-evidence.json").read_text())
+    assert (report["elf_sha256"], report["catalog_run"], report["catalog_artifact"]) == (
+        SHA, 48595108415, 16429247575)
+    assert report["domain"] == replay.FP_DOMAIN and report["sqrt_fallback"] == binding
+    assert report["native_cases"] == 192
+    assert (directory / "compiled-native-result.txt").read_text().strip() == (
+        "192 native/compiled integer normalize-copy cases passed")
+    fixtures = (directory / "integer-normalize-copy-fixtures.tsv").read_bytes()
+    assert hashlib.sha256(fixtures).hexdigest() == report["fixture_sha256"] == (
+        "849531c31a06f7d894d9bbeb95ce8f8178873673e3ecae4a08e59a51f0cba12a")
+    fixture_rows = tsv(fixtures)
+    assert len(fixture_rows) == 192 and tuple(fixture_rows[0]) == replay.FIXTURE_HEADER
+    evidence = {int(row["elf_va"], 16): row for row in report["methods"]}
+    assert len(report["methods"]) == len(evidence) == 6 and evidence.keys() == replay.METHODS.keys()
+    verified = {}
+    for va, method in replay.METHODS.items():
+        a = va + IMAGE_BASE
+        assert native[a]["defined_symbol"] == "1" and a not in machine_rows
+        assert int(boundaries[a]["max_alias_size"]) == method.size
+        assert semantic_rows[a]["model"] == "VectorIntegerNormalizeCopyModel::normalize"
+        assert evidence[va] == dict(
+            elf_va=f"{va:08x}", symbol=method.symbol, kind=method.code, extent_bytes=method.size,
+            body_sha256=method.digest, result="x8_memory" if method.indirect else "x0_packed", native_cases=32)
+        cases = [row for row in fixture_rows if int(row["elf_va"], 16) == va]
+        assert len(cases) == 32 and {
+            (int(row["x"]), int(row["y"]), int(row["seed"])) for row in cases
+        } == {(x, y, seed) for x, y in replay.COMMON + replay.BOUNDARIES[method.code] for seed in (0, 1)}
+        assert all(row["kind"] == method.code and int(row["initial_fpsr"]) == 16 * int(row["seed"])
+                   and int(row["fpsr"]) in (int(row["initial_fpsr"]), 16) for row in cases)
+        verified[a] = dict(native_cases=len(cases), fp_domain=replay.FP_DOMAIN)
+    return verified
+
+
 def verify_tile_queries(directory, data, text, boundaries, native, semantic_rows):
     counts = {
         0xb78358: ("did_effect_just_end", 108),
@@ -285,7 +323,7 @@ def verify_indirect(data,indirect,text,native,image_base):
     assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
     return {row["va"]+image_base:row for row in roots},report
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None,bulk_scheduled_switch=None,scheduled_semantics=None,tile_queries=None,clothing_queries=None,angle_normalize=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None,bulk_scheduled_switch=None,scheduled_semantics=None,tile_queries=None,clothing_queries=None,angle_normalize=None,integer_normalize_copy=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -1618,9 +1656,16 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     if clothing_queries is not None:
         clothing_query_rows=verify_clothing_queries(clothing_queries,verified_provenance_closure,semantic_rows)
     assert clothing_query_models==set(clothing_query_rows)
+    integer_normalize_copy_models = {a for a, row in semantic_rows.items()
+                                     if row["model"].startswith("VectorIntegerNormalizeCopyModel::")}
+    integer_normalize_copy_rows = {}
+    if integer_normalize_copy is not None:
+        integer_normalize_copy_rows = verify_integer_normalize_copy(
+            integer_normalize_copy, data, boundaries, native, machine_rows, semantic_rows)
+    assert integer_normalize_copy_models == set(integer_normalize_copy_rows)
     deque_distance_replay={a:dict(native_cases=16,fp_domain="") for a in deque_distance_models}
-    semantic_replay_rows={**vector_arithmetic_rows,**vector_geometry_rows,**vector_point_conversion_rows,**vector_integer_geometry_rows,**vector_integer_distance_rows,**vector_normalize_rows,**vector_integer_normalize_rows,**vector_small_integer_normalize_rows,**vector_normalize_copy_rows,**angle_normalize_rows,**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows,**scheduled_semantic_rows,**tile_query_rows,**clothing_query_rows,**deque_distance_replay}
-    semantic_compiled_replay_rows={**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows,**scheduled_semantic_rows,**tile_query_rows,**clothing_query_rows,**deque_distance_replay}
+    semantic_replay_rows={**vector_arithmetic_rows,**vector_geometry_rows,**vector_point_conversion_rows,**vector_integer_geometry_rows,**vector_integer_distance_rows,**vector_normalize_rows,**vector_integer_normalize_rows,**vector_small_integer_normalize_rows,**vector_normalize_copy_rows,**angle_normalize_rows,**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows,**scheduled_semantic_rows,**tile_query_rows,**clothing_query_rows,**deque_distance_replay,**integer_normalize_copy_rows}
+    semantic_compiled_replay_rows={**recovered_geometry_rows,**avatar_tile_rows,**display_rows,**origin_ratio_rows,**scheduled_semantic_rows,**tile_query_rows,**clothing_query_rows,**deque_distance_replay,**integer_normalize_copy_rows}
     if vector_arithmetic_cpp_verified:
         semantic_compiled_replay_rows.update(vector_arithmetic_rows)
     if vector_geometry_cpp_verified:
@@ -1750,7 +1795,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "semantic_compiled_cpp_replay_cases":semantic_compiled_replay_rows.get(a,{}).get("native_cases",""),
             "semantic_replay_source":"unicorn_original_body_with_synthetic_fmod_callback_and_compiled_cpp" if a in angle_normalize_models else "unicorn_original_body_with_synthetic_callbacks_and_compiled_cpp" if a in tile_query_models else "unicorn_original_locally_bound_closure_and_compiled_cpp" if a in (clothing_query_models|deque_distance_models) else "unicorn_original_body_and_compiled_cpp" if a in semantic_replay_rows else "",
             "semantic_replay_fp_domain":semantic_replay_rows.get(a,{}).get("fp_domain",""),
-            "semantic_kind":"clothing_query" if a in clothing_query_models else "tile_query_with_callbacks" if a in tile_query_models else "angle_normalize" if a in angle_normalize_models else "scheduled_switch" if a in scheduled_semantic_models else "origin_ratio" if a in origin_ratio_models else "display_coordinate" if a in display_models else "avatar_tile_field_effect" if a in avatar_tile_models else "recovered_geometry" if a in recovered_geometry_models else "vector_normalize_copy" if a in vector_normalize_copy_models else "vector_small_integer_normalize" if a in vector_small_integer_normalize_models else "vector_integer_normalize" if a in vector_integer_normalize_models else "vector_normalize" if a in vector_normalize_models else "vector_integer_distance" if a in vector_integer_distance_models else "vector_integer_geometry" if a in vector_integer_geometry_models else "vector_point_conversion" if a in vector_point_conversion_models else "vector_geometry" if a in vector_geometry_models else "vector_arithmetic" if a in vector_arithmetic_models else "standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "immutable_guarded_math" if a in immutable_math_models else "immutable_pixel_unpack" if a in pixel_unpack_models else "other_named_semantic_model" if sem else "",
+            "semantic_kind":"clothing_query" if a in clothing_query_models else "tile_query_with_callbacks" if a in tile_query_models else "angle_normalize" if a in angle_normalize_models else "scheduled_switch" if a in scheduled_semantic_models else "origin_ratio" if a in origin_ratio_models else "display_coordinate" if a in display_models else "avatar_tile_field_effect" if a in avatar_tile_models else "recovered_geometry" if a in recovered_geometry_models else "vector_integer_normalize_copy" if a in integer_normalize_copy_models else "vector_normalize_copy" if a in vector_normalize_copy_models else "vector_small_integer_normalize" if a in vector_small_integer_normalize_models else "vector_integer_normalize" if a in vector_integer_normalize_models else "vector_normalize" if a in vector_normalize_models else "vector_integer_distance" if a in vector_integer_distance_models else "vector_integer_geometry" if a in vector_integer_geometry_models else "vector_point_conversion" if a in vector_point_conversion_models else "vector_geometry" if a in vector_geometry_models else "vector_arithmetic" if a in vector_arithmetic_models else "standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "immutable_guarded_math" if a in immutable_math_models else "immutable_pixel_unpack" if a in pixel_unpack_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
             "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
             "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
@@ -1952,6 +1997,9 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "angle_normalize_semantic_models":len(angle_normalize_models),
         "angle_normalize_native_replay_cases":sum(int(r["native_cases"]) for r in angle_normalize_rows.values()),
         "angle_normalize_compiled_cpp_replay_cases":sum(angle_normalize_fixture_cases.values()) if angle_normalize_cpp_verified else 0,
+        "vector_integer_normalize_copy_semantic_models":len(integer_normalize_copy_rows),
+        "vector_integer_normalize_copy_native_replay_cases":sum(row["native_cases"] for row in integer_normalize_copy_rows.values()),
+        "vector_integer_normalize_copy_compiled_cpp_replay_cases":sum(row["native_cases"] for row in integer_normalize_copy_rows.values()),
         "model_overlap":len(set(machine_rows)&set(semantic_rows)),
         "unique_modeled_entries":len(unique_modeled),
         "unique_modeled_dynamic_starts":sum(native[a]["defined_symbol"]=="1" for a in unique_modeled),
@@ -2053,10 +2101,11 @@ if __name__=="__main__":
     p.add_argument("--tile-queries",type=pathlib.Path)
     p.add_argument("--clothing-queries",type=pathlib.Path)
     p.add_argument("--angle-normalize",type=pathlib.Path)
+    p.add_argument("--integer-normalize-copy",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio,a.bulk_scheduled_switch,a.scheduled_semantics,a.tile_queries,a.clothing_queries,a.angle_normalize)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio,a.bulk_scheduled_switch,a.scheduled_semantics,a.tile_queries,a.clothing_queries,a.angle_normalize,a.integer_normalize_copy)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")
