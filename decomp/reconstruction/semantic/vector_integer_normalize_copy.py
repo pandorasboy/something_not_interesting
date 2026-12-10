@@ -17,7 +17,7 @@ INTEGER_COPY = re.compile(r"^_ZN7CL_Vec2I[acijhst]E9normalizeERK")
 QUEUED_ROOT = 0xA037B8
 
 
-def inspect(elf_path, catalog):
+def inspect(elf_path, catalog, objdump):
     elf = elf_path.read_bytes()
     if len(elf) != 31_481_784 or hashlib.sha256(elf).hexdigest() != lift.SHA:
         raise ValueError("original ELF identity mismatch")
@@ -51,7 +51,7 @@ def inspect(elf_path, catalog):
         digest = hashlib.sha256(elf[offset:offset + size]).hexdigest()
         print(f"{va:#x} {size} {digest} {aliases}", flush=True)
         subprocess.run(
-            ["llvm-objdump", "-d", "--triple=aarch64", f"--start-address={va}",
+            [objdump, "-d", f"--start-address={va}",
              f"--stop-address={va + size}", str(elf_path)],
             check=True,
         )
@@ -61,5 +61,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--elf", required=True, type=pathlib.Path)
     parser.add_argument("--catalog", required=True, type=pathlib.Path)
+    parser.add_argument("--objdump", required=True)
     args = parser.parse_args()
-    inspect(args.elf, args.catalog)
+    inspect(args.elf, args.catalog, args.objdump)
