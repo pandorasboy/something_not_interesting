@@ -63,39 +63,28 @@ def native_cases(data):
         assert content is not None and not image.overlaps_reloc(address, 4)
         literals[address] = content
 
-    bias = lift.CODE_BIAS
-    root = bias + VA
-    stop = bias + VA + SIZE
-    uc = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
-    mapped = set()
-    def put(address, content):
-        for page in range(address & ~4095, ((address + len(content) - 1) & ~4095) + 1, 4096):
-            if page not in mapped:
-                uc.mem_map(page, 4096)
-                mapped.add(page)
-        uc.mem_write(address, content)
-    put(root, raw)
-    for address, content in literals.items():
-        put(bias + address, content)
-    put(POINTER, bytes(4))
-
     rows = []
     for current, target, step in itertools.product(ANGLES, ANGLES, STEPS):
         inputs = tuple(fbits(value) for value in (current, target, step))
         for seed in (0, 1):
-            # Use an independent image bias on the second execution.
-            if seed:
-                uc = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
-                mapped = set()
-                bias = lift.CODE_BIAS + 0x100000000
-                root = bias + VA
-                stop = root + SIZE
-                put(root, raw)
-                for address, content in literals.items(): put(bias + address, content)
-                put(POINTER + 0x10000, bytes(4))
-                pointer = POINTER + 0x10000
-            else:
-                pointer = POINTER
+            # Every execution gets a fresh machine so its pointer object is
+            # mapped at the same address used in this case's read/write set.
+            bias = lift.CODE_BIAS + (0x100000000 if seed else 0)
+            root = bias + VA
+            stop = root + SIZE
+            pointer = POINTER + (0x10000 if seed else 0)
+            uc = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+            mapped = set()
+            def put(address, content):
+                for page in range(address & ~4095, ((address + len(content) - 1) & ~4095) + 1, 4096):
+                    if page not in mapped:
+                        uc.mem_map(page, 4096)
+                        mapped.add(page)
+                uc.mem_write(address, content)
+            put(root, raw)
+            for address, content in literals.items():
+                put(bias + address, content)
+            put(pointer, bytes(4))
             trace, reads, writes, errors = [], set(), set(), []
             last_fp = [None]
             def access(machine, kind, address, size, value, _):

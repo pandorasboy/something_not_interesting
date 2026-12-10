@@ -5,3 +5,7 @@ The candidate model at `TurnAngleModel::turn_toward` is tested against the exact
 The replay covers 5,184 executions from current and target angles around negative, positive, and wrap boundaries, eight nonnegative finite step values, and two independent image biases. It admits finite normal binary32 values and signed zero under FPCR 0. It bounds each original execution to 8,192 instructions and records the FP status, trace length, exact pointer read/write byte sets, and immutable read addresses.
 
 A successful compiled comparison is required before this batch can be promoted. The selected grid does not claim arbitrary binary32 inputs, unusual FP environments, caller-specific object state, or full ABI behavior.
+
+## Replay attempt history
+
+Actions run `48581533824` fetched and hash-checked the authorized ELF but stopped before generating fixtures. The first harness version recreated Unicorn for the second image bias but then reused that machine for the next first-bias case, leaving the pointer page unmapped. The harness now creates and maps a fresh machine for every execution. This run provides no semantic pass/fail evidence for the candidate C++ model.
