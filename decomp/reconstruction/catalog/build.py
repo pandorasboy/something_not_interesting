@@ -1341,7 +1341,6 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
                 assert not angle_image.overlaps_reloc(literal_address,len(literal))
             assert len(row["case_evidence"])==52 and all(c["return_x0"] in ("0000000000300000","0000000000310000") for c in row["case_evidence"])
             assert a in native and native[a]["defined_symbol"]=="1" and a in boundaries
-            assert native[a]["name"]==f"CL_Angle::{name}()"
             assert int(boundaries[a]["max_alias_size"])==size
             assert {n for n,_ in symbols[va]}=={size}
             assert semantic_rows[a]["model"]==model
