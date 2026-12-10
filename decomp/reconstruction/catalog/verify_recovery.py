@@ -1,4 +1,4 @@
-"""Catalog promotion for the four pinned targeted-recovery batches.
+"""Catalog promotion for the six pinned targeted-recovery batches.
 
 Verify exact bodies, decoded closures, PLT relocation identity and full
 fixture provenance against the authorized image. Only root addresses count.
@@ -13,6 +13,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]/"bulk"))
 import recovery_targets as rt
 import facade_deque_recovery as fd
+import range_recovery as rr
 from local_fp import calls, lift
 from elf_image import Image
 
@@ -29,6 +30,10 @@ PINS = {
               "2f6ea0f1e7f9e1e46869005bce242ad706890b8ea37b5f36b52daa3f2c6a96b3"),
     "last_facade": ({fd.JOBS[1]}, {fd.JOBS[1]}, 25,
               "4503f3f3d360188a25e4d94e32c43634e5565b36b7bfb89ca4779a7667c85917"),
+    "range": (set(rr.ROOTS)-set(rr.ITERATORS),set(rr.ROOTS),142,
+              "a639dda860db53ed6f2a86dc158768b9a45cdf4763e912cc5ffd31cac42920c6"),
+    "iterator_range": (set(rr.ITERATORS),set(rr.ITERATORS),45,
+              "fafb4eee13929e17ff5455c32291f743e6e6691e2d181f45006abb40251a4e1e"),
 }
 
 
@@ -37,7 +42,14 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     report = json.loads((batch/"coverage.json").read_text())
     assert report["elf_sha256"] == lift.SHA
     new = kind in ("facade_deque","last_facade")
-    if new:
+    is_range = kind in ("range","iterator_range")
+    if is_range:
+        assert report["source_catalog_artifact"]==rr.CATALOG
+        assert report["source_rejection_artifact"]==16410486587
+        assert report.get("source_latest_artifact")== (16440371301 if kind=="iterator_range" else None)
+        evidence_sha="5c350250d30f72f631211744ad755796d2c9d5811ea6ac333af0b1884ca0c733" if kind=="iterator_range" else "ab32a682514ca5a3ec7d0f56615ca473b3592129446d2c1f5486cf09738cfc2a"
+        assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()==evidence_sha
+    elif new:
         assert report["source_catalog_artifact"] == fd.CATALOG
         assert report["source_rejection_artifacts"] == [16432673233,16410486587]+([16434867307] if kind=="last_facade" else [])
     else:
@@ -162,7 +174,18 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         allowed = {bias+closure[t]["got_slot"]:bias+closure[t]["targets"][0] for t in deps if closure[t]["kind"]=="plt"}
         assert all(got[a]==v for a,v in allowed.items())
         copy = list(initial)
-        if new:
+        if is_range:
+            stride,proof=rr.increment_evidence(va,closure)
+            assert stride is not None and stride==e["stride"]
+            assert [list(p) for p in proof]==e["increment_evidence"]
+            assert not guarded[va] and not immutable
+            profile="correlated_erase" if va in rr.ERASE else "correlated_fill" if va in rr.FILL else "correlated_destroy"
+            assert r["bulk_fixture_profile"]==profile
+            overlay=rr.overlay(copy,seed,va,stride)
+            state=dict(trace=trace,got=list(got.items()),image_bytes=list(immutable.items()),reads=reads,
+                       writes=list(writes.items()),registers=w[105:139],fpsr=w[104])
+            assert rr.validate(va,seed,stride,(initial,flags,None,state,root)) is None
+        elif new:
             deque = va in fd.DEQUE_ASSIGN+fd.DEQUE_VALUE
             spec = fd.deque_spec(va,closure) if deque else None
             assert (list(spec) if spec else None)==e["deque_spec"]

@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-10 (catalog 90). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-10 (catalog 91). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,14 +8,14 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `33b1c98a69da0636754cda280385b28044c1945d` |
-| Catalog run | [48618452994](https://github.com/pandorasboy/something_not_interesting/actions/runs/48618452994), workflow run #92 |
+| Verified catalog/code commit | `dfe3c8de5b1ad5e2e0ea222d940a68aca4947883` |
+| Catalog run | [48619748755](https://github.com/pandorasboy/something_not_interesting/actions/runs/48619748755), workflow run #93 |
 | Semantic regression | [48618453357](https://github.com/pandorasboy/something_not_interesting/actions/runs/48618453357), 21/21 tests passed in Actions. |
-| Catalog artifact | `16438493218`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `cdd66c200f9905ae2c444ac4ca17b1804a39eda6d8a1f22c46ec74efe3c19d32` (connector archive independently rehashed; workflow succeeded) |
-| Catalog artifact expiry | 2027-01-09 18:40:14 UTC |
+| Catalog artifact | `16440645480`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `ea14f42db5ebbebd21e49a39c0fec2f1e62223be1bd035d8dc127720bce862ad` (connector archive independently rehashed; workflow succeeded) |
+| Catalog artifact expiry | 2027-01-09 18:46:17 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Eight avatar pose models passed 1,560 comparisons, pending catalog promotion; 21 range roots passed 42 machine comparisons, three exact iterator wrappers retried independently. |
+| Pending integration or verification | Eight avatar pose semantics integrated. All 24 range roots passed 48 native/compiled comparisons, awaiting consolidated integration. |
 
 | Measure | Verified count |
 |---|---:|
@@ -23,8 +23,8 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Modeled defined dynamic starts | 17,125 (35.59%) |
 | Remaining defined dynamic starts | 30,995 |
 | Machine lifts | 16,907 |
-| Semantic models | 4,948 |
-| Other/non-library named semantic models | 1,500 |
+| Semantic models | 4,956 |
+| Other/non-library named semantic models | 1,508 |
 | Compiled native machine-oracle cases | 33,808 |
 | Actual immutable-data-backed models | 205 |
 | Distinct bulk candidates / accepted / rejected | 1,832 / 1,649 / 183 |
@@ -51,12 +51,12 @@ Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actio
 | Priority | Target | Next action |
 |---|---|---|
 | Shared fixture recovery | All 25 facade/deque roots verified | Complete; no repeated native runs. |
-| Guarded FP recovery | 13 punch callers verified | Eight game-specific independent pose models in semantic/avatar_pose.py, include/gt403/avatar_pose.hpp; exact TurnAngleToward closure; 1,560 planned cases. |
-| Containers | Remaining deque fixtures | 21 deque semantics integrated. New targeted range_recovery.py: 24 earlier rejects, correlated empty/two-element intervals, exact increment proof. |
+| Guarded FP recovery | 13 punch callers verified | Eight game-specific pose models integrated in catalog 91, 1,560 verified comparisons. Select new game-specific roots. |
+| Containers | Remaining deque fixtures | 24 correlated range roots verified, pending integration; 21 deque semantics already integrated. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
 | Durable inputs | Pinned baseline and historic artifacts | Keep private copies outside the tracked tree and verify hashes and expiry before reuse. |
 
-Direct Cloud CLI access to the artifact storage redirect returned HTTP 403. The GitHub connector downloaded the new catalog archive and the GitHub Actions runner independently rehashed the pinned baseline and the new native evidence. The catalog 90 ZIP was downloaded through the connector and independently SHA-256 rehashed; ZIP CRC passed.
+Direct Cloud CLI access to the artifact storage redirect returned HTTP 403. The GitHub connector downloaded the new catalog archive and the GitHub Actions runner independently rehashed the pinned baseline and the new native evidence. The catalog 91 ZIP was downloaded through the connector and independently SHA-256 rehashed; ZIP CRC passed.
 
 ## 3. Start in either environment
 
@@ -71,7 +71,7 @@ git switch decomp-4.03
 git pull --ff-only origin decomp-4.03
 git rev-parse HEAD
 gh auth status
-gh run view 48618452994 --repo pandorasboy/something_not_interesting
+gh run view 48619748755 --repo pandorasboy/something_not_interesting
 ```
 
 If the working tree has changes or a divergence, preserve them and reconcile rather than discarding or force-pulling. A local authorized ELF is optional for reading documentation and writing code, but required for local native verification. Set its path yourself; do not put the URL or credentials into the repository. Example POSIX shell setup (replace the path):
@@ -103,7 +103,7 @@ The canonical complete input map (artifact IDs, run IDs, output paths, tool vers
 | Leaf source / native fixtures | 48385690040 | 16325867956 |
 | Direct call source / native fixtures | 48389033359 | 16328670471 |
 | ELF data provenance | 48309832173 | 16287907113 |
-| Latest catalog (88) | 48618452994 | 16434592363 |
+| Latest catalog (88) | 48619748755 | 16434592363 |
 
 With an authenticated `gh` CLI and appropriate repository/artifact permissions, download the exact catalog archive (rather than using a previously mounted chat file):
 
