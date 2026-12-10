@@ -22,3 +22,7 @@ Use a private authorized backup or restore the exact baseline if the artifact ex
 Latest completed catalog at the time of this note: run 64 (workflow run 48535158551, artifact 16401022243), 48,120 defined dynamic starts, 15,392 unique modeled starts. Run 63 bulk plan: run 48535158533, artifact 16399379065. The first local-FP replay examines 147 candidates and uses the existing guarded decoder and compiled runner with synthetic ordinary FP memory. Run 2 (48538150388, artifact 16402986524) passed 144 native/compiled full-state comparisons for 72 new machine-lift roots. Catalog promotion validates original words, decoded operations and disjointness. The first failed run receives no credit. Keep machine and named semantic coverage separate.
 
 Prefer larger batches with shared dependencies and consolidate verified promotions rather than rebuilding the full catalog per overload. Re-read current branch and workflow results before proceeding.
+
+## Bulk closed replay follow-up
+
+Run 48539473218, artifact 16401343763, verified 187 new machine roots and 374 full-state native/compiled cases. The 534-entry closure is not additional coverage. The next candidates are the 381 remaining structurally eligible short closed roots, then instruction-extension and pointer-profile failures. Keep the previous 813 rejection diagnostics; do not re-run them unchanged.
