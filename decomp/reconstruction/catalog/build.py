@@ -1281,7 +1281,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             a=int(r["elf_va"],16)+IMAGE_BASE
             assert r["operation"]==display_rows[a]["operation"]
             assert len(r["inputs"].split(","))==16 and int(r["fpsr"],16) in (0,16)
-            names=set(filter(None,r["used_objects"].split(",")))
+            names=set() if r["used_objects"]=="-" else set(filter(None,r["used_objects"].split(",")))
             assert names<=set(object_slots)
             used[a].update(names)
         stubs,_=call_lifter.resolved_plt(data)
@@ -1317,7 +1317,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             assert sorted(used[a])==r["conditional_objects"]
             if used[a]:
                 display_conditional.add(a)
-                assert a in bulk_object_names and used[a]<=set(bulk_object_names[a])
+                assert a in bulk_object_names and set(bulk_object_names[a])<=used[a]
             r["native_cases"]="64"
             r["fp_domain"]=report["fp_domain"]
         assert len(display_conditional)==20
