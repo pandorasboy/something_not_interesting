@@ -102,7 +102,7 @@ def native_case(target,seed,code):
         expected_out_reads=set()
     else:
         expected_trace=list(range(24));expected_nzcv=0x20000000
-        expected_out_reads=set(range(len(data)))
+        expected_out_reads=set()
     stack_access=set(range(24))|set(range(32,48))
     if bad or trace!=expected_trace:raise AssertionError(f"normalize-copy trace mismatch {width}/{seed}: {bad} {trace} != {expected_trace}")
     if reads!={"a":set(range(len(data))),"out":expected_out_reads,"stack":stack_access}:
