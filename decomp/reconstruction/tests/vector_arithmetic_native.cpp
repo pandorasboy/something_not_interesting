@@ -33,8 +33,7 @@ template<class T> bool run_case(const std::string& operation,std::uint64_t a0,st
         const auto result=Model::componentwise_multiply(a,b,inexact);
         actual0=to_bits(result.x);actual1=to_bits(result.y);
     } else if(operation=="multiply_assign") {
-        auto& result=Model::multiply_assign(a,b,inexact);
-        if(&result!=&a)return false;
+        Model::multiply_assign(a,b,inexact);
         actual0=to_bits(a.x);actual1=to_bits(a.y);
     } else return false;
     const auto actual_fpsr=inexact?16U:0U;

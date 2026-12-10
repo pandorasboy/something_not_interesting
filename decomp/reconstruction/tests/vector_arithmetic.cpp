@@ -20,11 +20,11 @@ int main() {
     CHECK(!ix);
     auto fm=F::componentwise_multiply(fa,fb,ix);
     CHECK(fm.x==3.0f&&fm.y==-1.0f);
-    auto& fr=F::multiply_assign(fa,fb,ix);
-    CHECK(&fr==&fa&&fa.x==3.0f&&fa.y==-1.0f);
+    F::multiply_assign(fa,fb,ix);
+    CHECK(fa.x==3.0f&&fa.y==-1.0f);
     F::Vec2 self{2.0f,-3.0f};
-    auto& self_result=F::multiply_assign(self,self,ix);
-    CHECK(&self_result==&self&&self.x==4.0f&&self.y==9.0f);
+    F::multiply_assign(self,self,ix);
+    CHECK(self.x==4.0f&&self.y==9.0f);
 
     ix=false;
     D::Vec2 da{0.1,-0.3},db{0.2,0.4};
@@ -33,8 +33,8 @@ int main() {
     CHECK(ix);
     auto dm=D::componentwise_multiply(da,db,ix);
     CHECK(std::isnormal(dm.x)&&std::isnormal(dm.y));
-    auto& dr=D::multiply_assign(da,db,ix);
-    CHECK(&dr==&da&&std::isnormal(da.x)&&std::isnormal(da.y));
+    D::multiply_assign(da,db,ix);
+    CHECK(std::isnormal(da.x)&&std::isnormal(da.y));
 
     ix=false;
     F::Vec2 zeros{-0.0f,0.0f},ones{1.0f,-1.0f};

@@ -84,14 +84,13 @@ public:
 
     // CL_Vec2<T>::operator*=(CL_Vec2<T> const&). The native pair load captures
     // both original lhs components; rhs.y is read after the first lhs store.
-    static Vec2& multiply_assign(Vec2& lhs,const Vec2& rhs,bool& inexact) {
+    static void multiply_assign(Vec2& lhs,const Vec2& rhs,bool& inexact) {
         const T right_x=rhs.x;
         const T left_x=lhs.x;
         const T left_y=lhs.y;
         lhs.x=multiply(right_x,left_x,inexact);
         const T right_y=rhs.y;
         lhs.y=multiply(right_y,left_y,inexact);
-        return lhs;
     }
 };
 
