@@ -26,3 +26,5 @@ Prefer larger batches with shared dependencies and consolidate verified promotio
 ## Bulk closed replay follow-up
 
 Run 48539473218, artifact 16401343763, verified 187 new machine roots and 374 full-state native/compiled cases. The 534-entry closure is not additional coverage. The next candidates are the 381 remaining structurally eligible short closed roots, then instruction-extension and pointer-profile failures. Keep the previous 813 rejection diagnostics; do not re-run them unchanged.
+
+The second bulk partition (run 48540244682, artifact 16402038424) verified another 168 roots and 336 cases. All 1,381 eligible short closed roots from catalog 65 are now considered; 355 accepted and 1,026 rejected. Do not repeat unchanged profiles. Next focus: additional exact instruction forms, larger structurally closed roots, and bounded fixture improvements for specific rejection classes.

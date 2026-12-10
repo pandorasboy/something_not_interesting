@@ -183,7 +183,7 @@ def verify_indirect(data,indirect,text,native,image_base):
     assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
     return {row["va"]+image_base:row for row in roots},report
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -355,34 +355,46 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     bulk_closed_rows={}
     bulk_closed_local={}
     bulk_closed_fp={}
-    bulk_closed_report={}
-    if bulk_closed is not None:
-        bulk_closed_report=json.loads((bulk_closed/"coverage.json").read_text())
-        assert bulk_closed_report["elf_sha256"]==SHA
-        assert bulk_closed_report["source_catalog_artifact"]==16402271960
-        assert bulk_closed_report["source_leaf_artifact"]==16325867956
-        assert bulk_closed_report["source_calls_artifact"]==16328670471
-        assert bulk_closed_report["eligible"]==1381 and bulk_closed_report["considered"]==1000
-        assert bulk_closed_report["lifted"]==187 and bulk_closed_report["native_cases_passed"]==374
-        assert bulk_closed_report["semantic_coverage_credit"]==0
-        assert bulk_closed_report["profile_counts"]=={"pointer_fields":187}
-        assert (bulk_closed/"native-cpp-result.txt").read_text().strip()=="374 direct native/compiled C++ fixture cases passed"
-        roots=json.loads((bulk_closed/"manifest.json").read_text())
-        closure_records=json.loads((bulk_closed/"closure-manifest.json").read_text())
+    bulk_closed_report={"considered":0,"closure_functions":0}
+    bulk_closed_seen=set()
+    bulk_closed_closure=set()
+    for batch,offset,considered,accepted,closure_count,profiles in (
+            (bulk_closed,0,1000,187,534,{"pointer_fields":187}),
+            (bulk_closed_tail,1000,381,168,354,{"pointer_fields":164,"normal_fp":4})):
+        if batch is None:
+            continue
+        report=json.loads((batch/"coverage.json").read_text())
+        assert report["elf_sha256"]==SHA
+        assert report["source_catalog_artifact"]==16402271960
+        assert report["source_leaf_artifact"]==16325867956
+        assert report["source_calls_artifact"]==16328670471
+        assert report["eligible"]==1381 and report["considered"]==considered
+        assert report.get("batch_offset",0)==offset
+        assert report["lifted"]==accepted and report["native_cases_passed"]==2*accepted
+        assert report["semantic_coverage_credit"]==0
+        assert report["profile_counts"]==profiles
+        assert (batch/"native-cpp-result.txt").read_text().strip()==f"{2*accepted} direct native/compiled C++ fixture cases passed"
+        roots=json.loads((batch/"manifest.json").read_text())
+        closure_records=json.loads((batch/"closure-manifest.json").read_text())
         closure={row["va"]:row for row in closure_records}
-        assert len(closure)==len(closure_records)==bulk_closed_report["closure_functions"]==534
-        assert len({row["va"] for row in roots})==len(roots)==187
+        assert len(closure)==len(closure_records)==report["closure_functions"]==closure_count
+        assert len({row["va"] for row in roots})==len(roots)==accepted
         assert all(closure[row["va"]]==row for row in roots)
         assert set(closure)==set().union(*(set(call_lifter.closure(row["va"],closure)) for row in roots))
-        native_oracles=json.loads((bulk_closed/"native-oracle-functions.json").read_text())
-        assert len(native_oracles)==187 and {r["va"]:r["native_cases_passed"] for r in native_oracles}=={r["va"]:2 for r in roots}
-        fixture_lines=(bulk_closed/"call-fixtures.txt").read_text().splitlines()
-        assert fixture_lines[0]=="gt403-call-fixtures-v4" and fixture_lines[-1]=="end 176 0"
+        native_oracles=json.loads((batch/"native-oracle-functions.json").read_text())
+        assert len(native_oracles)==accepted and {r["va"]:r["native_cases_passed"] for r in native_oracles}=={r["va"]:2 for r in roots}
+        fixture_lines=(batch/"call-fixtures.txt").read_text().splitlines()
+        assert fixture_lines[0]=="gt403-call-fixtures-v4" and fixture_lines[-1]==f"end {2*accepted:x} 0"
         cases=[(int(line.split()[1],16),int(line.split()[2],16)) for line in fixture_lines[1:-1] if line.startswith("case ")]
-        assert len(cases)==374 and set(cases)=={(r["va"],seed) for r in roots for seed in (0,1)}
-        rejected=disk_tsv(bulk_closed/"rejected-candidates.tsv")
-        assert len(rejected)==813 and len({int(r["elf_va"],16) for r in rejected})==813
+        assert len(cases)==2*accepted and set(cases)=={(r["va"],seed) for r in roots for seed in (0,1)}
+        rejected=disk_tsv(batch/"rejected-candidates.tsv")
+        assert len(rejected)==considered-accepted and len({int(r["elf_va"],16) for r in rejected})==considered-accepted
         assert not {r["va"] for r in roots}&{int(r["elf_va"],16) for r in rejected}
+        considered_addresses={r["va"] for r in roots}|{int(r["elf_va"],16) for r in rejected}
+        assert len(considered_addresses)==considered and not considered_addresses&bulk_closed_seen
+        bulk_closed_seen.update(considered_addresses)
+        bulk_closed_closure.update(closure)
+        assert dict(collections.Counter(r["bulk_fixture_profile"] for r in roots))==profiles
         stubs,_=call_lifter.resolved_plt(data)
         starts=sorted(symbols)
         local={}
@@ -422,11 +434,12 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             assert a in native and native[a]["defined_symbol"]=="1" and a not in machine_rows
             assert a in boundaries and int(boundaries[a]["max_alias_size"])==row["size"]
             assert row["kind"]=="text" and row["size"]<=256 and (row["targets"] or guarded[va])
-            assert row["bulk_fixture_profile"]=="pointer_fields"
+            assert row["bulk_fixture_profile"] in profiles
             bulk_closed_rows[a]=row
             bulk_closed_local[a]=local[va]
             bulk_closed_fp[a]=guarded[va]
         machine_rows.update(bulk_closed_rows)
+    bulk_closed_report={"considered":len(bulk_closed_seen),"closure_functions":len(bulk_closed_closure)}
     leaf_native_cases=sum(oracle.values())
     leaf_both_cases=sum(x==2 for x in oracle.values())
     oracle.update({a:2 for a in set(call_rows)|set(virtual_rows)|set(indirect_rows)|set(bulk_fp_rows)|set(bulk_closed_rows)})
@@ -1102,10 +1115,11 @@ if __name__=="__main__":
     p.add_argument("--vector-normalize-copy",type=pathlib.Path)
     p.add_argument("--bulk-local-fp",type=pathlib.Path)
     p.add_argument("--bulk-closed",type=pathlib.Path)
+    p.add_argument("--bulk-closed-tail",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")
