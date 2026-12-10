@@ -65,7 +65,10 @@ def self_test():
     assert why is None and r[0][1]==TRAP
     assert decode(0x1000,[0xffffffff,0xd65f03c0])[1] is not None
     assert decode(0x1000,[0xb4000040,0xffffffff,0xd65f03c0])[1] is not None
-    assert decode(0x1000,[0x14000002,0xffffffff])[1] is not None
+    assert decode(0x1000,[0xb4000040,0xd65f03c0])[1] is not None
+    # An external direct B is a structural tail; exact target closure is checked later.
+    r,why=decode(0x1000,[0x14000002,0xffffffff])
+    assert why is None and r[1]=={0x1008}
 
 def generate(a):
     self_test()

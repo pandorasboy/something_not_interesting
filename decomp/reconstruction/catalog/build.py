@@ -323,7 +323,7 @@ def verify_indirect(data,indirect,text,native,image_base):
     assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
     return {row["va"]+image_base:row for row in roots},report
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None,bulk_scheduled_switch=None,scheduled_semantics=None,tile_queries=None,clothing_queries=None,angle_normalize=None,integer_normalize_copy=None,bulk_recovery=None,bulk_recovery_retry=None,bulk_facade_deque=None,bulk_last_facade=None,deque_subtract=None,avatar_pose=None,bulk_range=None,bulk_iterator_range=None,bulk_pose_more=None,bulk_pose_tile=None,bulk_linear_fit=None,tile_coordinate=None,bulk_ui_query=None,bulk_display_object=None,bulk_world_count=None,bulk_remaining_query=None,bulk_hud_object=None,bulk_expanded_graph=None,bulk_reachable_cfg=None,primitive_models=None,leaf_family=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None,bulk_scheduled_switch=None,scheduled_semantics=None,tile_queries=None,clothing_queries=None,angle_normalize=None,integer_normalize_copy=None,bulk_recovery=None,bulk_recovery_retry=None,bulk_facade_deque=None,bulk_last_facade=None,deque_subtract=None,avatar_pose=None,bulk_range=None,bulk_iterator_range=None,bulk_pose_more=None,bulk_pose_tile=None,bulk_linear_fit=None,tile_coordinate=None,bulk_ui_query=None,bulk_display_object=None,bulk_world_count=None,bulk_remaining_query=None,bulk_hud_object=None,bulk_expanded_graph=None,bulk_reachable_cfg=None,primitive_models=None,leaf_family=None,scalar_contracts=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -1037,10 +1037,10 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     prefixes.update({a:0 for a in set(call_rows)|set(virtual_rows)|set(indirect_rows)|set(bulk_fp_rows)|set(bulk_closed_rows)})
     sem_records=disk_tsv(semantic)
     broad_semantic_rows={}
-    if primitive_models is not None or leaf_family is not None:
+    if primitive_models is not None or leaf_family is not None or scalar_contracts is not None:
         from verify_broad_families import semantic_verify
         names={a:boundaries.get(a,{}).get("symbol") or r["name"] for a,r in native.items()}
-        for batch,kind in ((primitive_models,"primitive"),(leaf_family,"leaf-family")):
+        for batch,kind in ((primitive_models,"primitive"),(leaf_family,"leaf-family"),(scalar_contracts,"scalar-contract")):
             if batch is None:continue
             rows=semantic_verify(data,text,symbols,batch,kind,leaf_rows,oracle,names,IMAGE_BASE)
             assert not set(rows)&set(broad_semantic_rows)
@@ -1048,8 +1048,6 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         derived=[dict(elf_va=f"{a-IMAGE_BASE:08x}",model=r["model"]) for a,r in sorted(broad_semantic_rows.items())]
         assert not {r["elf_va"] for r in derived}&{r["elf_va"] for r in sem_records}
         sem_records.extend(derived)
-        out.mkdir(parents=True,exist_ok=True)
-        write_tsv(out/"semantic-family-addresses.tsv",["elf_va","model"],derived)
     semantic_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in sem_records}
     assert len(sem_records)==len(semantic_rows) and set(semantic_rows)<=set(native)
     recovered_geometry_models={a for a,r in semantic_rows.items() if r["model"].startswith("RecoveredGeometryModel::")}
@@ -1812,6 +1810,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         if kind=="unknown":
             unknown_counts[a]+=count
     out.mkdir(parents=True,exist_ok=False)
+    if broad_semantic_rows:
+        write_tsv(out/"semantic-family-addresses.tsv",["elf_va","model"],derived)
     fields=["ghidra_address","elf_va","name","scope","defined_symbol","symbol_extent_bytes",
             "baseline_body_bytes","baseline_status","baseline_warning","baseline_path",
             "range_status","range_candidate_path","control_status","control_candidate_path",
@@ -2219,10 +2219,11 @@ if __name__=="__main__":
     p.add_argument("--bulk-reachable-cfg",type=pathlib.Path)
     p.add_argument("--primitive-models",type=pathlib.Path)
     p.add_argument("--leaf-family",type=pathlib.Path)
+    p.add_argument("--scalar-contracts",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio,a.bulk_scheduled_switch,a.scheduled_semantics,a.tile_queries,a.clothing_queries,a.angle_normalize,a.integer_normalize_copy,a.bulk_recovery,a.bulk_recovery_retry,a.bulk_facade_deque,a.bulk_last_facade,a.deque_subtract,a.avatar_pose,a.bulk_range,a.bulk_iterator_range,a.bulk_pose_more,a.bulk_pose_tile,a.bulk_linear_fit,a.tile_coordinate,a.bulk_ui_query,a.bulk_display_object,a.bulk_world_count,a.bulk_remaining_query,a.bulk_hud_object,a.bulk_expanded_graph,a.bulk_reachable_cfg,a.primitive_models,a.leaf_family)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio,a.bulk_scheduled_switch,a.scheduled_semantics,a.tile_queries,a.clothing_queries,a.angle_normalize,a.integer_normalize_copy,a.bulk_recovery,a.bulk_recovery_retry,a.bulk_facade_deque,a.bulk_last_facade,a.deque_subtract,a.avatar_pose,a.bulk_range,a.bulk_iterator_range,a.bulk_pose_more,a.bulk_pose_tile,a.bulk_linear_fit,a.tile_coordinate,a.bulk_ui_query,a.bulk_display_object,a.bulk_world_count,a.bulk_remaining_query,a.bulk_hud_object,a.bulk_expanded_graph,a.bulk_reachable_cfg,a.primitive_models,a.leaf_family,a.scalar_contracts)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")

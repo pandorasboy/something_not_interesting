@@ -146,6 +146,8 @@ def graph_verify(data,leaf,previous,batches):
     return output
 
 def semantic_verify(data,text,symbols,batch,kind,leaf_rows,oracle,names,image_base):
+    if kind=="scalar-contract":
+        return scalar_verify(data,text,symbols,batch,leaf_rows,oracle,names,image_base)
     count,case_count,fixture_sha,evidence_sha,label=SEM_PINS[kind]
     report=json.loads(pinned(batch/(kind+"-evidence.json"),evidence_sha))
     assert report["elf_sha256"]==lift.SHA and report["source_catalog_artifact"]==pm.CATALOG
@@ -209,4 +211,53 @@ def semantic_verify(data,text,symbols,batch,kind,leaf_rows,oracle,names,image_ba
                 assert field==expected_field
                 assert (actual,stored)==((owner+offset if rule==2 else field if rule==3 else owner),0)
     assert len(seen)==count*case_count
+    return results
+
+def scalar_verify(data,text,symbols,batch,leaf_rows,oracle,names,image_base):
+    import scalar_contract as sc
+    raw=pinned(batch/"scalar-contract-evidence.json","c7b6544d04c5dea4a909c51ab483a81e6e6c3037c0aa489d233d595e513255b2")
+    report=json.loads(raw)
+    assert report["elf_sha256"]==lift.SHA and report["source_catalog_artifact"]==sc.CATALOG
+    assert report["excluded_artifacts"]==[16448340636,16450535382] and not report["rejected"] and report["native_cases"]==8144
+    assert (batch/"compiled-native-result.txt").read_text().strip()=="8144 independent native/compiled scalar contract cases passed"
+    evidence={r["va"]:r for r in report["models"]}
+    assert len(evidence)==len(report["models"])==1018
+    specs={};results={}
+    for va,r in evidence.items():
+        a=va+image_base;row=leaf_rows[a]
+        assert oracle[a]==2 and names[a]==r["name"] and r["native_cases"]==8
+        assert va in symbols and {s for s,_ in symbols[va]}=={row["size"]}
+        off=text[4]+va-text[3];raw=data[off:off+row["size"]]
+        assert hashlib.sha256(raw).hexdigest()==r["body_sha256"]
+        assert raw==b"".join(int(w,16).to_bytes(4,"little") for w in row["words"])
+        decoded,why=lift.decode_body([int(w,16) for w in row["words"]])
+        assert why is None and [list(o) for o in decoded]==row["ops"]
+        spec=sc.classify(row)
+        assert spec is not None and json.loads(json.dumps(spec))==r["spec"]
+        assert r["model"]==sc.PREFIX+spec["family"]
+        specs[va]=spec
+        results[a]=dict(model=r["model"],native_cases=8,fp_domain="")
+    lines=pinned(batch/"scalar-contract-fixtures.txt","71e2acd6c86c492294f23b6254d97538861241ebb91a9ad563a32f61ef1a5ae6").decode().splitlines()
+    assert lines[0]=="gt403-scalar-contract-v1" and len(lines)==8145
+    seen=set()
+    for line in lines[1:]:
+        words=[int(x,16) for x in line.split()]
+        va,seed,kind,width,param,write,count=words[:7]
+        assert va in specs and 0<=seed<8 and (va,seed) not in seen
+        seen.add((va,seed));spec=specs[va]
+        assert (kind,width,param)==spec["returned"] and bool(write)==spec["writes"] and write in (0,1) and count==len(spec["fields"])
+        args=words[7:11];assert args==[0x20080+(seed&1)*0x100000000]+[pm.WORDS[(seed+3*i)%8] for i in (1,2,3)]
+        assert len(words)==12+5*count
+        read=None
+        for i,(off,bits,src) in enumerate(spec["fields"]):
+            at=11+5*i
+            assert words[at:at+3]==[off,bits,src]
+            mask=(1<<bits)-1
+            before,after=words[at+3:at+5]
+            assert before==pm.WORDS[(seed+2*i+1)%8]&mask
+            assert after==((0 if src==31 else args[src])&mask if write else before)
+            if not write:read=before
+        expected=(param&((1<<width)-1) if kind==0 else args[param]&((1<<width)-1) if kind==1 else read if kind==2 else args[0]+param)
+        assert words[-1]==expected
+    assert len(seen)==8144
     return results

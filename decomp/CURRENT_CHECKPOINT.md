@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `02bde82556368da2eb40ee5b544a11b85542d437709e86a102ca1920887debf0` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 19:30:22 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | 53 new machine roots (106 comparisons) and 975 independent semantic models (8,184 cases) passed CI; four archives verified and consolidated promotion committed. Projected 17,241 native starts, 5,939 semantics; await catalog. New scalar-contract family replay runs independently with prior 975 roots excluded. Dead-island CFG expansion separately targets up to 400 genuinely newly closed roots. |
+| Pending integration or verification | 53 new machine roots (106 comparisons), 1,993 semantic models (16,328 comparisons) passed CI. Initial catalog proof passed but output directory was created twice; corrected and added scalar proof in same rerun. Projected 17,241 starts, 6,957 semantic models. Dead-island self-test corrected and rerunning. |
 
 | Measure | Verified count |
 |---|---:|
