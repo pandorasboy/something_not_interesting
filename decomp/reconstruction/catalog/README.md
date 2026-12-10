@@ -114,3 +114,7 @@ Four in-place byte/short normalize overloads were promoted: char, unsigned char,
 ### CL_Vec2 const-source float/double normalization
 
 Two const-source overloads passed 32 exact-native and compiled C++ output comparisons in workflow run 48512254489 (artifact 16385916885). The value model preserves finite/zero output bits; hidden-result ABI, exceptional floating-point paths and host FPSR equivalence are not claimed.
+
+### Bulk-first recovery queue
+
+Run `python3 decomp/reconstruction/catalog/bulk_plan.py --catalog <extracted-catalog> --out <plan>` to partition all remaining defined dynamic starts into deterministic batches of at most 100, grouped by scope and unsupported instruction families. Prefer the short straight-line and bounded local tiers, then short dependency candidates. The planner can run against a completed catalog without acquiring the ELF or rebuilding the catalog. Its candidate ranking is not verification or coverage credit. Run exact-native and compiled checks before promoting each batch; consolidate verified promotions before rebuilding the complete catalog. The `Reconstruction bulk candidate plan` workflow accepts a completed catalog run/artifact pair and publishes the queue independently.

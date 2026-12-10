@@ -1,0 +1,46 @@
+name: Reconstruction bulk candidate plan
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/catalog/bulk_plan.py'
+      - '.github/workflows/reconstruction-bulk-plan.yml'
+  workflow_dispatch:
+    inputs:
+      catalog_run:
+        description: 'Completed catalog workflow run ID'
+        required: true
+        default: '48534555967'
+      catalog_artifact:
+        description: 'Catalog artifact ID from the specified run'
+        required: true
+        default: '16400432776'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  batch-plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.catalog_run || '48534555967' }}
+          artifact-ids: ${{ inputs.catalog_artifact || '16400432776' }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog
+          merge-multiple: true
+      - name: Plan batches without rebuilding the catalog
+        run: |
+          python3 decomp/reconstruction/catalog/bulk_plan.py \
+            --catalog "$RUNNER_TEMP/catalog" \
+            --out "$RUNNER_TEMP/bulk-plan" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gt403-bulk-candidate-plan
+          path: ${{ runner.temp }}/bulk-plan/
+          if-no-files-found: error
+          retention-days: 30
