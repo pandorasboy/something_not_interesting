@@ -4955,3 +4955,11 @@ elf_va	model
 010a5b14	AvatarPoseModel::mystical_lamp
 01200c04	AvatarPoseModel::garuda
 012071cc	AvatarPoseModel::arm_blades
+010ad49c	TileCoordinateModel::position
+011a7cb0	TileCoordinateModel::position
+011d17cc	TileCoordinateModel::position
+010adf18	TileCoordinateModel::index
+011a8650	TileCoordinateModel::index
+011d1dd0	TileCoordinateModel::index
+010ae0a0	TileCoordinateModel::lookup
+011a8a6c	TileCoordinateModel::lookup

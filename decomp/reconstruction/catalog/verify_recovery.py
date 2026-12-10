@@ -17,6 +17,7 @@ import range_recovery as rr
 import pose_more_recovery as pm
 import pose_tile_recovery as pt
 import global_batch as glob
+import linear_fit_recovery as lf
 from local_fp import calls, lift
 from elf_image import Image
 
@@ -41,6 +42,8 @@ PINS = {
               "c47ae844336907ed504bd2d10e8661e70886cdee0bd86d68e9b0906f6c6a9245"),
     "pose_tile": (set(pt.ROOTS),set(pt.ROOTS),21,
               "0be5f161b100bf9ab3d3ffeeb1f465117ac78073fe8f17cff328d476011aa057"),
+    "linear_fit": (set(lf.FIT),set(lf.FIT),2,
+              "685bfeb191401fa4b8f452a19561c52011033d9d42f4f9786f4d667f9f75e41e"),
 }
 
 
@@ -52,7 +55,12 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     is_range = kind in ("range","iterator_range")
     is_pose_more = kind=="pose_more"
     is_pose_tile = kind=="pose_tile"
-    if is_pose_tile:
+    is_fit=kind=="linear_fit"
+    if is_fit:
+        assert report["source_catalog_artifact"]==lf.CATALOG and report["source_rejection_artifact"]==16410486587
+        assert report["inspection_only"]==len(lf.UI)==14
+        assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()=="fab287b29f40cc700c6a66f9f45e11286953243cf00deda49e473e704f3aaf15"
+    elif is_pose_tile:
         assert report["source_catalog_artifact"]==pt.CATALOG and report["source_inspection_artifact"]==16442700642 and report["source_rejection_artifact"]==16410486587
         assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()=="210028c4adc15f0fc3772ab63fd70ef7f5525a9d587ee48ed143a0b7d01d47cd"
     elif is_pose_more:
@@ -208,7 +216,13 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         allowed = {bias+closure[t]["got_slot"]:bias+closure[t]["targets"][0] for t in deps if closure[t]["kind"]=="plt"}
         assert all(got[a]==v for a,v in allowed.items())
         copy = list(initial)
-        if is_pose_tile:
+        if is_fit:
+            assert r["bulk_fixture_profile"]=="linear_fit_0" and e["order"]==0 and guarded[va] and not immutable and set(deps)=={va}
+            overlay=lf.overlay(copy,seed,va,0)
+            state=dict(trace=trace,got=list(got.items()),image_bytes=list(immutable.items()),reads=reads,
+                       writes=list(writes.items()),registers=w[105:139],fpsr=w[104])
+            assert lf.validate(va,seed,(initial,flags,None,state,root)) is None
+        elif is_pose_tile:
             assert r["bulk_fixture_profile"]==("tile_world_chain" if global_bound else "pose_alternative")
             if global_bound:
                 assert global_record is not None and pt.GET_GAME_LOGIC in deps and pt.GET_TILE_MAP in deps and not guarded[va]
