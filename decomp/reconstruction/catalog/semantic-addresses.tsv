@@ -4906,3 +4906,10 @@ elf_va	model
 00b782fc	TileQueryModel::is_collidable_horiz
 00b78358	TileQueryModel::did_effect_just_end
 00b783a4	TileQueryModel::did_background_effect_just_end
+01093b6c	ClothingQueryModel::growformer_offset
+010a5648	ClothingQueryModel::growformer_offset
+010a9978	ClothingQueryModel::growformer_offset
+010ac674	ClothingQueryModel::growformer_offset
+0110cdd8	ClothingQueryModel::allow_neon_wings
+011f5f0c	ClothingQueryModel::growformer_offset
+011fe098	ClothingQueryModel::growformer_offset

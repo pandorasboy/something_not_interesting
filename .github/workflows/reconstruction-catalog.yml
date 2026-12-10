@@ -292,6 +292,13 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/tile-queries
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16421035060'
+          run-id: '48577759034'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/clothing-queries
+          merge-multiple: true
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -350,6 +357,7 @@ jobs:
             --bulk-scheduled-switch "$RUNNER_TEMP/catalog-input/bulk-scheduled-switch" \
             --scheduled-semantics "$RUNNER_TEMP/catalog-input/scheduled-semantics" \
             --tile-queries "$RUNNER_TEMP/catalog-input/tile-queries" \
+            --clothing-queries "$RUNNER_TEMP/catalog-input/clothing-queries" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"
