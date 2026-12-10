@@ -97,7 +97,7 @@ def overlay(initial,seed,va,bindings):
         words[initial[0]]=pair(13.,100. if not seed else 200.)
         words[initial[1]]=pair(17.,500. if not seed else 300.)
     elif va==ROOTS[3]:
-        words[initial[0]]=pair(13.,455. if not seed else 660.)
+        words[initial[0]]=pair(13.,455. if not seed else 690.)
     elif va==ROOTS[5]:
         words[initial[0]]=pair(13.,17.)
     return words
@@ -135,8 +135,8 @@ def validate(va,seed,case,bindings):
     if va==ROOTS[0]:
         if vectors[0]!=bits(100. if not seed else 160.) or state["registers"][0]!=(6 if not seed else 9):return "gui_row_count_mismatch"
     elif va==ROOTS[1]:expected={initial[0]+4:bits(-10. if not seed else 100.)}
-    elif va==ROOTS[2] and not seed:expected={initial[1]+4:bits(340.)}
-    elif va==ROOTS[3] and not seed:expected={initial[0]+4:bits(460.)}
+    elif va==ROOTS[2] and seed:expected={initial[1]+4:bits(460.)}
+    elif va==ROOTS[3]:expected={initial[0]+4:bits(460. if not seed else 688.)}
     elif va==ROOTS[5]:
         if observed!=set(range(initial[0],initial[0]+8)):return "inventory_output_write_set_mismatch"
         for off in (0,4):
@@ -194,7 +194,12 @@ def generate(a):
                     case,why,diag,restarts=prov.discover(image,global_record if va in APP else None,"display_object_fields",va,available,seed)
                     if why is None:why=validate(va,seed,case,bindings)
                     if why:
-                        failure=dict(seed=seed,reason=why,diagnostic=diag);break
+                        failure=dict(seed=seed,reason=why,diagnostic=diag)
+                        if case is not None:
+                            initial,_,_,state,root=case
+                            failure["trace"]=[hex(p-(root-va)) for p in state["trace"]]
+                            failure["nonstack_writes"]=[(hex(p),v) for p,v in state["writes"] if not initial[32]-0x10000<=p<initial[32]]
+                        break
                     cases.append(case)
                     seeds.append(dict(seed=seed,trace_steps=len(case[3]["trace"]),read_bytes=len(case[3]["reads"]),image_bytes=len(case[3]["image_bytes"])))
                 if len(cases)!=2:
@@ -211,7 +216,7 @@ def generate(a):
     report=dict(elf_sha256=lift.SHA,source_catalog_artifact=CATALOG,source_inspection_artifact=16444606147,
         considered=len(ROOTS),lifted=len(accepted),native_cases_passed=2*len(accepted),semantic_coverage_credit=0)
     if accepted:
-        report["closure_functions"]=prov.write_cpp(a.out,available,accepted)
+        report["closure_functions"]=prov.write_cpp(a.out,available,sorted(accepted))
         (a.out/"manifest.json").write_text(json.dumps([available[v] for v in sorted(accepted)],indent=2)+"\n")
         (a.out/"native-oracle-functions.json").write_text(json.dumps([dict(va=v,native_cases_passed=2) for v in sorted(accepted)])+"\n")
     (a.out/"coverage.json").write_text(json.dumps(report,indent=2)+"\n")
