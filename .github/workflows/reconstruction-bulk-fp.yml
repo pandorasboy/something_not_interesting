@@ -1,0 +1,65 @@
+name: Bulk local FP reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/bulk/**'
+      - '.github/workflows/reconstruction-bulk-fp.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  bulk-fp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16400432776'
+          run-id: '48534555967'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/bulk-catalog
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16399379065'
+          run-id: '48535158533'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/bulk-plan
+          merge-multiple: true
+      - name: Generate native fixtures and C++ from local FP candidates
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/bulk-venv"
+          "$RUNNER_TEMP/bulk-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/bulk-venv/bin/python" decomp/reconstruction/bulk/local_fp.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/bulk-catalog" \
+            --plan "$RUNNER_TEMP/bulk-plan" --out "$RUNNER_TEMP/bulk-fp-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile and compare native trace and state
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/bulk-fp-source" -B "$RUNNER_TEMP/bulk-fp-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/bulk-fp-build" --parallel 2
+          "$RUNNER_TEMP/bulk-fp-build/call_tests" "$RUNNER_TEMP/bulk-fp-source/call-fixtures.txt" \
+            | tee "$RUNNER_TEMP/bulk-fp-source/native-cpp-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          count="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["native_cases_passed"])' "$RUNNER_TEMP/bulk-fp-source/coverage.json")"
+          grep -Fx "$count direct native/compiled C++ fixture cases passed" "$RUNNER_TEMP/bulk-fp-source/native-cpp-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-bulk-local-fp
+          path: ${{ runner.temp }}/bulk-fp-source/
+          if-no-files-found: ignore
+          retention-days: 30
