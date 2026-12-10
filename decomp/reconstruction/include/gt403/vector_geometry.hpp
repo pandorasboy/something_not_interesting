@@ -11,9 +11,12 @@ namespace gt403::geometry {
 // Admitted inputs/intermediates/results are finite normal values or signed
 // zero, FPCR is the default round-to-nearest mode, and only FPSR.IXC is kept.
 template<class T>
+struct Vector2Value { T x{}; T y{}; };
+
+template<class T>
 struct VectorGeometryModel {
     static_assert(std::is_same_v<T,float> || std::is_same_v<T,double>);
-    struct Vec2 { T x{}; T y{}; };
+    using Vec2=Vector2Value<T>;
 
 private:
     static void require_value(T value) {
@@ -130,7 +133,7 @@ public:
     }
 
     // CL_Vec2<float> construction from CL_Pointx<double> narrows each lane.
-    static Vec2 from_double_point(const typename VectorGeometryModel<double>::Vec2& source,bool& inexact) {
+    static Vec2 from_double_point(const Vector2Value<double>& source,bool& inexact) {
         return {narrow(source.x,inexact),narrow(source.y,inexact)};
     }
 };
