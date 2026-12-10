@@ -130,7 +130,7 @@ public:
     }
 
     // CL_Vec2<float> construction from CL_Pointx<double> narrows each lane.
-    static Vec2 from_double_point(const VectorGeometryModel<double>::Vec2& source,bool& inexact) {
+    static Vec2 from_double_point(const typename VectorGeometryModel<double>::Vec2& source,bool& inexact) {
         return {narrow(source.x,inexact),narrow(source.y,inexact)};
     }
 };
