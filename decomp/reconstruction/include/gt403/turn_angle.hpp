@@ -10,17 +10,22 @@ struct Result {
 };
 
 inline Result turn_toward(float current, float target, float maximum_step) {
+    constexpr float half_turn = 180.0f;
     constexpr float full_turn = 360.0f;
-    float delta = target - current;
-    while (delta > full_turn) delta -= full_turn;
-    while (delta < -full_turn) delta += full_turn;
-    if (delta == 0.0f) return {current, current};
+    const float delta = target - current;
+    const float distance = std::fabs(delta);
+    const float step = distance < maximum_step ? distance : maximum_step;
 
-    float distance = std::fabs(delta);
-    const float step = std::fmin(distance, maximum_step);
-    float next = current + std::copysign(step, delta);
-    if (next > full_turn) next -= full_turn;
-    else if (next < -full_turn) next += full_turn;
+    float next;
+    if (distance < half_turn) {
+        next = current + (current < target ? step : -step);
+    } else if (current <= target) {
+        next = current - step;
+        if (next < 0.0f) next += full_turn;
+    } else {
+        next = current + step;
+        while (next >= full_turn) next -= full_turn;
+    }
     return {next, next};
 }
 
