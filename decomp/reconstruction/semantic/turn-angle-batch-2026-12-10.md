@@ -9,3 +9,5 @@ A successful compiled comparison is required before this batch can be promoted. 
 ## Replay attempt history
 
 Actions run `48581533824` fetched and hash-checked the authorized ELF but stopped before generating fixtures. The first harness version recreated Unicorn for the second image bias but then reused that machine for the next first-bias case, leaving the pointer page unmapped. The harness now creates and maps a fresh machine for every execution. This run provides no semantic pass/fail evidence for the candidate C++ model.
+
+Actions run `48581961911` generated all 5,184 native fixtures and three observed read/write-set shapes. Compiled comparison failed on the first fixture because the candidate normalized an unchanged angle from `-721` to `[0,360)`, while native preserves the current value when the wrapped delta or maximum step is zero. The model now returns the original current value on those guards. The runner also prints expected and actual bit patterns for the first mismatch.

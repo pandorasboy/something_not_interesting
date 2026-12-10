@@ -14,6 +14,7 @@ inline Result turn_toward(float current, float target, float maximum_step) {
     float delta = target - current;
     while (delta > full_turn) delta -= full_turn;
     while (delta < -full_turn) delta += full_turn;
+    if (delta == 0.0f || maximum_step == 0.0f) return {current, current};
 
     float distance = std::fabs(delta);
     const float step = std::fmin(distance, maximum_step);

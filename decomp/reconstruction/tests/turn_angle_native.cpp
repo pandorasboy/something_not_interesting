@@ -44,7 +44,12 @@ int main(int argc, char** argv) {
         if (to_bits(result.value) != expected_result || to_bits(result.stored) != expected_stored ||
             fpsr != expected_fpsr || (exceptions & ~FE_INEXACT)) {
             std::cerr << "case " << std::dec << count << " seed " << seed
-                      << " trace " << trace_count << " differs\n";
+                      << " trace " << trace_count << " differs: inputs=" << std::hex
+                      << current << ',' << target << ',' << step
+                      << " expected result/stored/fpsr=" << expected_result << ','
+                      << expected_stored << ',' << expected_fpsr
+                      << " actual=" << to_bits(result.value) << ',' << to_bits(result.stored)
+                      << ',' << fpsr << '\n';
             return 1;
         }
         ++count;
