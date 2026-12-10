@@ -18,6 +18,8 @@ import pose_more_recovery as pm
 import pose_tile_recovery as pt
 import global_batch as glob
 import linear_fit_recovery as lf
+import ui_query_recovery as uq
+import display_object_recovery as dr
 from local_fp import calls, lift
 from elf_image import Image
 
@@ -44,6 +46,10 @@ PINS = {
               "0be5f161b100bf9ab3d3ffeeb1f465117ac78073fe8f17cff328d476011aa057"),
     "linear_fit": (set(lf.FIT),set(lf.FIT),2,
               "685bfeb191401fa4b8f452a19561c52011033d9d42f4f9786f4d667f9f75e41e"),
+    "ui_query": (set(uq.ROOTS)-{uq.WORLD},set(uq.ROOTS),12,
+              "a4a367afd9400637f6d16f80daf6565e8ef95777017cf8076c932dea71394889"),
+    "display_object": (set(dr.ROOTS),set(dr.ROOTS),24,
+              "47cff21eadc87856116a0148abdfc80ee9201e5fd873a3e0b4c244ddc88cd00f"),
 }
 
 
@@ -56,7 +62,14 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     is_pose_more = kind=="pose_more"
     is_pose_tile = kind=="pose_tile"
     is_fit=kind=="linear_fit"
-    if is_fit:
+    is_ui=kind=="ui_query"
+    is_display=kind=="display_object"
+    if is_ui or is_display:
+        assert report["source_catalog_artifact"]==(uq.CATALOG if is_ui else dr.CATALOG)
+        assert report["source_inspection_artifact"]==16444606147
+        evidence_sha="4bf4d2d2d9abb023b0903b6bbc866ffe62e0259716ed26f79039db2aa837ff24" if is_ui else "7636d39ceccfee099919295586f5c72460152e8493a1f6754af83c80147bf8c3"
+        assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()==evidence_sha
+    elif is_fit:
         assert report["source_catalog_artifact"]==lf.CATALOG and report["source_rejection_artifact"]==16410486587
         assert report["inspection_only"]==len(lf.UI)==14
         assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()=="fab287b29f40cc700c6a66f9f45e11286953243cf00deda49e473e704f3aaf15"
@@ -153,7 +166,7 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         assert {r["slot_va"]:r for r in recorded}==function_slots
     global_roots=set()
     global_record=None
-    if is_pose_tile:
+    if is_pose_tile or is_display:
         # Rebuild every global helper used by the original binding proof from
         # the authorized image, even if not all are used by this closure.
         helpers={}
@@ -167,6 +180,11 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
             helpers[va]=dict(words=words,kind="text",targets=[],ops=decoded[0])
         global_record=glob.binding(image,helpers)
         assert global_record==json.loads((batch/"global-binding.json").read_text())
+    display_records=dr.records(image) if is_display else {}
+    object_names={}
+    if is_display:
+        assert display_records==json.loads((batch/"display-bindings.json").read_text())
+        assert display_records["gui"]["symbol"]=="g_inventoryInfo" and display_records["gui"]["size"]==376
     pointer_names = {}
     raw = (batch/"call-fixtures.txt").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == digest
@@ -207,7 +225,7 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         s = e["seeds"][seed]
         assert s["seed"]==seed and (s["read_bytes"],s["image_bytes"],s["trace_steps"])==(len(reads),len(immutable),len(trace))
         assert e["profile"]==r["bulk_fixture_profile"] and not e["fde_dependencies"]
-        global_bound=is_pose_tile and va in pt.TILE
+        global_bound=(is_pose_tile and va in pt.TILE) or (is_display and va in dr.APP)
         assert r["conditional_global_binding"]==("g_pApp" if global_bound else "")
         deps = calls.closure(va,closure)
         ranges = [(bias+t,bias+t+closure[t]["size"]) for t in deps]
@@ -216,7 +234,49 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         allowed = {bias+closure[t]["got_slot"]:bias+closure[t]["targets"][0] for t in deps if closure[t]["kind"]=="plt"}
         assert all(got[a]==v for a,v in allowed.items())
         copy = list(initial)
-        if is_fit:
+        if is_ui or is_display:
+            vectors=[lo|(hi<<64) for lo,hi in zip(w[39:103:2],w[40:103:2])]
+            state=dict(trace=trace,got=list(got.items()),image_bytes=list(immutable.items()),reads=reads,
+                       writes=list(writes.items()),registers=w[105:139],fpsr=w[104],
+                       vectors=[lo|(hi<<64) for lo,hi in zip(w[139:203:2],w[140:203:2])])
+            if is_ui:
+                assert r["bulk_fixture_profile"]=="ui_correlated" and not global_bound
+                overlay=uq.overlay(copy,seed,va)
+                assert uq.validate(va,seed,(initial,flags,vectors,state,root)) is None
+            else:
+                assert r["bulk_fixture_profile"]=="display_object_fields" and e["object_fields"]==list(dr.FIELDS[va])
+                overlay={}
+                if global_bound:
+                    assert global_record is not None
+                    app,overlay=dr.payload(copy,seed,"app_zero")
+                    slot=bias+global_record["slot_va"];target=bias+global_record["target_va"]
+                    assert slot not in allowed and target not in allowed
+                    allowed.update({slot:target,target:app})
+                    assert set(range(slot,slot+8))|set(range(target,target+8))<=reads
+                    global_roots.add(va)
+                extra=dr.overlay(copy,seed,va,display_records)
+                assert not set(overlay)&set(extra)
+                fields=[(display_records["gui"],off,4) for off in dr.FIELDS[va]]
+                used=[display_records["gui"]]
+                for key,needed in (("x",dr.SCREEN_X),("y",dr.SCREEN_Y)):
+                    if va in needed:
+                        record=display_records[key]
+                        fields.append((record,0,4));used.append(record)
+                slots={bias+q["slot_va"]:bias+q["target_va"] for q in used}
+                field_words=set()
+                for q,off,size in fields:
+                    at=q["target_va"]+off
+                    assert off+size<=q["size"] and not image.overlaps_reloc(at,size)
+                    field_words.add((bias+at)&~7)
+                assert set(slots)|field_words<=extra.keys()
+                assert all(extra[a]==value for a,value in slots.items())
+                assert not (set(slots)|field_words)&allowed.keys()
+                for a in set(slots)|field_words:
+                    allowed[a]=extra.pop(a)
+                overlay.update(extra)
+                object_names[va]=sorted(q["symbol"] for q in used)
+                assert dr.validate(va,seed,(initial,flags,vectors,state,root),display_records) is None
+        elif is_fit:
             assert r["bulk_fixture_profile"]=="linear_fit_0" and e["order"]==0 and guarded[va] and not immutable and set(deps)=={va}
             overlay=lf.overlay(copy,seed,va,0)
             state=dict(trace=trace,got=list(got.items()),image_bytes=list(immutable.items()),reads=reads,
@@ -310,4 +370,4 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     return dict(roots=roots,closure=set(closure),local=local,guarded=guarded,
                 readonly={v:sum(x[0] for x in seeds.values()) for v,seeds in observed.items() if all(x[0] for x in seeds.values())},
                 read_counts={v:sum(x[1] for x in seeds.values()) for v,seeds in observed.items()},
-                pointer_names={v:sorted(names) for v,names in pointer_names.items()},global_roots=global_roots)
+                pointer_names={v:sorted(names) for v,names in pointer_names.items()},global_roots=global_roots,object_names=object_names)

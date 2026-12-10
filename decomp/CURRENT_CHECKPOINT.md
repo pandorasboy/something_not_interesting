@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `aac4e86875842d54774a25b48e80783ee4cddbb2787c87e81eb61540a5cb8853` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 19:10:42 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Tile semantics and linear fits integrated. UI and display-object retries fix sorted dispatch; 11 candidates passed corrected local compiled replay, pending CI verification. Three previously rejected cases have explicit revised bounded inputs. |
+| Pending integration or verification | Seven correlated UI roots (14 comparisons) and six display-object roots (12 comparisons) passed both native and compiled CI; catalog promotion committed with independent artifact and fixture SHA pins. World count 0xb87964 remains rejected (3 vs 1); no credit. |
 
 | Measure | Verified count |
 |---|---:|
@@ -103,7 +103,7 @@ The canonical complete input map (artifact IDs, run IDs, output paths, tool vers
 | Leaf source / native fixtures | 48385690040 | 16325867956 |
 | Direct call source / native fixtures | 48389033359 | 16328670471 |
 | ELF data provenance | 48309832173 | 16287907113 |
-| Latest catalog (88) | 48624464493 | 16434592363 |
+| Latest catalog (95) | 48624464493 | 16444507121 |
 
 With an authenticated `gh` CLI and appropriate repository/artifact permissions, download the exact catalog archive (rather than using a previously mounted chat file):
 
@@ -111,10 +111,10 @@ With an authenticated `gh` CLI and appropriate repository/artifact permissions, 
 umask 077
 CACHE="$HOME/.cache/gt403-private"
 mkdir -p "$CACHE"
-gh api repos/pandorasboy/something_not_interesting/actions/artifacts/16434592363/zip > "$CACHE/catalog-88.zip"
-printf '%s  %s\n' '8dd907fd899a0a6cb05a87c41cbad8dbed7693ad993c8572e6e92d4072352b69' "$CACHE/catalog-88.zip" | sha256sum -c -
-mkdir -p "$CACHE/catalog-88"
-unzip -q "$CACHE/catalog-88.zip" -d "$CACHE/catalog-88"
+gh api repos/pandorasboy/something_not_interesting/actions/artifacts/16444507121/zip > "$CACHE/catalog-95.zip"
+printf '%s  %s\n' 'aac4e86875842d54774a25b48e80783ee4cddbb2787c87e81eb61540a5cb8853' "$CACHE/catalog-95.zip" | sha256sum -c -
+mkdir -p "$CACHE/catalog-95"
+unzip -q "$CACHE/catalog-95.zip" -d "$CACHE/catalog-95"
 ```
 
 If the runner's signed download redirect is blocked in Cloud, the connected GitHub artifact download can supply the same archive. Verify its digest after materializing it in private workspace storage. Use the current IDs/hashes when this checkpoint advances. Verify archive hashes before extracting; check archive entries and keep input/output directories separate. For other artifacts, retrieve the exact ID from the workflow and its digest from the artifact metadata or evidence log. A download can fail because of authentication, permissions or expiry. The original baseline is documented to expire 2027-01-07 21:33 UTC; other historical artifacts may expire earlier than the latest catalog. Actions retention is finite, and the repository does not embed the raw evidence. Preserve all required archives in an authorized private backup before expiry; this document does not assert that a backup has already been created. If needed, restore verified identical bytes or regenerate and separately verify new evidence, then explicitly repin. Never silently reuse a stale or different input. Do not distribute the ELF, secrets, or raw outputs outside authorized access.
