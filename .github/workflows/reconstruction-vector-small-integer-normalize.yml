@@ -1,0 +1,71 @@
+name: Native CL_Vec2 byte and short normalize reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/vector_small_integer_normalize.py'
+      - 'decomp/reconstruction/include/gt403/vector_small_integer_normalize.hpp'
+      - 'decomp/reconstruction/tests/vector_small_integer_normalize_native.cpp'
+      - 'decomp/reconstruction/tests/vector_small_integer_normalize.cpp'
+      - '.github/workflows/reconstruction-vector-small-integer-normalize.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  small-integer-normalize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire and verify exact authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/small-integer-normalize-input"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 \
+            "$BINARY_URL" -o "$RUNNER_TEMP/small-integer-normalize-input/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/small-integer-normalize-input/libgrowtopia.so" | sha256sum -c -
+      - name: Download pinned run-61 native catalog
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16387550089'
+          run-id: '48510110886'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/small-integer-normalize-catalog
+          merge-multiple: true
+      - name: Execute exact original byte and short normalize bodies under AArch64 emulation
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/small-integer-normalize-venv"
+          "$RUNNER_TEMP/small-integer-normalize-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/small-integer-normalize-venv/bin/python" decomp/reconstruction/semantic/vector_small_integer_normalize.py \
+            --elf "$RUNNER_TEMP/small-integer-normalize-input/libgrowtopia.so" \
+            --catalog "$RUNNER_TEMP/small-integer-normalize-catalog" \
+            --out "$RUNNER_TEMP/small-integer-normalize-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile semantic C++ and compare every native fixture
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror \
+            -fno-fast-math -ffp-contract=off -frounding-math \
+            -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/vector_small_integer_normalize_native.cpp \
+            -o "$RUNNER_TEMP/vector-small-integer-normalize-native"
+          "$RUNNER_TEMP/vector-small-integer-normalize-native" \
+            "$RUNNER_TEMP/small-integer-normalize-source/vector-small-integer-normalize-fixtures.tsv" \
+            | tee "$RUNNER_TEMP/small-integer-normalize-source/compiled-native-result.txt" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -Fx '64 direct native/compiled C++ small integer normalize cases passed' \
+            "$RUNNER_TEMP/small-integer-normalize-source/compiled-native-result.txt"
+      - name: Preserve small integer normalize candidates and native evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gt403-vector-small-integer-normalize-semantic-candidates
+          path: ${{ runner.temp }}/small-integer-normalize-source/
+          if-no-files-found: ignore
+          retention-days: 30
