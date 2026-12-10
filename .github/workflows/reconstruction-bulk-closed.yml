@@ -6,6 +6,15 @@ on:
       - 'decomp/reconstruction/bulk/closed_batch.py'
       - '.github/workflows/reconstruction-bulk-closed.yml'
   workflow_dispatch:
+    inputs:
+      offset:
+        description: 'Start index in pinned extent/address-sorted eligible roots'
+        required: true
+        default: '1000'
+      limit:
+        description: 'Maximum roots in this batch (1-1000)'
+        required: true
+        default: '1000'
 permissions:
   contents: read
   actions: read
@@ -47,6 +56,9 @@ jobs:
           path: ${{ runner.temp }}/calls
           merge-multiple: true
       - name: Replay only newly eligible closed roots
+        env:
+          BATCH_OFFSET: ${{ inputs.offset || '1000' }}
+          BATCH_LIMIT: ${{ inputs.limit || '1000' }}
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/venv"
@@ -54,6 +66,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/bulk/closed_batch.py \
             --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
             --leaf "$RUNNER_TEMP/leaf" --previous "$RUNNER_TEMP/calls" \
+            --offset "$BATCH_OFFSET" --limit "$BATCH_LIMIT" \
             --out "$RUNNER_TEMP/closed-source" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compile and compare native trace and state
         run: |

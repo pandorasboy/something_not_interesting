@@ -54,7 +54,7 @@ def make_replay(profile):
     exec(compile(source.replace(anchor,injected),"<incremental native harness>","exec"),scope)
     return scope["native_case"]
 
-def generate(elf,catalog,leaf,previous,out,limit):
+def generate(elf,catalog,leaf,previous,out,limit,offset=0):
     assert 1<=limit<=LIMIT
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==lift.SHA
@@ -78,7 +78,8 @@ def generate(elf,catalog,leaf,previous,out,limit):
         # assumption, and no unknown indirect target is introduced.
         eligible.append(va)
     eligible.sort(key=lambda a:(available[a]["size"],a))
-    selected=eligible[:limit]
+    assert 0<=offset<len(eligible)
+    selected=eligible[offset:offset+limit]
     out.mkdir(parents=True,exist_ok=False)
     accepted=[]
     rejected=[]
@@ -114,7 +115,7 @@ def generate(elf,catalog,leaf,previous,out,limit):
         writer.writeheader();writer.writerows(rejected)
     report=dict(elf_sha256=lift.SHA,source_catalog_artifact=16402271960,
         source_leaf_artifact=16325867956,source_calls_artifact=16328670471,
-        eligible=len(eligible),considered=len(selected),lifted=len(accepted),
+        eligible=len(eligible),batch_offset=offset,considered=len(selected),lifted=len(accepted),
         native_cases_passed=2*len(accepted),
         profile_counts=dict(collections.Counter(available[a]["bulk_fixture_profile"] for a in accepted)),
         semantic_coverage_credit=0,
@@ -136,5 +137,6 @@ if __name__=="__main__":
     for arg in ("elf","catalog","leaf","previous","out"):
         p.add_argument("--"+arg,required=True,type=pathlib.Path)
     p.add_argument("--limit",type=int,default=LIMIT)
+    p.add_argument("--offset",type=int,default=0)
     a=p.parse_args()
-    generate(a.elf,a.catalog,a.leaf,a.previous,a.out,a.limit)
+    generate(a.elf,a.catalog,a.leaf,a.previous,a.out,a.limit,a.offset)
