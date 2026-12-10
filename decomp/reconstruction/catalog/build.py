@@ -183,7 +183,7 @@ def verify_indirect(data,indirect,text,native,image_base):
     assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
     return {row["va"]+image_base:row for row in roots},report
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -363,18 +363,45 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     bulk_extended_accepted=0
     bulk_simd_considered=0
     bulk_simd_accepted=0
+    bulk_integer_simd_accepted=0
+    bulk_aligned_accepted=0
+    bulk_aligned_considered=0
+    retry_pending=set()
     for batch,offset,considered,accepted,closure_count,profiles in (
             (bulk_closed,0,1000,187,534,{"pointer_fields":187}),
             (bulk_closed_tail,1000,381,168,354,{"pointer_fields":164,"normal_fp":4}),
             (bulk_extended,None,633,272,1319,{"normal_fp":8,"pointer_wide":12,"pointer_fields":12,"pointer_nested":34,"pointer_terminal":206}),
-            (bulk_simd,"simd",12,11,11,{"ordinary":3,"normal_fp":8})):
+            (bulk_simd,"simd",12,11,11,{"ordinary":3,"normal_fp":8}),
+            (bulk_integer_simd,"integer_simd",6,5,5,{"ordinary":5}),
+            (bulk_aligned,"aligned",894,449,1271,{"aligned_plain":168,"aligned_fields":209,"aligned_small":43,"aligned_scalar":12,"aligned_ranges":16,"aligned_nested":1})):
         if batch is None:
             continue
         report=json.loads((batch/"coverage.json").read_text())
         assert report["elf_sha256"]==SHA
         extended=offset is None
         simd=offset=="simd"
-        if simd:
+        integer_simd=offset=="integer_simd"
+        aligned=offset=="aligned"
+        extent_limit=4096 if aligned else call_lifter.MAX_EXTENT
+        depth_limit=24 if aligned else call_lifter.DEPTH
+        if integer_simd or aligned:
+            assert bulk_simd is not None
+            sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"bulk"))
+            import extra_fp,extra_integer_simd
+            extra_fp.install()
+            if not getattr(call_lifter.lift,"extra_integer_simd_installed",False):
+                extra_integer_simd.self_test()
+            extra_integer_simd.install()
+            assert report["source_catalog_artifact"]==16405998156
+            if integer_simd:
+                assert report["new_ops"]==sorted(extra_integer_simd.KINDS)
+                assert (batch/"micro-result.txt").read_text().strip()=="168 direct native/compiled C++ fixture cases passed"
+            else:
+                assert bulk_integer_simd is not None and bulk_extended is not None
+                assert report["source_retry_artifacts"]==[16401343763,16402038424,16403481382,16406880273]
+                assert (report["max_extent"],report["depth_limit"],report["execution_budget"])==(4096,24,2048)
+                assert (report["retried_considered"],report["expanded_considered"],report["retried_lifted"],report["expanded_lifted"])==(833,61,418,31)
+        elif simd:
             assert report["source_catalog_artifact"]==16404711268
             assert report["new_ops"]==["fp_extra_cmp","fp_extra_lane","fp_extra_pair"]
             assert (batch/"micro-result.txt").read_text().strip()=="64 direct native/compiled C++ fixture cases passed"
@@ -392,8 +419,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             assert report["source_catalog_artifact"]==16402271960
         assert report["source_leaf_artifact"]==16325867956
         assert report["source_calls_artifact"]==16328670471
-        assert report["eligible"]==(12 if simd else 633 if extended else 1381) and report["considered"]==considered
-        if not extended and not simd: assert report.get("batch_offset",0)==offset
+        assert report["eligible"]==(894 if aligned else 6 if integer_simd else 12 if simd else 633 if extended else 1381) and report["considered"]==considered
+        if isinstance(offset,int): assert report.get("batch_offset",0)==offset
         assert report["lifted"]==accepted and report["native_cases_passed"]==2*accepted
         assert report["semantic_coverage_credit"]==0
         assert report["profile_counts"]==profiles
@@ -416,7 +443,21 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         assert not {r["va"] for r in roots}&{int(r["elf_va"],16) for r in rejected}
         considered_addresses={r["va"] for r in roots}|{int(r["elf_va"],16) for r in rejected}
         assert len(considered_addresses)==considered
-        if simd:
+        if aligned:
+            assert len(retry_pending)==833
+            assert considered_addresses&bulk_closed_seen==retry_pending
+            assert len(considered_addresses-bulk_closed_seen)==61
+            assert sum(r["va"] in retry_pending for r in roots)==418
+            assert all(r["bulk_fixture_profile"].startswith("aligned_") for r in roots if r["va"] in retry_pending)
+            bulk_aligned_considered=considered
+            bulk_aligned_accepted=accepted
+        elif integer_simd:
+            assert not considered_addresses&bulk_closed_seen
+            assert {r["va"] for r in roots}=={0x9ffe3c,0x9ffe54,0xa62fdc,0x10152c4,0x104d960}
+            assert {int(r["elf_va"],16) for r in rejected}=={0x10eb038}
+            assert all(any(op[0] in extra_integer_simd.KINDS for va in call_lifter.closure(r["va"],closure) for op in closure[va]["ops"]) for r in roots)
+            bulk_integer_simd_accepted=accepted
+        elif simd:
             assert not considered_addresses&bulk_closed_seen
             assert all(any(op[0] in extra_fp.KINDS for a in call_lifter.closure(r["va"],closure) for op in closure[a]["ops"]) for r in roots)
             assert {r["va"] for r in roots}=={0xa00718,0xa00738,0xa0912c,0xa0943c,0xa0f6d0,0xa0f6f8,0xa0f9dc,0xa0fa04,0xa4c704,0xa55ce0,0xe22290}
@@ -435,6 +476,9 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             assert not considered_addresses&bulk_closed_seen
             bulk_memory_retries.update(int(r["elf_va"],16) for r in rejected
                 if json.loads(r["reasons"])["pointer_fields"]["reason"]=="non_modelable_address_or_code_data")
+        if not simd:
+            retry_pending.difference_update(r["va"] for r in roots)
+            retry_pending.update(int(r["elf_va"],16) for r in rejected)
         bulk_closed_seen.update(considered_addresses)
         bulk_closed_closure.update(closure)
         assert dict(collections.Counter(r["bulk_fixture_profile"] for r in roots))==profiles
@@ -450,7 +494,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             if row["kind"]=="text":
                 assert va in symbols and {n for n,_ in symbols[va]}=={size}
                 assert row["aliases"]==sorted({name for _,name in symbols[va]})
-                assert 4<=size<=call_lifter.MAX_EXTENT and size%4==0 and va%4==0
+                assert 4<=size<=extent_limit and size%4==0 and va%4==0
                 i=bisect.bisect_right(starts,va)
                 assert i==len(starts) or starts[i]>=va+size
                 assert text[3]<=va<va+size<=text[3]+text[5]
@@ -471,14 +515,14 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             cyclic=call_lifter.lift.has_back_edge(row["ops"]) or any(closure[t]["contains_internal_loop"] for t in row["targets"])
             bound=call_lifter.BUDGET if cyclic else len(row["ops"])+sum(closure[op[3]]["expanded_instruction_bound"] for op in row["ops"] if op[0] in ("call","tail","plt_jump"))
             assert row["contains_fp"]==guarded[va] and row["contains_internal_loop"]==cyclic
-            assert row["expanded_instruction_bound"]==bound<=call_lifter.BUDGET and row["depth"]<=call_lifter.DEPTH
+            assert row["expanded_instruction_bound"]==bound<=call_lifter.BUDGET and row["depth"]<=depth_limit
         for row in roots:
             va=row["va"]; a=va+IMAGE_BASE
             assert a in native and native[a]["defined_symbol"]=="1" and a not in machine_rows
             assert a in boundaries and int(boundaries[a]["max_alias_size"])==row["size"]
-            assert row["kind"]=="text" and (row["targets"] or guarded[va])
-            if simd:
-                assert 4<=row["size"]<=call_lifter.MAX_EXTENT
+            assert row["kind"]=="text" and (aligned or integer_simd or row["targets"] or guarded[va])
+            if simd or integer_simd or aligned:
+                assert 4<=row["size"]<=extent_limit
             elif extended and va not in bulk_memory_retries:
                 assert 256<row["size"]<=call_lifter.MAX_EXTENT
             else:
@@ -490,7 +534,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         machine_rows.update(bulk_closed_rows)
     bulk_closed_report={"considered":len(bulk_closed_seen),"closure_functions":len(bulk_closed_closure),
         "extended_considered":bulk_extended_considered,"extended_accepted":bulk_extended_accepted,
-        "simd_considered":bulk_simd_considered,"simd_accepted":bulk_simd_accepted}
+        "simd_considered":bulk_simd_considered,"simd_accepted":bulk_simd_accepted,
+        "integer_simd_accepted":bulk_integer_simd_accepted,"aligned_considered":bulk_aligned_considered,"aligned_accepted":bulk_aligned_accepted}
     leaf_native_cases=sum(oracle.values())
     leaf_both_cases=sum(x==2 for x in oracle.values())
     oracle.update({a:2 for a in set(call_rows)|set(virtual_rows)|set(indirect_rows)|set(bulk_fp_rows)|set(bulk_closed_rows)})
@@ -498,7 +543,9 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     sem_records=disk_tsv(semantic)
     semantic_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in sem_records}
     assert len(sem_records)==len(semantic_rows) and set(semantic_rows)<=set(native)
-    assert not (set(bulk_fp_rows)|set(bulk_closed_rows))&set(semantic_rows)
+    recovered_geometry_models={a for a,r in semantic_rows.items() if r["model"].startswith("RecoveredGeometryModel::")}
+    assert not (set(bulk_fp_rows)|set(bulk_closed_rows))&(set(semantic_rows)-recovered_geometry_models)
+    assert recovered_geometry_models<=set(bulk_closed_rows)
     library_prefixes=("PointerIteratorModel::","NodeLinksModel::","TreeHeaderModel::","VectorSpanModel::","NonOwningHelperModel::","LibraryQueryModel::","LibraryStateModel::")
     library_models={a for a,r in semantic_rows.items() if r["model"].startswith(library_prefixes)}
     nonowning_models={a for a,r in semantic_rows.items() if r["model"].startswith("NonOwningHelperModel::")}
@@ -822,8 +869,37 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         vector_normalize_copy_cpp_verified=True
     vector_normalize_copy_models={a for a,r in semantic_rows.items() if r["model"].startswith("VectorNormalizeCopyModel::")}
     assert vector_normalize_copy_models==set(vector_normalize_copy_rows)
-    semantic_replay_rows={**vector_arithmetic_rows,**vector_geometry_rows,**vector_point_conversion_rows,**vector_integer_geometry_rows,**vector_integer_distance_rows,**vector_normalize_rows,**vector_integer_normalize_rows,**vector_small_integer_normalize_rows,**vector_normalize_copy_rows}
-    semantic_compiled_replay_rows={}
+    recovered_geometry_rows={}
+    if recovered_geometry is not None:
+        report=json.loads((recovered_geometry/"geometry-summary.json").read_text())
+        assert report["elf_sha256"]==SHA and report["catalog_artifact_id"]==16405998156
+        assert report["candidate_functions"]==15 and report["native_cases"]==480
+        assert report["machine_lift_coverage_credit"]==0 and report["abi_claim"] is False
+        assert report["matrix_aliasing"]=="disjoint output only"
+        assert (recovered_geometry/"compiled-native-result.txt").read_text().strip()=="480 direct native/compiled C++ recovered geometry cases passed"
+        evidence=disk_tsv(recovered_geometry/"geometry-evidence.tsv")
+        recovered_geometry_rows={int(r["elf_va"],16)+IMAGE_BASE:r for r in evidence}
+        candidate={int(r["elf_va"],16)+IMAGE_BASE:r["model"] for r in disk_tsv(recovered_geometry/"semantic-addresses-candidate.tsv")}
+        assert len(evidence)==len(recovered_geometry_rows)==len(candidate)==15
+        assert candidate=={a:r["semantic_model"] for a,r in recovered_geometry_rows.items()}
+        fixtures=disk_tsv(recovered_geometry/"geometry-fixtures.tsv")
+        assert len(fixtures)==480
+        assert {(int(r["elf_va"],16)+IMAGE_BASE,int(r["seed"])) for r in fixtures}=={(a,seed) for a in candidate for seed in range(32)}
+        for r in fixtures:
+            a=int(r["elf_va"],16)+IMAGE_BASE
+            assert r["operation"]==recovered_geometry_rows[a]["operation"] and r["width"]==recovered_geometry_rows[a]["width"]
+        for a,r in recovered_geometry_rows.items():
+            va=a-IMAGE_BASE
+            size=int(r["extent_bytes"])
+            assert a in native and native[a]["defined_symbol"]=="1" and a in boundaries
+            assert int(boundaries[a]["max_alias_size"])==size and r["native_cases"]=="32"
+            assert semantic_rows[a]["model"]==r["semantic_model"] and a in bulk_closed_rows
+            off=text[4]+va-text[3]
+            assert hashlib.sha256(data[off:off+size]).hexdigest()==r["exact_words_sha256"]
+            r["fp_domain"]="integer exact words" if r["operation"] in ("ioverlap","ibounds") else report["fp_domain"]
+    assert recovered_geometry_models==set(recovered_geometry_rows)
+    semantic_replay_rows={**vector_arithmetic_rows,**vector_geometry_rows,**vector_point_conversion_rows,**vector_integer_geometry_rows,**vector_integer_distance_rows,**vector_normalize_rows,**vector_integer_normalize_rows,**vector_small_integer_normalize_rows,**vector_normalize_copy_rows,**recovered_geometry_rows}
+    semantic_compiled_replay_rows=dict(recovered_geometry_rows)
     if vector_arithmetic_cpp_verified:
         semantic_compiled_replay_rows.update(vector_arithmetic_rows)
     if vector_geometry_cpp_verified:
@@ -938,7 +1014,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "semantic_compiled_cpp_replay_cases":semantic_compiled_replay_rows.get(a,{}).get("native_cases",""),
             "semantic_replay_source":"unicorn_original_body_and_compiled_cpp" if a in semantic_replay_rows else "",
             "semantic_replay_fp_domain":semantic_replay_rows.get(a,{}).get("fp_domain",""),
-            "semantic_kind":"vector_normalize_copy" if a in vector_normalize_copy_models else "vector_small_integer_normalize" if a in vector_small_integer_normalize_models else "vector_integer_normalize" if a in vector_integer_normalize_models else "vector_normalize" if a in vector_normalize_models else "vector_integer_distance" if a in vector_integer_distance_models else "vector_integer_geometry" if a in vector_integer_geometry_models else "vector_point_conversion" if a in vector_point_conversion_models else "vector_geometry" if a in vector_geometry_models else "vector_arithmetic" if a in vector_arithmetic_models else "standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "immutable_guarded_math" if a in immutable_math_models else "immutable_pixel_unpack" if a in pixel_unpack_models else "other_named_semantic_model" if sem else "",
+            "semantic_kind":"recovered_geometry" if a in recovered_geometry_models else "vector_normalize_copy" if a in vector_normalize_copy_models else "vector_small_integer_normalize" if a in vector_small_integer_normalize_models else "vector_integer_normalize" if a in vector_integer_normalize_models else "vector_normalize" if a in vector_normalize_models else "vector_integer_distance" if a in vector_integer_distance_models else "vector_integer_geometry" if a in vector_integer_geometry_models else "vector_point_conversion" if a in vector_point_conversion_models else "vector_geometry" if a in vector_geometry_models else "vector_arithmetic" if a in vector_arithmetic_models else "standard_library_helper" if a in library_models else "avatar_render_property" if a in avatar_models else "typed_matrix" if a in matrix_models else "immutable_property" if a in immutable_property_models else "core_read_field" if a in core_read_models else "core_write_field" if a in core_write_models else "item_id_predicate" if a in item_id_models else "guarded_font_particle" if a in font_particle_models else "vector_query" if a in vector_query_models else "guarded_math_rounding" if a in math_rounding_models else "avatar_camera_field_effect" if a in avatar_camera_models else "guarded_indexed_fp_method" if a in indexed_fp_models else "world_state_field_effect" if a in world_state_models else "avatar_state_field_effect" if a in avatar_state_models else "immutable_guarded_math" if a in immutable_math_models else "immutable_pixel_unpack" if a in pixel_unpack_models else "other_named_semantic_model" if sem else "",
             "direct_native_callees":len(graph[a]),"direct_native_callers":len(reverse[a]),
             "direct_reference_sites":edge_counts[a],"unknown_direct_sites":unknown_counts[a],
             "scc_size":len(groups[ids[a]]),"dependency_depth":depth[ids[a]],
@@ -990,6 +1066,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "baseline_text_failures":sum(r["status"]!="exported" for r in native.values()),
         "machine_lifts":len(machine_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"]+call_report.get("lifted_instruction_bytes",0)+virtual_report.get("lifted_instruction_bytes",0)+indirect_report.get("lifted_instruction_bytes",0)+sum(row["size"] for row in bulk_fp_rows.values())+sum(row["size"] for row in bulk_closed_rows.values()),
         "bulk_closed_models":len(bulk_closed_rows),"bulk_closed_native_cases":2*len(bulk_closed_rows),
+        "bulk_integer_simd_models":bulk_closed_report.get("integer_simd_accepted",0),
+        "bulk_aligned_models":bulk_closed_report.get("aligned_accepted",0),"bulk_aligned_considered":bulk_closed_report.get("aligned_considered",0),
         "bulk_simd_considered":bulk_closed_report.get("simd_considered",0),"bulk_simd_models":bulk_closed_report.get("simd_accepted",0),
         "bulk_extended_considered":bulk_closed_report.get("extended_considered",0),"bulk_extended_models":bulk_closed_report.get("extended_accepted",0),
         "bulk_closed_considered":bulk_closed_report.get("considered",0),"bulk_closed_closure_functions":bulk_closed_report.get("closure_functions",0),
@@ -1085,6 +1163,9 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "vector_small_integer_normalize_semantic_models":len(vector_small_integer_normalize_models),
         "vector_small_integer_normalize_native_replay_cases":sum(int(r["native_cases"]) for r in vector_small_integer_normalize_rows.values()),
         "vector_small_integer_normalize_compiled_cpp_replay_cases":sum(vector_small_integer_normalize_fixture_cases.values()) if vector_small_integer_normalize_cpp_verified else 0,
+        "recovered_geometry_semantic_models":len(recovered_geometry_models),
+        "recovered_geometry_native_replay_cases":sum(int(r["native_cases"]) for r in recovered_geometry_rows.values()),
+        "recovered_geometry_compiled_cpp_replay_cases":sum(int(r["native_cases"]) for r in recovered_geometry_rows.values()),
         "vector_normalize_copy_semantic_models":len(vector_normalize_copy_models),
         "vector_normalize_copy_native_replay_cases":sum(int(r["native_cases"]) for r in vector_normalize_copy_rows.values()),
         "vector_normalize_copy_compiled_cpp_replay_cases":sum(vector_normalize_copy_fixture_cases.values()) if vector_normalize_copy_cpp_verified else 0,
@@ -1171,10 +1252,13 @@ if __name__=="__main__":
     p.add_argument("--bulk-closed-tail",type=pathlib.Path)
     p.add_argument("--bulk-extended",type=pathlib.Path)
     p.add_argument("--bulk-simd",type=pathlib.Path)
+    p.add_argument("--bulk-integer-simd",type=pathlib.Path)
+    p.add_argument("--bulk-aligned",type=pathlib.Path)
+    p.add_argument("--recovered-geometry",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")

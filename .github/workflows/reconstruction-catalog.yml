@@ -180,6 +180,27 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/bulk-simd
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16406880273'
+          run-id: '48547327890'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/bulk-integer-simd
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16407261679'
+          run-id: '48549027900'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/bulk-aligned
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '16406997261'
+          run-id: '48549572076'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/catalog-input/recovered-geometry
+          merge-multiple: true
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -220,6 +241,9 @@ jobs:
             --bulk-closed-tail "$RUNNER_TEMP/catalog-input/bulk-closed-tail" \
             --bulk-extended "$RUNNER_TEMP/catalog-input/bulk-extended" \
             --bulk-simd "$RUNNER_TEMP/catalog-input/bulk-simd" \
+            --bulk-integer-simd "$RUNNER_TEMP/catalog-input/bulk-integer-simd" \
+            --bulk-aligned "$RUNNER_TEMP/catalog-input/bulk-aligned" \
+            --recovered-geometry "$RUNNER_TEMP/catalog-input/recovered-geometry" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"
