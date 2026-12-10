@@ -1,0 +1,56 @@
+name: Native tile coordinate semantic replay
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/tile_coordinate.py'
+      - 'decomp/reconstruction/include/gt403/tile_coordinate.hpp'
+      - 'decomp/reconstruction/tests/tile_coordinate_native.cpp'
+      - '.github/workflows/reconstruction-tile-coordinate.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16443805198/zip" > "$RUNNER_TEMP/machine.zip"
+          echo "b1bd4502936c9948c662497b6011336edd59e11ca8158e9d2474d9cb3360ca54  $RUNNER_TEMP/machine.zip" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/machine"
+          unzip -q "$RUNNER_TEMP/machine.zip" -d "$RUNNER_TEMP/machine"
+      - name: Replay exact native bodies and compare independent compiled model
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/tile_coordinate.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --machine "$RUNNER_TEMP/machine" --out "$RUNNER_TEMP/tile-coordinate"
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/tile_coordinate_native.cpp -o "$RUNNER_TEMP/tile-coordinate-native"
+          "$RUNNER_TEMP/tile-coordinate-native" "$RUNNER_TEMP/tile-coordinate/tile-coordinate-fixtures.txt" \
+            | tee "$RUNNER_TEMP/tile-coordinate/compiled-native-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -Fx '1042 direct native/compiled C++ tile coordinate cases passed' "$RUNNER_TEMP/tile-coordinate/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-tile-coordinate-semantic
+          path: ${{ runner.temp }}/tile-coordinate/
+          if-no-files-found: error
+          retention-days: 30

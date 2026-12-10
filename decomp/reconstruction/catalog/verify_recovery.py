@@ -15,6 +15,8 @@ import recovery_targets as rt
 import facade_deque_recovery as fd
 import range_recovery as rr
 import pose_more_recovery as pm
+import pose_tile_recovery as pt
+import global_batch as glob
 from local_fp import calls, lift
 from elf_image import Image
 
@@ -37,6 +39,8 @@ PINS = {
               "fafb4eee13929e17ff5455c32291f743e6e6691e2d181f45006abb40251a4e1e"),
     "pose_more": ({0xdeab08,0x11c92f0,0x11dd0f8},set(pm.ROOTS),5,
               "c47ae844336907ed504bd2d10e8661e70886cdee0bd86d68e9b0906f6c6a9245"),
+    "pose_tile": (set(pt.ROOTS),set(pt.ROOTS),21,
+              "0be5f161b100bf9ab3d3ffeeb1f465117ac78073fe8f17cff328d476011aa057"),
 }
 
 
@@ -47,7 +51,11 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     new = kind in ("facade_deque","last_facade")
     is_range = kind in ("range","iterator_range")
     is_pose_more = kind=="pose_more"
-    if is_pose_more:
+    is_pose_tile = kind=="pose_tile"
+    if is_pose_tile:
+        assert report["source_catalog_artifact"]==pt.CATALOG and report["source_inspection_artifact"]==16442700642 and report["source_rejection_artifact"]==16410486587
+        assert hashlib.sha256((batch/"recovery-evidence.json").read_bytes()).hexdigest()=="210028c4adc15f0fc3772ab63fd70ef7f5525a9d587ee48ed143a0b7d01d47cd"
+    elif is_pose_more:
         assert report["source_catalog_artifact"]==pm.CATALOG and report["source_rejection_artifact"]==16410486587
         assert report["inspection_only"]==len(pm.TILE)==8
         assert json.loads((batch/"inspection-only-roots.json").read_text())==list(pm.TILE)
@@ -135,6 +143,22 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         recorded = json.loads((batch/"function-slots.json").read_text())
         assert len(recorded)==len(function_slots)==3
         assert {r["slot_va"]:r for r in recorded}==function_slots
+    global_roots=set()
+    global_record=None
+    if is_pose_tile:
+        # Rebuild every global helper used by the original binding proof from
+        # the authorized image, even if not all are used by this closure.
+        helpers={}
+        for va,words in glob.HELPERS.items():
+            size=4*len(words)
+            assert va in symbols and {n for n,_ in symbols[va]}=={size}
+            raw=image.file_bytes(va,size)
+            assert raw==b"".join(int(x,16).to_bytes(4,"little") for x in words)
+            decoded,why=calls.decode_extent(va,[int(x,16) for x in words])
+            assert why is None and not decoded[1]
+            helpers[va]=dict(words=words,kind="text",targets=[],ops=decoded[0])
+        global_record=glob.binding(image,helpers)
+        assert global_record==json.loads((batch/"global-binding.json").read_text())
     pointer_names = {}
     raw = (batch/"call-fixtures.txt").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == digest
@@ -175,7 +199,8 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         s = e["seeds"][seed]
         assert s["seed"]==seed and (s["read_bytes"],s["image_bytes"],s["trace_steps"])==(len(reads),len(immutable),len(trace))
         assert e["profile"]==r["bulk_fixture_profile"] and not e["fde_dependencies"]
-        assert not r["conditional_global_binding"]
+        global_bound=is_pose_tile and va in pt.TILE
+        assert r["conditional_global_binding"]==("g_pApp" if global_bound else "")
         deps = calls.closure(va,closure)
         ranges = [(bias+t,bias+t+closure[t]["size"]) for t in deps]
         assert all(pc%4==0 and any(lo<=pc<hi for lo,hi in ranges) for pc in trace)
@@ -183,7 +208,25 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
         allowed = {bias+closure[t]["got_slot"]:bias+closure[t]["targets"][0] for t in deps if closure[t]["kind"]=="plt"}
         assert all(got[a]==v for a,v in allowed.items())
         copy = list(initial)
-        if is_pose_more:
+        if is_pose_tile:
+            assert r["bulk_fixture_profile"]==("tile_world_chain" if global_bound else "pose_alternative")
+            if global_bound:
+                assert global_record is not None and pt.GET_GAME_LOGIC in deps and pt.GET_TILE_MAP in deps and not guarded[va]
+                app,overlay=pt.payload(copy,seed,"app_zero")
+                extra=pt.overlay(copy,seed,va,r)
+                assert not set(overlay)&set(extra)
+                overlay.update(extra)
+                slot=bias+global_record["slot_va"];target=bias+global_record["target_va"]
+                assert slot not in allowed and target not in allowed
+                allowed.update({slot:target,target:app})
+                assert set(range(slot,slot+8))|set(range(target,target+8))<=reads
+                global_roots.add(va)
+            else:
+                overlay=pt.overlay(copy,seed,va,r)
+            state=dict(trace=trace,got=list(got.items()),image_bytes=list(immutable.items()),reads=reads,
+                       writes=list(writes.items()),registers=w[105:139],fpsr=w[104])
+            assert pt.validate(va,seed,(initial,flags,None,state,root)) is None
+        elif is_pose_more:
             assert r["bulk_fixture_profile"]=="pose_more" and guarded[va] and rt.ANGLE in deps
             overlay=pm.overlay(copy,seed,va,r)
             state=dict(trace=trace,got=list(got.items()),image_bytes=list(immutable.items()),reads=reads,
@@ -253,4 +296,4 @@ def verify(data, text, symbols, batch, kind, prior_seen, prior_rejected):
     return dict(roots=roots,closure=set(closure),local=local,guarded=guarded,
                 readonly={v:sum(x[0] for x in seeds.values()) for v,seeds in observed.items() if all(x[0] for x in seeds.values())},
                 read_counts={v:sum(x[1] for x in seeds.values()) for v,seeds in observed.items()},
-                pointer_names={v:sorted(names) for v,names in pointer_names.items()})
+                pointer_names={v:sorted(names) for v,names in pointer_names.items()},global_roots=global_roots)
