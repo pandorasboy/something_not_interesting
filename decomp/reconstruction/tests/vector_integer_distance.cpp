@@ -10,7 +10,7 @@ int main() {
     CHECK(VectorIntegerDistanceModel<std::int32_t>::distance({3,4},{0,0},ix)==5);
     CHECK(VectorIntegerDistanceModel<std::uint32_t>::distance({3U,4U},{0U,0U},ix)==5U);
     CHECK(VectorIntegerDistanceModel<std::int16_t>::distance({-3,4},{0,0},ix)==5);
-    CHECK(VectorIntegerDistanceModel<std::uint16_t>::distance({3U,4U},{1U,1U},ix)==3);
+    CHECK(VectorIntegerDistanceModel<std::uint16_t>::distance({3U,4U},{1U,1U},ix)==4);
     CHECK(VectorIntegerDistanceModel<std::uint8_t>::distance({255U,0U},{0U,255U},ix)==361);
 
     bool rejected=false;
