@@ -95,3 +95,8 @@ Six integer-vector length overloads were promoted: signed/unsigned 32-bit, signe
 ### CL_Vec2 integer distance semantic replay
 
 Six integer/byte/short distance overloads were promoted: signed/unsigned 32-bit, signed/unsigned 16-bit, and byte/char. Each has 16 exact-native fixtures; all 96 original-body executions and compiled C++ output comparisons passed. The bounded models preserve 32-bit lane subtraction, signed/unsigned binary32 conversion, binary32 squaring and summation, binary64 square root, addition of 0.5 and integer conversion. Deltas are constrained to +/-2048; unsigned 32-bit underflow/wrap cases are excluded. FPSR.IXC host comparison is not claimed. No machine-lift or ABI credit is added.
+
+
+### CL_Vec2 float and double normalize semantic replay
+
+The in-place float and double `CL_Vec2::normalize()` bodies were promoted after exact-ELF AArch64 emulation and compiled C++ replay. Each has 16 fixtures, including zero-vector early returns; all 32 native executions and compiled C++ output comparisons passed. The model preserves separate component squares, precision-specific sum and square root, zero-magnitude no-write behavior, and component-wise division. The NaN-only external sqrt fallback, subnormal and non-finite behavior are excluded. No machine-lift or ABI credit is added.
