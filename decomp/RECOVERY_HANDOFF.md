@@ -19,6 +19,6 @@ Use a private authorized backup or restore the exact baseline if the artifact ex
 
 ## Current verification
 
-Latest completed catalog at the time of this note: run 64 (workflow run 48535158551, artifact 16401022243), 48,120 defined dynamic starts, 15,392 unique modeled starts. Run 63 bulk plan: run 48535158533, artifact 16399379065. The first local-FP replay examines 147 candidates and uses the existing guarded decoder and compiled runner with synthetic ordinary FP memory. Only candidates passing both original native replay and compiled C++ comparison may be added to the catalog; do not credit the first failed compilation-replay run. Keep machine and named semantic coverage separate.
+Latest completed catalog at the time of this note: run 64 (workflow run 48535158551, artifact 16401022243), 48,120 defined dynamic starts, 15,392 unique modeled starts. Run 63 bulk plan: run 48535158533, artifact 16399379065. The first local-FP replay examines 147 candidates and uses the existing guarded decoder and compiled runner with synthetic ordinary FP memory. Run 2 (48538150388, artifact 16402986524) passed 144 native/compiled full-state comparisons for 72 new machine-lift roots. Catalog promotion validates original words, decoded operations and disjointness. The first failed run receives no credit. Keep machine and named semantic coverage separate.
 
 Prefer larger batches with shared dependencies and consolidate verified promotions rather than rebuilding the full catalog per overload. Re-read current branch and workflow results before proceeding.

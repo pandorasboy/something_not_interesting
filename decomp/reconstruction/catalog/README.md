@@ -118,3 +118,7 @@ Two const-source overloads passed 32 exact-native and compiled C++ output compar
 ### Bulk-first recovery queue
 
 Run `python3 decomp/reconstruction/catalog/bulk_plan.py --catalog <extracted-catalog> --out <plan>` to partition all remaining defined dynamic starts into deterministic batches of at most 100, grouped by scope and unsupported instruction families. Prefer the short straight-line and bounded local tiers, then short dependency candidates. The planner can run against a completed catalog without acquiring the ELF or rebuilding the catalog. Its candidate ranking is not verification or coverage credit. Run exact-native and compiled checks before promoting each batch; consolidate verified promotions before rebuilding the complete catalog. The `Reconstruction bulk candidate plan` workflow accepts a completed catalog run/artifact pair and publishes the queue independently.
+
+### Bulk local guarded FP machine lifting
+
+Run 2 of the bulk local FP workflow (48538150388, artifact 16402986524, ZIP SHA-256 0713957d958ca33ce2331bd371896019090f37a169375f8d6a49516d28dde3a9) considered 147 local candidates; 72 roots passed two exact-native and compiled C++ full-state/trace comparisons each. Initial memory is synthetic normal FP qwords, not immutable ELF data. All 72 roots are noncyclic and have no external calls or PC-relative operations. The remaining 75 are explicitly rejected. Catalog validation re-decodes exact ELF words and checks disjointness from prior machine and semantic rows. This is machine-lift credit only, not recovered C++ class or ABI credit.
