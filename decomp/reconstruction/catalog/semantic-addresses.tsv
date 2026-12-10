@@ -4889,3 +4889,10 @@ elf_va	model
 00afc094	DisplayCoordinateModel::scroll_percent
 00b3dbd8	DisplayCoordinateModel::left_offset
 00b3dc14	DisplayCoordinateModel::right_offset
+00a018a8	OriginRatioModel::origin_u8
+00a02104	OriginRatioModel::origin_char
+00a0297c	OriginRatioModel::origin_u16
+00a0322c	OriginRatioModel::origin_s16
+00a03a34	OriginRatioModel::origin_u32
+00a04160	OriginRatioModel::origin_s32
+016c86e4	OriginRatioModel::texture_ratio
