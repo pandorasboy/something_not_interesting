@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `c15b70faf5276af2af8f5a74ee9c22d849697215a4e1485d5f65f18046a52f3e` (upload log and artifact metadata agree; connector download succeeded) |
 | Catalog artifact expiry | 2027-01-09 17:11:05 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | None for the six integer const-source vector models. Shared facade/configuration and container candidates remain queued. |
+| Pending integration or verification | 23 targeted machine roots passed exact replay (46 comparisons), pending consolidated catalog integration. See the new recovery entry below. |
 
 | Measure | Verified count |
 |---|---:|
@@ -38,13 +38,17 @@ Six `CL_Vec2<T>::normalize(const CL_Vec2<T>&)` overloads at `0xa015d0`, `0xa01e2
 
 All six are semantic-only dynamic starts. The fixture covers a guarded modular 32-bit square/sum, binary32 conversion, binary64 square root and add-half, zero-divisor behavior, integer quotients, and cumulative IXC with FPCR 0. Five roots return packed lanes in X0. The signed-int root writes eight result bytes via X8. The signed negative-residue path through the resolved `sqrt` import is excluded. Exact body hashes, trace bounds, storage assumptions, and the superseded inspection failure are in [the recovery entry](RECOVERY_HANDOFF.md#integer-const-source-vector-normalization).
 
+### New targeted evidence (pending catalog integration)
+
+[Recovery handoff](RECOVERY_HANDOFF.md#targeted-shared-dependency-recovery-after-catalog-87): runs 48605199547 and 48606533444; artifacts 16432702203 and 16432673233, both independently rehashed. Three linked-list, seven facade and thirteen guarded punch roots passed. Projected aggregate 17,100 / 48,120; do not award until the catalog succeeds. Both semantic regressions passed; no new independent semantic model. The consolidated catalog verifier is committed with both artifact pins.
+
 ## 2. Resume priorities
 
 | Priority | Target | Next action |
 |---|---|---|
-| Shared fixture recovery | Facade/configuration helpers `0x15218b0` (nine roots) and `0x15261b4` (five) | Read the new catalog's `native-functions.tsv` and `automation-inventory.tsv`, then join the exact helper addresses to the pinned bulk rejection diagnostics and drop already accepted roots. Start with `0x15218b0`. Recover the first failed dereference and the coherent pointer chain with the [provenance replay workflow](../.github/workflows/reconstruction-bulk-provenance.yml) and `bulk/provenance_batch.py`; hold any unresolved target or object path out of promotion. |
-| Guarded FP recovery | Punch callers reaching `TurnAngleToward_Degrees` at `0xa55e6c` | Reuse its verified finite-angle grid and exact literals as a starting point. Prove the root's argument lanes and read/write sets independently before rerunning the grouped callers. |
-| Containers | Linked-list distance/size and remaining deque fixtures | Select the next exact named roots from the new catalog and recover sentinel/node topology and the bounded empty and nonempty routes. Preserve rejected addresses and diagnostics. |
+| Shared fixture recovery | Four remaining facade/configuration roots | 0x1489a98 and 0x14a9454: prove manager +0x358. 0x14d5f30 and 0x14ec9e4: establish exact image/relocation provenance. Read retry diagnostics; do not rerun unchanged 23 successful roots. |
+| Guarded FP recovery | 13 punch callers verified | Do not repeat the successful bounded fixtures; select new game-specific independent semantic candidates and prove domains. |
+| Containers | Remaining deque fixtures | Three linked-list roots are verified; select new roots from latest catalog/rejection diagnostics. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
 | Durable inputs | Pinned baseline and historic artifacts | Keep private copies outside the tracked tree and verify hashes and expiry before reuse. |
 

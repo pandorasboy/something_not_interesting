@@ -313,6 +313,18 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/catalog-input/clothing-queries
           merge-multiple: true
+      - name: Download and verify targeted recovery batches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for record in '16432702203 c1d7c12e2454cf3dd3d5c9e337a8bfe36daf21bbf61dbfff8566e1fcd06c6149 bulk-recovery' '16432673233 ea80af61c452816ff0966e424eefc95a3f2b55d755d78065472914bcd51db212 bulk-recovery-retry'; do
+            read -r id digest name <<< "$record"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$name.zip"
+            printf '%s  %s\n' "$digest" "$RUNNER_TEMP/$name.zip" | sha256sum -c -
+            mkdir -p "$RUNNER_TEMP/catalog-input/$name"
+            unzip -q "$RUNNER_TEMP/$name.zip" -d "$RUNNER_TEMP/catalog-input/$name"
+          done
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -374,6 +386,8 @@ jobs:
             --scheduled-semantics "$RUNNER_TEMP/catalog-input/scheduled-semantics" \
             --tile-queries "$RUNNER_TEMP/catalog-input/tile-queries" \
             --clothing-queries "$RUNNER_TEMP/catalog-input/clothing-queries" \
+            --bulk-recovery "$RUNNER_TEMP/catalog-input/bulk-recovery" \
+            --bulk-recovery-retry "$RUNNER_TEMP/catalog-input/bulk-recovery-retry" \
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"
