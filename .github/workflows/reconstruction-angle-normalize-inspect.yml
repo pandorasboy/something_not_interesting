@@ -1,5 +1,10 @@
 name: Inspect exact CL_Angle tail targets
 on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/angle_normalize.py'
+      - '.github/workflows/reconstruction-angle-normalize-inspect.yml'
   workflow_dispatch:
 permissions:
   contents: read
