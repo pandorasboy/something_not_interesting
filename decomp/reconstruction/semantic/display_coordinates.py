@@ -128,7 +128,7 @@ def native_replay(va,available,image,slots,op,p,index):
         source=source.replace(old,new)
     replace("    for address,value in got.items():\n",
         "    initial[:9]=args\n"
-        "    extra=dict(words);scalar_bytes=set();scalar_words={}\n"
+        "    extra=dict(fixture_words);scalar_bytes=set();scalar_words={}\n"
         "    for name,value in object_values.items():\n"
         "        r=slots[name];slot=bias+r['slot_va'];target=bias+r['target_va'];base=target&~7\n"
         "        assert slot not in extra and slot not in got\n"
@@ -167,7 +167,7 @@ def native_replay(va,available,image,slots,op,p,index):
         '    native["reads"]=sorted(all_reads)\n'
         '    return (initial,flags,vectors,native,root),None\n')
     fixture_bytes={a+j for a in words for j in range(8)}
-    scope=dict(vars(calls),image=image,slots=slots,object_values=object_values,words=words,args=args,
+    scope=dict(vars(calls),image=image,slots=slots,object_values=object_values,fixture_words=words,args=args,
         CONST=CONST,struct=struct,SP=SP,p=p,output_bytes=output_bytes,fixture_bytes=fixture_bytes)
     exec(compile(source,"<display semantic native replay>","exec"),scope)
     diag={}
