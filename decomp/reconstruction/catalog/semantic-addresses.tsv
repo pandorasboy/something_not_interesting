@@ -4918,3 +4918,5 @@ elf_va	model
 0167d828	DequeDistanceModel::distance
 01687e6c	DequeDistanceModel::distance
 0168e0d0	DequeDistanceModel::distance
+009f1530	AngleNormalizeModel::normalize
+009f1580	AngleNormalizeModel::normalize_180
