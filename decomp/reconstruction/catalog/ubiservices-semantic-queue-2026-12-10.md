@@ -22,7 +22,7 @@ Exact supported-body key: `9fb52d6e9000768d5b39d1635bc0c286393e4b598343de875bd16
 | Template spelling evidence absent | 12 |
 | Defined symbols | 428 |
 
-The attached TSV preserves every exact ELF VA and the available symbol, extent, dependency and verification fields. Its SHA-256 is `88ed43f69e0cfc04daeb1e7c97cbdf883d3a9cfe0852a2e65b8a7772762f1dd7`.
+The exact address list is retained in the source artifact's `bulk-patterns.tsv` under this body hash; the repository report intentionally does not duplicate that large address field. The catalog's per-address `automation-inventory.tsv` supplies the symbol, extent, dependency and verification fields.
 
 ## Interpretation and next implementation step
 
