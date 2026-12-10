@@ -75,3 +75,8 @@ Five named vector arithmetic functions were promoted after exact-ELF Unicorn exe
 ## CL_Vec2 geometry semantic replay
 
 Five further named functions were promoted after exact-ELF AArch64 emulation and compiled C++ replay: both double `round` overloads, float/double `length()`, and the float-from-double-point constructor. Each has 16 native cases; all 80 compiled output comparisons passed. FPSR.IXC was compared for the 32 length/conversion cases; round output bits were checked without treating host floor exception signaling as an FPSR oracle. Length models exclude the native NaN-only external sqrt fallback. These semantic models add no machine-lift credit and make no original ABI/layout claim. See `vector-geometry-semantic-batch-2026-12-10.md` and `vector-geometry-evidence.tsv`.
+
+
+## CL_Vec2 integer point-conversion semantic replay
+
+Twelve integer-vector constructors were promoted after exact-ELF native emulation and compiled C++ replay: signed/unsigned 32-bit, 16-bit and 8-bit outputs, each from float and double point components. Each has 16 native fixtures; all 192 output comparisons passed. The models preserve the original add-half, FCVTMS/FCVTMU, and 32/16/8-bit store behavior within representable destination ranges. Native saturation/out-of-range behavior and ABI/layout claims are excluded. See `vector-point-conversion-semantic-batch-2026-12-10.md` and `vector-point-conversion-evidence.tsv`.

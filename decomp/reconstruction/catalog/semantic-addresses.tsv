@@ -4803,3 +4803,15 @@ elf_va	model
 00a04634	VectorGeometryModel::from_double_point
 00a04dc4	VectorGeometryModel::round
 00a04de4	VectorGeometryModel::round_in_place
+00a01228	VectorPointConversionModel::i32
+00a01250	VectorPointConversionModel::i32
+00a0128c	VectorPointConversionModel::u32
+00a012b4	VectorPointConversionModel::u32
+00a012f0	VectorPointConversionModel::i16
+00a01318	VectorPointConversionModel::i16
+00a01354	VectorPointConversionModel::u16
+00a0137c	VectorPointConversionModel::u16
+00a013b8	VectorPointConversionModel::i8
+00a013e0	VectorPointConversionModel::i8
+00a0141c	VectorPointConversionModel::u8
+00a01444	VectorPointConversionModel::u8
