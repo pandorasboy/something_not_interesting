@@ -39,6 +39,7 @@ jobs:
           fetch 16434592363 8dd907fd899a0a6cb05a87c41cbad8dbed7693ad993c8572e6e92d4072352b69 catalog
           fetch 16432673233 ea80af61c452816ff0966e424eefc95a3f2b55d755d78065472914bcd51db212 rejected
           fetch 16410486587 0f7671f3d7475e07c6765d21fcbec208740758d9e68c4826f541d6ce2d09fd48 provenance
+          fetch 16434867307 3e3c99c42f1e55864409ebcb245fb628aa8d9157ea7a1ddfe2a1bb0c535131b3 latest
           fetch 16325867956 d89bfb12357aeda42b48959088c652b523e59efcc79214e55753546aa205055b leaf
           fetch 16328670471 edf7ed70bd9d82e0d2c35a018a24f56751b93b663aacb9f4ad06282d249cd8b2 calls
       - name: Replay targeted roots
@@ -51,7 +52,7 @@ jobs:
             --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
             --leaf "$RUNNER_TEMP/leaf" --previous "$RUNNER_TEMP/calls" \
             --rejected "$RUNNER_TEMP/rejected" --provenance "$RUNNER_TEMP/provenance" \
-            --out "$RUNNER_TEMP/recovery-source" | tee -a "$GITHUB_STEP_SUMMARY"
+            --last-only --latest "$RUNNER_TEMP/latest" --out "$RUNNER_TEMP/recovery-source" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Compile and compare native trace and state
         run: |
           set -euo pipefail
@@ -65,7 +66,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gt403-facade-deque-recovery
+          name: gt403-last-facade-recovery
           path: ${{ runner.temp }}/recovery-source/
           if-no-files-found: ignore
           retention-days: 30

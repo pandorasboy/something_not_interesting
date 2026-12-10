@@ -1,4 +1,4 @@
-# Current reconstruction checkpoint — resume here
+| Shared fixture recovery | Final facade root 0x14ec9e4 | Explicit manager +0x628 status 0/1, exact pointer storage from proven slots 0x1dff378 and 0x1df8f80. Retry only this root. |nt reconstruction checkpoint — resume here
 
 **Updated:** 2026-12-10 (catalog 88). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `8dd907fd899a0a6cb05a87c41cbad8dbed7693ad993c8572e6e92d4072352b69` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 17:44:24 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Four remaining facade roots and 21 deque subtraction roots queued in the new targeted workflow; no credit until native/compiled replay and catalog verification. |
+| Pending integration or verification | 24/25 targeted facade/deque roots passed 48 native/compiled comparisons (artifact 16434867307), pending catalog integration; one remaining facade root retried independently. |
 
 | Measure | Verified count |
 |---|---:|
@@ -41,6 +41,10 @@ All six are semantic-only dynamic starts. The fixture covers a guarded modular 3
 ### Targeted evidence integrated in catalog 88
 
 [Recovery handoff](RECOVERY_HANDOFF.md#targeted-shared-dependency-recovery-after-catalog-87): runs 48605199547 and 48606533444; artifacts 16432702203 and 16432673233, both independently rehashed. Three linked-list, seven facade and thirteen guarded punch roots passed. Catalog 88 independently verifies 17,100 / 48,120. Both semantic regressions passed; no new independent semantic model. The consolidated catalog verifier is committed with both artifact pins.
+
+### New native evidence pending integration
+
+Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actions/runs/48609734518) on `990cbf05fba5c6c39ee8b510fb6c0c5e8b24c4b3`: 24 roots, 48 comparisons, artifact 16434867307, ZIP SHA-256 `3e3c99c42f1e55864409ebcb245fb628aa8d9157ea7a1ddfe2a1bb0c535131b3` (locally rehashed), fixture SHA-256 `2f6ea0f1e7f9e1e46869005bce242ad706890b8ea37b5f36b52daa3f2c6a96b3`. All 21 deque and two feature-switch roots passed, as did JobAggregatePrimaryStoreUpdatesAndSync::startRequest. One remaining root 0x14ec9e4 needs manager +0x628 (status 0/1) and exact function-pointer storage verification. Next run only that root, then consolidate catalog. Expected aggregate from the 24 alone is 17,124 modeled dynamic starts, 16,906 lifts and 33,806 comparisons; not yet catalog credit.
 
 ## 2. Resume priorities
 

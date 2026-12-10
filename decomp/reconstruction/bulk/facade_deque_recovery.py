@@ -104,6 +104,10 @@ def overlay(initial,seed,va,profile,spec):
         words[manager+0x358]=3 if seed==0 else 0
         if va==SWITCHES[1] and seed==1:
             words[manager+0x358]=2
+    if va==JOBS[1]:
+        # Exact get status dependency reads manager + 944 + 632.
+        # Test the two explicitly selected callback-storage paths.
+        words[0x3a010628+(seed<<32)]=seed
     return words
 
 
@@ -134,7 +138,12 @@ def validate(va,seed,case,bindings,spec):
             target=bias+r["target_va"]
             if not set(range(slot,slot+8))<=set(state["reads"]):
                 return "unobserved_callback_slot"
-            if any(target<=pc<target+r["size"] for pc in state["trace"]):
+            if r["target_va"]==va:
+                # This is the currently executing root, not a second callback
+                # invocation. Closed-control-flow checks still enforce every edge.
+                if state["trace"][0]!=target or state["trace"].count(target)!=1:
+                    return "callback_reentry_outside_scope"
+            elif any(target<=pc<target+r["size"] for pc in state["trace"]):
                 return "callback_execution_outside_scope"
             needle=target.to_bytes(8,"little")
             if not any(all(writes.get(a+i)==b for i,b in enumerate(needle)) for a in writes):
@@ -168,7 +177,14 @@ def generate(a):
     deque_prior={int(r["elf_va"],16) for r in local.read_tsv(a.provenance/"rejected-candidates.tsv")}
     assert set(SWITCHES+JOBS)==prior and set(DEQUE_ASSIGN+DEQUE_VALUE)<=deque_prior
     assert len(set(ROOTS))==25
-    for va in ROOTS:
+    roots=(JOBS[1],) if a.last_only else ROOTS
+    if a.last_only:
+        assert a.latest is not None
+        assert {int(r["elf_va"],16) for r in local.read_tsv(a.latest/"rejected-candidates.tsv")}==set(roots)
+        report=json.loads((a.latest/"coverage.json").read_text())
+        assert report["elf_sha256"]==lift.SHA and report["lifted"]==24 and report["considered"]==25
+        assert (a.latest/"native-cpp-result.txt").read_text().strip()=="48 direct native/compiled C++ fixture cases passed"
+    for va in roots:
         n=native[va]
         assert n["defined_symbol"]=="1" and not n["machine_lift"] and not n["semantic_model"]
     extra_integer_simd.self_test()
@@ -188,7 +204,7 @@ def generate(a):
     try:
         with (a.out/"call-fixtures.txt").open("w") as f:
             f.write("gt403-call-immutable-fixtures-v1\n")
-            for va in ROOTS:
+            for va in roots:
                 if va not in available:
                     rejected.append(dict(elf_va=f"{va:08x}",name=native[va]["name"],reason="not_in_exact_closed_graph",diagnostics="{}"))
                     continue
@@ -231,15 +247,15 @@ def generate(a):
     finally:
         prov.overlay=original
         inspect.getsource=old_source
-    assert len(accepted)+len(rejected)==len(ROOTS)
+    assert len(accepted)+len(rejected)==len(roots)
     with (a.out/"rejected-candidates.tsv").open("w",newline="") as f:
         w=csv.DictWriter(f,fieldnames=["elf_va","name","reason","diagnostics"],delimiter="\t")
         w.writeheader();w.writerows(rejected)
     (a.out/"target-inspection.json").write_text(json.dumps(inspection,indent=2)+"\n")
     (a.out/"recovery-evidence.json").write_text(json.dumps(evidence,indent=2)+"\n")
     (a.out/"global-binding.json").write_text(json.dumps(record,indent=2)+"\n")
-    report=dict(elf_sha256=lift.SHA,source_catalog_artifact=CATALOG,source_rejection_artifacts=[16432673233,16410486587],
-        considered=len(ROOTS),lifted=len(accepted),native_cases_passed=2*len(accepted),semantic_coverage_credit=0,
+    report=dict(elf_sha256=lift.SHA,source_catalog_artifact=CATALOG,source_rejection_artifacts=[16432673233,16410486587]+([16434867307] if a.last_only else []),
+        considered=len(roots),lifted=len(accepted),native_cases_passed=2*len(accepted),semantic_coverage_credit=0,
         classification="candidate_until_compiled_full_state_replay_and_catalog")
     if accepted:
         accepted.sort()
@@ -257,4 +273,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for arg in ("elf","catalog","leaf","previous","rejected","provenance","out"):
         p.add_argument("--"+arg,required=True,type=pathlib.Path)
+    p.add_argument("--last-only",action="store_true")
+    p.add_argument("--latest",type=pathlib.Path)
     generate(p.parse_args())
