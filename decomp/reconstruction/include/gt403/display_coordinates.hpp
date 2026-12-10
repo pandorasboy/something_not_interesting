@@ -35,7 +35,7 @@ inline float integer_roundtrip(float x){
     volatile float z=static_cast<float>(i);return value(bits(z));
 }
 inline std::uint32_t platform(std::uint32_t emulated){return emulated==0xffffffffU?4U:emulated;}
-inline bool desktop(std::uint32_t emulated){return platform(emulated)==4;}
+inline bool desktop(std::uint32_t emulated){return platform(emulated)!=4;}
 inline float screen_x(const Words& p){return signed_float(p[0]);}
 inline float screen_y(const Words& p){return signed_float(p[1]);}
 inline Result screen_size(const Words& p){return {bits(screen_x(p)),bits(screen_y(p))};}
@@ -61,7 +61,7 @@ inline float ratio_args(float content,float viewport,bool mode){
     // Native computes the division before selecting a zero result.
     const float ratio=div(add(content,viewport),viewport);
     const float limit=add(viewport,1.f);
-    return !mode&&content>limit?0.f:ratio;
+    return !mode&&limit>content?0.f:ratio;
 }
 inline float horizontal_ratio(const Words& p){return ratio_args(sub(value(p[2]),0.f),value(p[3]),p[6]!=0);}
 inline float vertical_ratio(const Words& p){return horizontal_ratio(p);}
