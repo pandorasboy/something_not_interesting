@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 130 verified; catalog 131 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 132 verified; catalogs 133–134 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,30 +8,50 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `12fab2690abb6ff328a909b4c9fba7f2d794dfa9` |
-| Catalog run | [48804370398](https://github.com/pandorasboy/something_not_interesting/actions/runs/48804370398), workflow run #130 |
-| Semantic regression | [48804370407](https://github.com/pandorasboy/something_not_interesting/actions/runs/48804370407), passed |
-| Catalog artifact | `16534313824`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `fd96a0763b6600757e12119a8843b8bdcac43f8c24b04735325b5e24a75cd8b1` (independently rehashed and CRC checked) |
-| Catalog artifact expiry | 2027-01-10 14:50:18 UTC |
+| Verified catalog/code commit | `298eb1492a26eff791d181b8d4e24e63036b2410` |
+| Catalog run | [48814872635](https://github.com/pandorasboy/something_not_interesting/actions/runs/48814872635), workflow run #132 |
+| Semantic regression | [48814872690](https://github.com/pandorasboy/something_not_interesting/actions/runs/48814872690), passed |
+| Catalog artifact | `16540217706`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `f86b075342e9bc3330ec09779fac2b0861b98155753b75a3576e50d4c6dd1fb3` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-10 15:47:07 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 131 run 48810792033, integration `ac5a4b00d5e591bccb5e75d9b36b21e6f580e304` (five independently verified conditional semantic roots). |
+| Pending integration or verification | Catalog 133 run 48816091041 and catalog 134 run 48817744806 (eight further independently verified semantic roots); latest integration `7dfc21605fad36efb918187ae8956db6ea868b0c`. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,625 (49.10%) |
-| Remaining defined dynamic starts | 24,495 |
+| Modeled defined dynamic starts | 23,643 (49.13%) |
+| Remaining defined dynamic starts | 24,477 |
 | Machine models (including terminal) | 17,058 (17,039 nonterminal, 19 terminal) |
-| Semantic models | 13,797 |
-| Other/non-library named semantic models | 7,716 |
+| Semantic models | 13,815 |
+| Other/non-library named semantic models | 7,734 |
 | Compiled native machine-oracle cases | 34,710 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 1,942 / 1,780 / 162 |
 
-The catalog contains 57,572 native text entries and 23,636 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,654 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
-### Catalog 130 and conditional renderer math/allocator follow-up
+### Catalog 132 and list ownership / MysticalBow RTTI follow-up
+
+Catalog 131 run 48810792033 at ac5a4b00d5e591bccb5e75d9b36b21e6f580e304, regression 48810791940 passed; artifact 16537976223, ZIP SHA-256 `23e93c2469ef6987567eb354092a9b7c151f5ecd6d60cd334c35048e351e501a`, independently checked. Catalog 132 run 48814872635 at 298eb1492a26eff791d181b8d4e24e63036b2410, regression 48814872690 passed; artifact 16540217706, ZIP SHA-256 `f86b075342e9bc3330ec09779fac2b0861b98155753b75a3576e50d4c6dd1fb3`, expires 2027-01-10 15:47:07 UTC. Independently downloaded, rehashed, CRC checked and reconciled defined-start inventory: **23,643 / 48,120 (49.13%)**, 24,477 remaining, 17,058 machine models, 13,815 semantic models, 7,734 other named semantic models, 34,710 machine comparisons, 23,654 unique modeled entries including outside denominator. All thirteen WorldListRemovalModel roots present. Catalog 132 supersedes 131.
+
+| Independent batch | Code commit | Native run | Regression | Artifact | New roots / comparisons |
+|---|---|---|---|---|---|
+| World bounded list removal | 3b3daec376e90dce8cf99613fe81ead85e4815d9 | 48814525711 | 48814525482 | 16537739018 | 13 semantic / 416 |
+| Entity list replacement/removal | 4e20bbc5e6cc6479ee024175426b33f717bb454a | 48815819412 | 48815819267 | 16538962380 | 5 semantic / 160 |
+| MysticalBow concrete RTTI and retain | 5b3f9a2a9bf7ad5e6e4a0d3835a90e3aa4f82089 | 48817045384 | 48817045250 | 16540485932 | 3 semantic / 96 |
+
+All three native/compiled and regression workflows passed. ZIP digests and CRC, original instruction words/body digests versus pinned inspections, fixture uniqueness and defined-start disjointness against catalog 131 independently checked. **21 new independent bounded/conditional semantic roots, 672 comparisons**; no new machine lifts or dependency-only coverage. Matrix regressions 48814525539, 48814525545 and 48814525658 passed after the free-boundary access check change.
+
+- World ZIP `a26d8d1fe6ab25a920c9e1c836a58dbffbe85c7207762ffb3023155e07806c8e`, evidence `ab9e9403b7e59bda10b0b16265ccd151ed59dc4c123d7d86482f4dfc21bc9202`, fixtures `664f742fce0839f801dbe840b28906d31d5d6062c1a75c11775ea3bc3b0a70a1`, verdict `3b4adeb38594e5a5a7796d5263b08a53d850eb960f56f980dc1a2cf80baae799`. Four first-match roots 0xb83be4, 0xb8573c, 0xb857cc, 0xb8585c and nine all-match/null-guard roots 0xb84368, 0xb84410, 0xb844b8, 0xb84560, 0xb84608, 0xb846b0, 0xb84758, 0xb84904, 0xb849b0. Bounded 0–5 initialized circular doubly-linked nodes; exact FDE-only unlink 0x1785748 (20 bytes, encoding 27, zR, one record, no extent overlaps), SHA `1087dbf81d644f51e89b906f0df90a7fb3e24e4bb44ac33e643c492aefe734b2`. Original delete 0x1776dc8, PLT 0x96c880, free PLT 0x94dac0, 479 ordered synthetic free events. No post-release access, no actual allocator execution or concurrent object-lifetime claim. FDE-only helper does not count as an independent defined start.
+- Entity ZIP `e003bbafe1a5cabbdaa357f6323d8a30aa86b6779c5404bd07daaade4a5b0785`, evidence `e8ece89506d9421e8e757600e7a857eb1f6b5d9fbcd839ac8d62b8bc5220f537`, fixtures `395b0576afbbdef8d5e4a54641a6c955b45df7b21aedc999c4240a271be79bd6`, verdict `64ea1e3c5a85c86318ca5a80aae331521a37454ef80bf7aaeea75050646e0c6d`. 0xa149d4 MoveEntityToBottomByAddress, 0xa14a84 MoveEntityToTopByAddress, 0xa15148 MoveComponentToTopByAddress, 0xa15204 MoveComponentToBottomByAddress, 0xa12bc4 RemoveEntityByAddress(delete=false). Original unlink/insert FDE closure: insert 0x178572c (28 bytes, encoding 27, zR, one record), SHA `e2b6601fd06bae532b04d276a749cdbbe4bf517e00c301f30a76ca3515ebc55e`. 129 free and 98 malloc(24) synthetic ordered events, fresh disjoint node storage, exact original new/delete bodies, stored pointer preserved on reorder. Entity reorder existing non-null match only (logging/error path excluded), component empty/miss/null payload cases, no pointee destructor or allocator implementation claim.
+- List/RTTI inspection commit aab42c599c3b17f4d8ae0b00b6aeb3d290992650, run 48815265592 and regression 48815264061 passed; artifact 16538236683 ZIP `6cfb16573f76cbc5fce1a405c06347cb9ca56af09e7e4ff6213ed3c3bf5dbafc`, JSON `729c3957ceaff0c7264010f0fc48acc9efacb443427b8a9dd767fb7c447f872e`, 16 roots/13 dependencies. Exact sparse ABI slot inspection commit ec51c080f7e16d456fb11f25489fe4e33e6765a5, run 48816249537 / regression 48816249285 passed; artifact 16540311272 ZIP `e8469c2b6f5b85ebd39000334222ed7fb82204d24f375991718d88ebd24fd59d`, JSON `80646a6dec79377fd7b6904e322416b5cfc834fe5a04c7474072c59aafb8ed85`, six roots/three dependencies. Exact GOT 0x1dfd168 to AvROState RTTI 0x1d47678, 0x1dfeb20 to MysticalBow State RTTI 0x1d7a0b0 (single public zero-offset base), state vtable 0x1d7a088 and control vtable 0x1d7a038; 0x1dfad80 pthread_create undefined GLOB_DAT. ABI SI table 0x1db52b0 address-point slots +0x38 and +0x40 resolve 0x1778ccc and 0x1778e24, base ABI table 0x1db47a0 resolves 0x1776cd0 and 0x1776b68. Inspection credit zero.
+- Mystical state ZIP `8a3a2f873b1b7be31f6764b2b1b0057a12a40dbb23a3a5dc573bd9e5a61fae78`, evidence `ea998f14ed1b12488e3324a5e10c8211bd96d97ac957c571ca5832f7e307aba4`, fixtures `3d0fa3b977ced7d38211f1ee76cf42c7973950a6f4d9341d2fa99fdf63689911`, verdict `4cdbb384d5a4b792fffac3bcf4f2af37384582fc6a4db4312ba1100b4185c99e`. 0x1778ccc SingleBaseMatchedDestination (344 bytes, SHA `247f4b6077a2d36a8167c8d773a079761fb77c4a0be37ee2407774e175adc8be`), 0x1776dd0 DynamicCastMysticalState (304 bytes, SHA `9fd217f1c185ea8efad6062a1ab41e1cd166b87de372bb89dbc30affa4052552`), 0x117d6bc GetExistingMysticalState (856 bytes, SHA `b735d83602c35cf07942b10575c38e870eced7cf00d4499258d938f7f8eeed8f`). Original cast executes BLR 0x1776e44 with exact SI target, pointer-identical RTTI names matched at 0x1778d70, no strcmp callback. Existing signed-key two-node same-bucket lookup; in-place state +16 within initialized 0x68-byte control block, positive bounded refcount and null control alias, original atomic retain selected by synthetic nonzero uninvoked pthread_create slot. Exact constructor words/relocations and nested dispatch checked. No allocation, release/destruction, arbitrary polymorphic cast or live thread ABI claim. No rejected roots in these three batches.
+- Pending consolidation: catalog 133 run 48816091041 at 44d270bb283ef64e9165e3d5babe1b2d523cadbd, regression 48816091089 passed; build in progress last checked. Catalog 134 run 48817744806 at 7dfc21605fad36efb918187ae8956db6ea868b0c, regression 48817744812 in progress at last check. Catalog 134 includes both list batches and three RTTI models. Projected **23,651 / 48,120 (49.15%)**, 24,469 remaining; 13,823 semantic, 7,742 other named semantic, 17,058 machine and 34,710 machine cases. Keep catalog 132 official until newer completed artifact independently verified. Check jobs/artifact digest and inventory before updating checkpoint. No pending roots receive aggregate credit.
+
+Next actionable work: complete remaining renderer-family root MysticalBow Update 0x117bc70 through meaningful non-null paths. Existing-key state/cast/retain now verified; next isolate exact shared_ptr nonterminal release with no destructor (positive refcount precondition), then UpdatePunchArms 0x117bc9c and AddArrowParticle 0x117bfcc, geometry 0x117d59c / 0x117d430 and 0x10e3d10 CalulateHandPosV2. Inspect original math and emitter dependencies; do not award trivial null-only root credit. Reuse exact RTTI proof from mystical_state.py, no arbitrary synthetic cast. For remaining list callers, classify exact unlink/insert callers using artifact 16535955940 and catalog direct-edges, distinguish destructor/observer callbacks and allocator boundaries before claiming more roots. Tile::UnregisterIfNeeded non-null world still requires exact dirty/counter/boost-signal effects. Do not fabricate no-op paths. Keep scope and historical artifacts intact.
+
+### Historical catalog 130 and conditional renderer math/allocator follow-up
 
 Catalogs 129 and 130 passed. Catalog 130 run 48804370398, commit 12fab2690abb6ff328a909b4c9fba7f2d794dfa9, semantic regression 48804370407 passed. Artifact 16534313824, ZIP SHA-256 `fd96a0763b6600757e12119a8843b8bdcac43f8c24b04735325b5e24a75cd8b1`, expires 2027-01-10 14:50:18 UTC. Independently downloaded/rehashed, CRC checked and summary plus distinct defined-start inventory reconciled: **23,625 / 48,120 (49.10%)**, 24,495 remaining, 17,058 machine models (17,039 nonterminal, 19 terminal), 13,797 semantic models, 7,716 other named semantic models, 34,710 compiled machine cases, 219 actual immutable-data-backed machine models, 23,636 total unique modeled entries including outside denominator. Catalog 129 run 48803483469 artifact 16532087971 reported SHA-256 `ba9a7d8dbdf74f7d42a66416210ef326a14e3a1e8e361232dfe84bfc5782fd80`, superseded by 130.
 
