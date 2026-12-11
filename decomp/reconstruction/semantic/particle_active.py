@@ -19,7 +19,7 @@ def signed(v):return v if v<0x80000000 else v-(1<<32)
 def update_fixture(image,root,raw,kind,seed,binding):
     bias=0x40000000+((seed&1)<<32)
     a=bytearray((i*13+seed*17)&255 for i in range(0x280))
-    app_present=seed!=0;active=seed!=1
+    app_present=True;active=seed not in (0,1)
     delta=[0,1,10,16,33,100,125,250][seed%8]
     life=[.5,1.,2.,4.][seed//4%4]
     age=life-.125 if seed%8==7 else (seed%5)*.03125
