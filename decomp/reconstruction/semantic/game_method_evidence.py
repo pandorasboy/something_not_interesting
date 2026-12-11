@@ -9,6 +9,7 @@ import argparse,csv,hashlib,json,pathlib,struct,subprocess,sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/"semantic"),str(ROOT/"elf_data")]
 import direct_forwarding as df
+from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
 from elf_image import Image
 lift=df.lift
 CATALOG=16496750360
@@ -69,8 +70,10 @@ def generate(a):
                 if local in symbols and len({s for s,_ in symbols[local]})==1 and max(s for s,_ in symbols[local])<=256:
                     extra.add(local)
         # Limit disassembly to this exact symbol extent, never the full image.
-        command=["llvm-objdump","-d",f"--start-address=0x{va:x}",f"--stop-address=0x{va+size:x}",str(a.elf)]
-        asm=subprocess.run(command,check=True,capture_output=True,text=True).stdout
+        dis=Cs(CS_ARCH_ARM64,CS_MODE_ARM);dis.skipdata=True
+        ins=list(dis.disasm(raw,va))
+        assert sum(i.size for i in ins)==size
+        asm="\n".join(f"{i.address:08x}: {i.mnemonic} {i.op_str}" for i in ins)+"\n"
         (a.out/f"{va:08x}.asm").write_text(asm)
         return dict(va=va,name=name,size=size,body_sha256=hashlib.sha256(raw).hexdigest(),words=[f"{w:08x}" for w in words],edges=edges)
     for va,name in TARGETS.items():
