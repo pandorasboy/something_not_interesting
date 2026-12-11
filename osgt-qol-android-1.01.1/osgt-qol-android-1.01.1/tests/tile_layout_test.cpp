@@ -2,8 +2,10 @@
 
 #include <cassert>
 #include <iostream>
+#include <fstream>
+#include <iterator>
 
-int main() {
+int main(int argc,char** argv) {
     using namespace tile_layout;
     Layout world;
     world.name="TRADE";
@@ -28,6 +30,16 @@ int main() {
     const auto found=objectsAt(copy.objects,2);
     assert(found.second-found.first==2 && found.first->item==4 && found.first->count==99);
     assert(objectsAt(copy.objects,4).first==copy.objects.end());
+
+    auto masked=copy;
+    masked.cells[1].background=65000;
+    masked.cells[6].foreground=65000;
+    assert(maskUnavailable(masked,[](uint32_t id){return id<2000;})==3);
+    assert(masked.cells[1].background==errorEmpty && masked.cells[6].foreground==errorEmpty);
+    assert(masked.objects.back().item==32 && masked.cells[0].display==Display::Shelf);
+    auto planted=copy.cells[0];
+    planted.flags|=treeFlag;
+    assert(!foregroundMatches(planted,copy.cells[0]));
 
     auto actual=copy.cells[0];
     assert(foregroundMatches(copy.cells[0],actual) && backgroundMatches(copy.cells[0],actual));
@@ -73,5 +85,12 @@ int main() {
     for(size_t i=0;i<maxObjects;++i)largest.objects.push_back({65535,18,200});
     assert(encode(largest).size()==maxFile);
     assert(decode(encode(largest),copy) && copy.cells.size()==65536 && copy.objects.size()==maxObjects);
+    if(argc==2) {
+        std::ifstream file(argv[1],std::ios::binary);
+        const std::vector<uint8_t> generated{std::istreambuf_iterator<char>(file),{}};
+        assert(decode(generated,copy) && copy.name=="GENERATED" && copy.width==3 && copy.height==2);
+        assert(copy.cells[1].flags==treeFlag && copy.cells[1].visual==unsetVisual);
+        assert(copy.cells[3].items[3]==19 && copy.objects.size()==1 && copy.objects[0].count==99);
+    }
     std::cout<<"Tile layout export and overlay matching checks passed\n";
 }

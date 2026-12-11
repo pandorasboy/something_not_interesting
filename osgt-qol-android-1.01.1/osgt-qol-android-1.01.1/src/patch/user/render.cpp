@@ -1893,14 +1893,48 @@ class Buildomatica : public patch::BasePatch
         const auto* info=real::GetApp()->GetItemInfoManager();
         auto* manager=real::MusicTileSheetManager?real::MusicTileSheetManager():nullptr;
         if(!info)return;
-        auto sprite=[&](uint32_t id,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip) {
-            if(!manager || !real::MusicTileSheet || id>65535 || id>=info->m_itemInfo.size())return false;
+        auto readyAtlas=[](SurfaceAnim* atlas) {
+            return atlas && atlas->m_texture!=0xffff && atlas->GetWidth()>0 && atlas->GetHeight()>0 &&
+                   atlas->GetFramesX()>0 && atlas->GetFramesY()>0;
+        };
+        auto sprite=[&](uint32_t id,uint16_t visual,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip) {
+            if(!manager || !real::MusicTileSheet || id==tile_layout::errorEmpty ||
+               id>=info->m_itemInfo.size())return false;
             const auto& item=info->m_itemInfo[id];
-            if(item.m_itemID!=id)return false;
+            if(item.m_itemID!=id || item.m_fileName.empty())return false;
             auto* atlas=real::MusicTileSheet(manager,static_cast<uint16_t>(id),false);
-            if(!atlas || item.m_frameX>=atlas->GetFramesX() || item.m_frameY>=atlas->GetFramesY())return false;
-            atlas->BlitScaledAnim(point.x,point.y,item.m_frameX,item.m_frameY,&scale,ALIGNMENT_UPPER_LEFT,
+            int frameX=item.m_frameX,frameY=item.m_frameY;
+            if(readyAtlas(atlas) && visual!=tile_layout::unsetVisual &&
+               visual/atlas->GetFramesX()<atlas->GetFramesY()) {
+                // Native DrawTile treats the saved visual as a linear atlas index.
+                frameX=visual%atlas->GetFramesX();
+                frameY=visual/atlas->GetFramesX();
+            }
+            if(!readyAtlas(atlas) || frameX>=atlas->GetFramesX() || frameY>=atlas->GetFramesY()) {
+                atlas=real::MusicTileSheet(manager,static_cast<uint16_t>(id),true);
+                if(!readyAtlas(atlas))return false;
+                frameX=atlas->GetFramesX()==1?0:item.m_frameX;
+                frameY=atlas->GetFramesY()==1?0:item.m_frameY;
+                if(frameX>=atlas->GetFramesX() || frameY>=atlas->GetFramesY())return false;
+            }
+            atlas->BlitScaledAnim(point.x,point.y,frameX,frameY,&scale,ALIGNMENT_UPPER_LEFT,
                                  color,0.f,CL_Vec2f(0.f,0.f),flip,false,real::g_globalBatcher);
+            return true;
+        };
+        auto tree=[&](uint16_t id,int x,int y) {
+            auto* atlas=renderer->m_treeImg;
+            if(!readyAtlas(atlas) || atlas->GetFramesY()<=19 || id>=info->m_itemInfo.size() ||
+               info->m_itemInfo[id].m_itemID!=id)return false;
+            const auto& art=info->m_itemInfo[id].m_growInfo;
+            if(art.m_treeBaseImageFrame>=atlas->GetFramesX() || art.m_treeOverlayImageFrame>=atlas->GetFramesX())
+                return false;
+            // DrawTree uses the two tree atlas rows, item tints and a bottom-center anchor.
+            CL_Vec2f point,scale=camera.m_vScale;
+            renderer->m_camera.WorldToScreen(&point,CL_Vec2f(x*32.f+16.f,y*32.f+32.f));
+            atlas->BlitScaledAnim(point.x,point.y,art.m_treeBaseImageFrame,19,&scale,ALIGNMENT_DOWN_CENTER,
+                (art.m_baseColor&0xffffff00u)|0x88u,0.f,CL_Vec2f(0.f,0.f),false,false,real::g_globalBatcher);
+            atlas->BlitScaledAnim(point.x,point.y,art.m_treeOverlayImageFrame,18,&scale,ALIGNMENT_DOWN_CENTER,
+                (art.m_overlayColor&0xffffff00u)|0x88u,0.f,CL_Vec2f(0.f,0.f),false,false,real::g_globalBatcher);
             return true;
         };
         std::vector<tile_layout::DisplayObject> actualObjects;
@@ -1934,11 +1968,15 @@ class Buildomatica : public patch::BasePatch
             CL_Vec2f screen;
             renderer->m_camera.WorldToScreen(&screen,CL_Vec2f(x*32.f,y*32.f));
             bool marker=false;
-            if(!bg)marker=!expected.background || !sprite(expected.background,screen,camera.m_vScale,0xffffff65,false);
+            bool missing=expected.background==tile_layout::errorEmpty || expected.foreground==tile_layout::errorEmpty;
+            if(!bg)marker=!expected.background ||
+                !sprite(expected.background,expected.backgroundVisual,screen,camera.m_vScale,0xffffff65,false);
             if(!fg) {
-                marker=(!expected.foreground ||
-                    !sprite(expected.foreground,screen,camera.m_vScale,0xffffff88,
-                            (expected.flags&tile_layout::facingLeft)!=0)) || marker;
+                const bool drawn=expected.foreground && ((expected.flags&tile_layout::treeFlag)
+                    ? tree(expected.foreground,x,y)
+                    : sprite(expected.foreground,expected.visual,screen,camera.m_vScale,0xffffff88,
+                             (expected.flags&tile_layout::facingLeft)!=0));
+                marker=!drawn || marker;
                 const bool shelf=expected.display==tile_layout::Display::Shelf || tile_layout::displayBox(expected.foreground);
                 if(shelf || expected.display==tile_layout::Display::Block) {
                     const CL_Vec2f scale(camera.m_vScale.x*.40f,camera.m_vScale.y*.40f);
@@ -1948,7 +1986,8 @@ class Buildomatica : public patch::BasePatch
                         const float dx=shelf?(i%2?17.f:2.f):10.f;
                         const float dy=shelf?(i/2?17.f:2.f):10.f;
                         renderer->m_camera.WorldToScreen(&point,CL_Vec2f(x*32.f+dx,y*32.f+dy));
-                        if(!sprite(contents[i],point,scale,0xffffffaa,false))marker=true;
+                        missing=missing || contents[i]==tile_layout::errorEmpty;
+                        if(!sprite(contents[i],tile_layout::unsetVisual,point,scale,0xffffffaa,false))marker=true;
                     }
                 }
             }
@@ -1959,7 +1998,7 @@ class Buildomatica : public patch::BasePatch
                 corner.right=screen.x+10.f*camera.m_vScale.x;
                 corner.bottom=screen.y+10.f*camera.m_vScale.y;
                 CL_Vec2f zero(0.f,0.f);
-                real::DrawFilledRect(corner,0xffb45f99u,0.f,&zero);
+                real::DrawFilledRect(corner,missing?0xff4545bbu:0xffb45f99u,0.f,&zero);
             }
         }
         if(real::g_globalBatcher)real::RenderBatcherFlush(real::g_globalBatcher,0,-1);

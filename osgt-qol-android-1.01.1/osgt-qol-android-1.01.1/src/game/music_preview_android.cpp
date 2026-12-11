@@ -523,9 +523,18 @@ bool apply(size_t index,const World* world) {
         status="Invalid tile layout";
         return false;
     }
+    const auto& items=real::GetApp()->GetItemInfoManager()->m_itemInfo;
+    const auto missing=tile_layout::maskUnavailable(loaded,[&items](uint32_t id) {
+        return id<items.size() && items[id].m_itemID==id && !items[id].m_displayName.empty();
+    });
     layout=std::move(loaded);
     activeWorld=world;
     status="Previewing "+layout.name;
+    if(missing) {
+        status="ERROR! (EMPTY): "+music_preview::decimal(missing);
+        real::LogToConsole("Tile layout %s has %u unavailable item references. Red markers show ERROR! (EMPTY).",
+                           layout.name.c_str(),static_cast<unsigned>(missing));
+    }
     if(layout.width!=world->m_tiles.m_sizeX || layout.height!=world->m_tiles.m_sizeY)
         real::LogToConsole("Tile preview uses the part of the layout that fits this world.");
     return true;

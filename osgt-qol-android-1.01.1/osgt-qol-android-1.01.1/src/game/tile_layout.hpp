@@ -16,7 +16,10 @@ constexpr size_t maxObjects = 16384;
 constexpr size_t objectSize = 8;
 constexpr size_t maxFile = headerSize + maxName + cellSize * 256 * 256 + maxObjects * objectSize;
 constexpr uint16_t facingLeft = 0x20;
-constexpr uint16_t foregroundAppearance = 0xe060;
+constexpr uint16_t treeFlag = 0x10;
+constexpr uint16_t foregroundAppearance = 0xe070;
+constexpr uint16_t unsetVisual = 0xffff;
+constexpr uint16_t errorEmpty = 0xffff;
 constexpr uint16_t backgroundAppearance = 0x0100;
 
 enum class Display : uint8_t { None, Block, Shelf, Unavailable };
@@ -137,6 +140,28 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
     std::sort(result.objects.begin(),result.objects.end());
     layout=std::move(result);
     return true;
+}
+
+template<class HasItem>
+size_t maskUnavailable(Layout& layout, HasItem hasItem) {
+    size_t missing=0;
+    auto replace=[&](auto& id) {
+        if(!id || hasItem(id))return false;
+        id=errorEmpty;
+        ++missing;
+        return true;
+    };
+    for(auto& cell:layout.cells) {
+        if(replace(cell.foreground)) {
+            cell.items={};
+            cell.display=Display::None;
+        } else {
+            for(auto& item:cell.items)replace(item);
+        }
+        replace(cell.background);
+    }
+    for(auto& object:layout.objects)replace(object.item);
+    return missing;
 }
 
 inline bool foregroundMatches(const Cell& expected,const Cell& actual) {
