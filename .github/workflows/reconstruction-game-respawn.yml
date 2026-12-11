@@ -1,0 +1,62 @@
+name: Exact local game-respawn reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/game_respawn.py'
+      - 'decomp/reconstruction/include/gt403/game_respawn.hpp'
+      - 'decomp/reconstruction/tests/game_respawn_native.cpp'
+      - '.github/workflows/reconstruction-game-respawn.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  game-respawn:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16507273400 f0cea5c8159e53ebf6c3388099a88375fe69c64ef53a47d7d3d3d8ef18c579fb catalog
+          fetch 16509994336 5006e51daca32aaab64c6ca6d1f6c0f62d8008d57664993cb69c9774c5195cb0 inspection
+          fetch 16497258404 31dd76f3b34f7912a0eadda97cc651a5b1f028d5e24d4ede63516b09fb18ff1a previous
+          fetch 16503394657 0e55b577dab65531d21075214ef2cf5de6fcdedee70f3a54cc62b74296c2b086 clock
+
+
+      - name: Replay exact native local closures and compile named models
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/game_respawn.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --inspection "$RUNNER_TEMP/inspection" --previous "$RUNNER_TEMP/previous" --clock "$RUNNER_TEMP/clock" --out "$RUNNER_TEMP/game-respawn"
+          c++ -std=c++17 -O2 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/game_respawn_native.cpp -o "$RUNNER_TEMP/game-respawn-native"
+          "$RUNNER_TEMP/game-respawn-native" "$RUNNER_TEMP/game-respawn/game-respawn-fixtures.txt" | tee "$RUNNER_TEMP/game-respawn/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-game-respawn
+          path: ${{ runner.temp }}/game-respawn/
+          if-no-files-found: ignore
+          retention-days: 30
