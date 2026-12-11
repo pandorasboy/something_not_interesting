@@ -10,8 +10,13 @@ sys.path[:0]=[str(ROOT/"semantic"),str(ROOT/"elf_data")]
 import matrix_closure as mc
 import game_state as gs
 import clock_state as cs
+import clock_family as cf
 
 PINS={
+ "family":(cf,"ClockFamilyModel::",10,
+    "81bd427799df9703f41bbcbda2afc787d79a68d85bd2c5d37f6c9e9db46a40f0",
+    "f929d8e7efffef0420454571c38095d7fe807c40ccdf0f3a44c9959e6e33042d",
+    "4cb7388255ecf97618b861d3896e21cbf996d820df73450318af518abb9cd96d"),
  "game":(gs,"GameStateModel::",8,
     "03fb19b112c86f936851fe089307184eac60bbd1e804ce8296959b07c668e27d",
     "7ce7be241de13cee1fa4d557dae484ca45d5f706d34843f44f4476fd301ce9f7",
@@ -27,15 +32,16 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    report=json.loads(pinned(batch/(kind+"-state-evidence.json"),eh))
+    stem="clock-family" if kind=="family" else kind+"-state"
+    report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION and not report["rejected"]
     assert report["native_cases"]==count*mod.CASES and mod.CASES==32
     evidence={r["va"]:r for r in report["models"]}
     assert len(report["models"])==len(evidence)==count and set(evidence)==set(mod.ROOTS)
-    assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==f"{count} independent {kind}-state models, {count*32} native/compiled comparisons"
-    lines=pinned(batch/(kind+"-state-fixtures.txt"),fh).decode().splitlines()
-    assert lines[0]==f"gt403-{kind}-state-v1" and len(lines)==1+count*32
+    assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==f"{count} independent {stem} models, {count*32} native/compiled comparisons"
+    lines=pinned(batch/(stem+"-fixtures.txt"),fh).decode().splitlines()
+    assert lines[0]==f"gt403-{stem}-v1" and len(lines)==1+count*32
     fixtures={}
     for line in lines[1:]:
         vals=[int(x,16) for x in line.split()];va,seed=vals[:2]
@@ -69,7 +75,9 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             if e.get("immutable"):uses_immutable=True
         if uses_app:objects.add("synthetic_initialized_g_pApp")
         if kind=="game" and op==7:objects.add("synthetic_valid_item_vector")
-        fp=(kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15))
+        if kind=="family" and op==4:objects.add("synthetic_preallocated_hood_child_nonnull")
+        if kind=="family" and 5<=op<=8:objects.add("synthetic_valid_disjoint_vector_storage")
+        fp=(kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=True,
                        conditional_global=uses_app,conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
