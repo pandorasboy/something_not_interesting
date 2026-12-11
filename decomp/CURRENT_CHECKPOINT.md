@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 125 verified; catalogs 126/127 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 128 verified; catalogs 129/130 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,31 +8,52 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `aa04aee3416513c01dc46d54f065fe9fa35ce5c0` |
-| Catalog run | [48794966394](https://github.com/pandorasboy/something_not_interesting/actions/runs/48794966394), workflow run #125 |
-| Semantic regression | [48794966379](https://github.com/pandorasboy/something_not_interesting/actions/runs/48794966379), passed |
-| Catalog artifact | `16529225203`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `489dd490a7925bb56371def478520374b6cd7ce2cb8608a2fb13ed11f68d5b5d` (independently rehashed and CRC checked) |
-| Catalog artifact expiry | 2027-01-10 13:57:06 UTC |
+| Verified catalog/code commit | `f6a5d68c4213c63a2a3364a2a73c5747e8184e4c` |
+| Catalog run | [48801679005](https://github.com/pandorasboy/something_not_interesting/actions/runs/48801679005), workflow run #128 |
+| Semantic regression | [48801679333](https://github.com/pandorasboy/something_not_interesting/actions/runs/48801679333), passed |
+| Catalog artifact | `16532881567`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `91a582c0802a9c4f9250fb52a0393352bae16e2773e652cb6e33f8f7acb97aca` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-10 14:38:03 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 126 run 48796082376 and catalog 127 run 48797968563 (all 35 independent roots); integration commit `819cbdd91eda4552c1e2d231fe7338bd60dd5e30`. |
+| Pending integration or verification | Catalog 129 run 48803483469 and catalog 130 run 48804370398 (four additional independently verified roots); integration commit `12fab2690abb6ff328a909b4c9fba7f2d794dfa9`. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,602 (49.05%) |
-| Remaining defined dynamic starts | 24,518 |
+| Modeled defined dynamic starts | 23,621 (49.09%) |
+| Remaining defined dynamic starts | 24,499 |
 | Machine models (including terminal) | 17,058 (17,039 nonterminal, 19 terminal) |
-| Semantic models | 13,774 |
-| Other/non-library named semantic models | 7,693 |
+| Semantic models | 13,793 |
+| Other/non-library named semantic models | 7,712 |
 | Compiled native machine-oracle cases | 34,710 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 1,942 / 1,780 / 162 |
-| Unmodeled dependency/type / complex CFG / small extension routes | 22,068 / 1,764 / 686 |
 
-The catalog contains 57,572 native text entries and 23,613 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,632 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
-### Catalog 125 and 35-root follow-up
+### Catalog 128 and renderer guards/tile lifecycle follow-up
+
+Catalogs 126 and 127 both succeeded. Catalog 127 artifact 16529411726 (run 48797968563, commit 819cbdd91eda4552c1e2d231fe7338bd60dd5e30, regression 48797968513 passed) independently rehashed and CRC checked, SHA-256 `8d06396d9e128e1415058e7e967113a9a4df56b5bc526a82c07d093f3e92144c`: 23,614 distinct modeled starts, 17,058 machine models including 19 terminal, 13,786 semantic models, 34,710 machine comparisons. Catalog 128 run 48801679005 at `f6a5d68c4213c63a2a3364a2a73c5747e8184e4c`, regression 48801679333 passed, artifact 16532881567 ZIP SHA-256 `91a582c0802a9c4f9250fb52a0393352bae16e2773e652cb6e33f8f7acb97aca` (expires 2027-01-10 14:38:03 UTC), independently downloaded, rehashed, CRC checked, summary and distinct defined-start inventory checked. **23,621 / 48,120 (49.09%)**, 24,499 remaining; 17,058 machine models (17,039 nonterminal, 19 terminal), 13,793 semantic models, 7,712 other named semantic models, 34,710 compiled machine-oracle cases, 23,632 total unique modeled entries including outside denominator.
+
+| Batch | Code commit | Native run | Regression | Artifact | Roots / comparisons |
+|---|---|---|---|---|---|---|
+| Renderer vectors / singleton (other environment, preserved) | cef0640b1b59ce87d05049ec2b4eacc1d1ed7a5e | 48800971607 | 48800971620 | 16530116871 | 5 semantic / 160 |
+| Draconic cached (other environment, preserved) | 4a9ff3c5910705c224a81ac12d39ec55d24a7f2b | 48801395815 | 48801396176 | 16530197106 | 2 semantic / 64 |
+| Renderer guards and position | 6c0749c955668d7fd0222214a05f34f23f7e0be6 | 48803029944 | 48803029553 | 16532125875 | 2 semantic / 64 |
+| Tile lifecycle | d53e6e9dfecb280d1c383346d5b0efddedf91bdf | 48803851698 | 48803851393 | 16534190090 | 2 semantic / 64 |
+
+All listed native workflows and regressions passed; all four artifact ZIPs independently rehashed/CRC checked, unique roots confirmed unmodeled in catalog 127, no rejected roots. Seven roots and 224 comparisons were already added remotely before this session, included in catalog 128; this session adds **four independent semantic roots / 128 comparisons**, no new machine lift. No duplicate dependency-only credit.
+
+- Renderer vectors ZIP `e52699890cf5194475a7c86314c9ae230ee102aa3b90d92ab10f3eb1202f9871`, evidence `4b43c1f5c8c945b3468f83ef09823230176d55cb3154f3142e60c9de31684a21`, fixtures `e6e183d080a09f7a4f12be918ac84c9772975e5e11a671236ec2ff27dd140ac7`, compiled verdict `76d37decee921db2b60a88ce6f7054df38570d316ae59e175daa24ebfdb24f01`. Roots 0x110f624 Peacock Update, 0x110f67c Peacock AddTrailParticles (suppressed only, exact nested constructor-bound slot 0x2f0), 0x11a7388 MoodMask Update, 0xb2cf54 GetBaseApp initialized, 0xd306d0 vector assignment preallocated. Matrix and prior virtual regressions 48800971604 and 48800971524 passed; no emission or allocation.
+- Draconic ZIP `b7782e86c6808ddc9342803c2082996d3058633f99dbb0bce19645270c6527f7`, evidence `62c4552f3c52af0eff809cf6a05f2b1cc28ba61807e43d70934e9f1f14bac9ec`, fixtures `974a70cd5b4d2084a7a653f1e04d989d9910e5f1a2f844c1d14c42313d114c11`, verdict `7f95209204736434ffa97e24752b5a4f1d40e11645ac0a1d93cfdbaf4a10eb3a`. Roots 0x1057980 Draconic Update same-tick and 0x1056fd4 GetState existing key, bounded two-node same-bucket signed-key lookup, no insertion.
+- Renderer guards ZIP `a1c0768145b31e291d37061be4f9c6e0f85de4b417ab92317e64379520c28231`, evidence `14976bd4e07c926f59a86d2de09aa965972db27076a166d79aaba431f381bf54`, fixtures `f1d3fb91937b5049064dd22e241fd00f2d311518d5878194736f661dbef09603`, verdict `ca376f4747e6ba1b671e7b955ed26492283526bb6696d2c32b0fc3d034d4d16d`. Reuses exact inspection 16518245139. 0x100bd58 AnimatedHood Update: short vector, null receiver, signed-key three-node tree miss or matching null payload. Does not execute non-null RTTI cast. 0x1004060 OnKillShoes Update: initialized generic renderer flags, null receiver/world renderer, inactive or different emitter kind, active matching clothing action 6 with linked pointer null; finite position sums at +0x94/+0x98. Exact locally executed world-renderer chain uses g_pApp+0xa08 and game logic+0xf8. No virtual reset branch or runtime ABI claim. Existing GetAvatarRenderObjectLogics and GetWorldRenderer dependencies receive no separate credit.
+- Tile lifecycle ZIP `f7b7a75e2235a12d94296a7ceaf56d9834f930d36dca802327eabe370964b094`, evidence `ad7d5e2188d4a8c254a1fa42f06144668b781b5be5cb538875f2c9aa5d13fc8e`, fixtures `f179c00e440b1f524120c067970f075e172908f03cbd68719b24884cc0494c55`, verdict `d937d94bcf28c5d517d353950d6260cdcc9d9b261a10b51371f342a05c44272a`. Roots 0xb6cdd8 Tile::Clear (both owned pointers null; exact byte reset, untouched-field checks), 0xb70a90 Tile::PlantTree (null world, preallocated extra, mark flag, modular 16-bit field computation and exact fruit byte +0x30). Original bodies checked against catalog 127 disassembly and exact ELF bytes. GOT 0x1e004a8 resolves defined writable two-byte `g_soffset` at 0x1e01200, synthetic initialized value only; no original runtime salt claim. Existing setter 0xb80490 exact words 3900c001/d65f03c0, no separate coverage credit. No ownership transfer/destruction, world mutation or allocation.
+
+Integration: renderer guards commit `fea4e2a6711317a804ce5510d2664479b45ef884` catalog 129 run 48803483469, regression 48803483583 passed; projected 23,623. Tile integration `12fab2690abb6ff328a909b4c9fba7f2d794dfa9` catalog 130 run 48804370398, regression 48804370407 passed. Both catalogs building at last observation. Catalog 130 expected **23,625 / 48,120 (49.10%)**, 24,495 remaining, 17,058 machine, 13,797 semantic, 34,710 compiled machine comparisons. Keep 128 official until a successful later artifact is independently downloaded/checked. Do not sum successive catalogs.
+
+Next actionable work: four original renderer-family roots remain (0x10130e4 StateCape, 0x111c8b4 TurtleBlimp, 0x117bc70 MysticalBow, 0x11da328 MechanicalDoveWings). For StateCape and TurtleBlimp, recover shared exact bounded math-import boundary: 0xff4e1c SinGamePulseByMSWithShift uses GetBaseApp/GetGameTick and exact sin import PLT 0x95e730; 0xfcf720 CalculateTransform uses cosf PLT 0x9a2050 and sinf 0x969100. Model exact original caller arithmetic and exact import arguments/returns only, explicitly conditional on external math, not original Android libm execution. Existing direct_forwarding.py proves imported JUMP_SLOT identity; keep matrix_closure default checks unchanged. For MysticalBow prove shared ownership lookup and bounded refcount behavior before UpdatePunchArms/AddArrowParticle; MechanicalDove needs explicit allocation/deallocation contract, actual immutable vector bytes. For tile lifecycle, inspect 0xb6d728 Tile::UnregisterIfNeeded(World*) before attempting 0xb6f258 OnTileDestroyed; exact no-owned-extra branch and world binding. The two newly modeled renderer guards still exclude actual dynamic_cast success and virtual reset; those branches remain unverified. No unrelated source or QoL changes.
+
+### Historical catalog 125 and 35-root follow-up
 
 Catalogs 123/124 succeeded, superseding 122. Independently rehashed and CRC-checked catalog 124 artifact 16524919937, ZIP SHA-256 `2b5abed12fac1c5a11865607ce55614a7d57baaeecb40ceac833984d980802e5`, run 48791010813 at `6aad0597e71621c20558e2c3b957cd447077bb93`; 23,579 / 48,120 (49.00%), 17,039 machine, 13,770 semantic, 34,406 compiled machine cases. Regression 48791011322 passed. Catalog 125 run 48794966394 / regression 48794966379 succeeded at `aa04aee3416513c01dc46d54f065fe9fa35ce5c0`. Artifact 16529225203 ZIP SHA-256 `489dd490a7925bb56371def478520374b6cd7ce2cb8608a2fb13ed11f68d5b5d`, independently downloaded, rehashed, CRC checked and distinct defined inventory inspected: **23,602 / 48,120 (49.05%)**, exactly 23 additions to 124, 17,058 machine models (17,039 nonterminal and 19 terminal), 13,774 semantic, 34,710 compiled machine cases. 24,518 defined starts unmodeled.
 
