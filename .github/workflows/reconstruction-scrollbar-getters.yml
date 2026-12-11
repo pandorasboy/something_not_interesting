@@ -1,0 +1,60 @@
+name: Exact local scrollbar-getters reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/scrollbar_getters.py'
+      - 'decomp/reconstruction/include/gt403/scrollbar_getters.hpp'
+      - 'decomp/reconstruction/tests/scrollbar_getters_native.cpp'
+      - '.github/workflows/reconstruction-scrollbar-getters.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scrollbar-getters:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16520293223 967dca44cabf5d9144257d1b289d1d693ef623a1c9ca43a4f46268bbf3bc7551 catalog
+          fetch 16520492651 a8450a3f5f8394dff7f59e5abbae8efd09f37753fd71907e10095b740d35b5d7 inspection
+
+
+      - name: Replay exact native local closures and compile named models
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/scrollbar_getters.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --inspection "$RUNNER_TEMP/inspection" --out "$RUNNER_TEMP/scrollbar-getters"
+          c++ -std=c++17 -O2 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/scrollbar_getters_native.cpp -o "$RUNNER_TEMP/scrollbar-getters-native"
+          "$RUNNER_TEMP/scrollbar-getters-native" "$RUNNER_TEMP/scrollbar-getters/scrollbar-getters-fixtures.txt" | tee "$RUNNER_TEMP/scrollbar-getters/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-scrollbar-getters
+          path: ${{ runner.temp }}/scrollbar-getters/
+          if-no-files-found: ignore
+          retention-days: 30
