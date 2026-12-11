@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 142 verified; catalog 143 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 143 verified; catalog 144 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,28 +8,47 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `ec706d1702336969bd3965ea139383d84abed5e0` |
-| Catalog run | [48844885013](https://github.com/pandorasboy/something_not_interesting/actions/runs/48844885013), workflow run #142 |
-| Semantic regression | [48844884941](https://github.com/pandorasboy/something_not_interesting/actions/runs/48844884941), passed |
-| Catalog artifact | `16557502297`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `8642a68bf0055baca918b0c34eeaeafbef27a5f5ab9bbd78d7c62be639f4faf3` (independently rehashed and CRC checked) |
-| Catalog artifact expiry | 2027-01-10 18:30:44 UTC |
+| Verified catalog/code commit | `7e2632381b54f5ae198779ba998a8066d775b74d` |
+| Catalog run | [48849976035](https://github.com/pandorasboy/something_not_interesting/actions/runs/48849976035), workflow run #143 |
+| Semantic regression | [48849976076](https://github.com/pandorasboy/something_not_interesting/actions/runs/48849976076), passed |
+| Catalog artifact | `16558243864`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `b15955a79ddae2a22cb0a10a6ef8fea5ddae818b25bd58d26a187e00373b9240` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-10 18:54:13 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 143 run 48849976035, integration `7e2632381b54f5ae198779ba998a8066d775b74d` (four further independently verified semantic roots). |
+| Pending integration or verification | Catalog 144 run 48855096802, integration `db9eee55ddc9ffe23516ae6b820c0b40b047a8c9` (four further independently verified semantic roots, five emission-domain extensions). |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,678 (49.21%) |
-| Remaining defined dynamic starts | 24,442 |
+| Modeled defined dynamic starts | 23,682 (49.21%) |
+| Remaining defined dynamic starts | 24,438 |
 | Machine models (including terminal) | 17,058 (17,039 nonterminal, 19 terminal) |
-| Semantic models | 13,850 |
-| Other/non-library named semantic models | 7,768 |
+| Semantic models | 13,854 |
+| Other/non-library named semantic models | 7,770 |
 | Compiled native machine-oracle cases | 34,710 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 1,942 / 1,780 / 162 |
 
-The catalog contains 57,572 native text entries and 23,689 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,693 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+
+### Catalog 143 and particle copy / emission-domain follow-up
+
+Catalog 143 run 48849976035 at 7e2632381b54f5ae198779ba998a8066d775b74d and regression 48849976076 passed. Artifact 16558243864 ZIP SHA-256 `b15955a79ddae2a22cb0a10a6ef8fea5ddae818b25bd58d26a187e00373b9240`, expiry 2027-01-10 18:54:13 UTC. Independently downloaded, rehashed, CRC checked and counted defined dynamic starts: **23,682 / 48,120 (49.21%)**, 24,438 remaining, 17,058 machine (17,039 returning, 19 terminal), 13,854 semantic, 7,770 other named semantic, 34,710 compiled machine cases, 219 immutable-data-backed machine models, 23,693 unique modeled entries including outside denominator. Supersedes catalog 142.
+
+| Independent batch | Code commit | Native/compiled run | Regression | Artifact | New roots / comparisons |
+|---|---|---|---|---|---|
+| Shared-pointer vector copy constructors | 915542990be65449e77333bd83f42efac044912a | 48853275110 | 48853275150 | 16557628872 | 2 semantic / 64 |
+| Five additional emission array arms | 33c289bb9559291c6dc324ce5c78b4277e47c663 | 48853717363 | 48853717246 | 16559870283 | 0 / 160 |
+| Settings copy and emitter assignment | 20fbd5f2c77e6d04e160b8cf7d48ce4ef88f86ac | 48854258045 | 48854257586 | 16558644025 | 2 semantic / 64 |
+
+All six workflows above passed. Matrix closure 48854257493, concrete renderer virtual 48854257889 and remaining renderer vectors 48854257562 also passed after the scoped memcpy boundary. Independently rehashed/CRC-checked archives, compared exact root words against inspection artifact 16552270995, verified unique seeds, and checked four new defined roots were unmodeled in catalog 143. No rejected cases. **Four new bounded semantic roots, 288 additional native/compiled comparisons (128 new-root, 160 expanded-domain), zero machine-lift or dependency-only credit.**
+
+- Vector copy ZIP `af76f50202c2fa10fde361f540997dcee0c23bce38c8702debfebf041d925d08`, expires 2027-01-10 18:59:43 UTC, evidence `b1d4480fed5041e2f2fa1a72f3fff71bbf1bd36d768c87142ede8e432ee824c9`, fixtures `f64f92e397f7154807eff146b135787655da17ab62b0f1b83342730f16e0c8bb`, compiled verdict `6ce22175eff0664350049c015444607ebf68a324fc31ae363e4e50a65790ba88`. 0xeb252c (272 bytes SHA `7642b97d59217ed4cc9cc7ee7774bc6cbf8ee8222f16ebe6146366a8aa920010`) and 0xeb263c (272 bytes SHA `54e24ab7de3d8dc1bab43b1e05fb7ffe6749d7ed5eab34a2f8e430f5bfdb06b8`): shared_ptr<IAnimationCurve> and shared_ptr<ParticleV2Animation> vector copy construction. Original allocator selection helpers 0xeb274c/0xeb2778 (44 bytes each, SHA `7a90a79d776277c9a35ce17f435638bf81b5ae3eb9a3fc558f15358c76bb3db8`), exact helper PLTs 0x95e720/0x93c690, original operator new 0x1778ac4 and malloc PLT 0x954260. Per root 4 empty and 28 nonempty cases, 16*n fresh bytes for n=1..4, 56 explicit successful synthetic malloc responses; preserve full object, fresh allocation bytes and actual control count changes including atomic/non-atomic paths via the exact uninvoked pthread_create selector. No terminal release, allocation failure or allocator internals.
+- Emission array ZIP `cb20442db0aeb90aab2fafa6afb2d59e35cb5cf55cb66021b4d36099bbf19ca6`, expires 2027-01-10 19:02:00 UTC, evidence `efa07fa3de84dc07d1bee0953e8422e86141b171574c217ca56dbf37474c9dd5`, fixtures `c412238c336530fada4cc22606f70bcb1322f41640124b4d22e49e41035e8465`, verdict `28e30081afaf0ed269a0a659881350da5edc9e61a82a8450e966a7a1d3754888`. Existing 0xf1f898 root SHA `2159faae86abbee00d9837318f93c56a7aabf5599a248bd6abb4d95738b03a0f`; preserve type477 evidence unchanged. Positive 1..3 count, 1..4 initialized slots, exact table arms 7/63/143/39/47, 32 seeds each and 319 actual iterations; bounded zero-filled 128-byte arrays at +0xc0 per slot justified by constructor artifact 16556284574, not a claim of constructed texture objects. Full array/pool/emitter effects; type7 follow pointer and priority, 63 scale/color, 143 target velocity, 39 y offset and alpha/flags, 47 directional comparison and scale. Exact native local closures and original immutable loads; no imports, allocation, RNG or unsupported special exit in this domain. No new root credit. Type203 special initial branch inspection in this artifact (type203-initial-branch.json SHA `b50bf3c327d49877754d5d02ad518a8131e5b1787bec201f2669d896de8cfc92`): 0xf8b36c sets target pos from emitter +0x54/+0x58, flag +0x1db, array immutable 0x17e2ef0, then branches to 0xf81318 with x8 particle, w9=6. Need exact bounded slice there before inclusion. Later iterations from 0xf65044 set follow pointer +0x228, lifetime 0x41f00000, flag +0x238, +0x14c=1, CBZ x26 first iteration; later array immutable 0x1809790, +0x250=1, +0xa4=0x43340000, +0xd8 literal 0x1809cf8, common tail. Type203 remains excluded, not a rejected case.
+- Settings/emitter ZIP `7163713a0796a10a2e3b74899cf55ad9713f1a257451751bceb2648189e08eb5`, expires 2027-01-10 19:04:55 UTC, evidence `3ed8dfb8a67ccb0134c348b7aa2934ddf95878f971e1a513793cf541e96f9e2e`, fixtures `427e5ef1c9f5f3db07721d11daa1ce7e2df8eadd1cfca38cb5ded4416b442c80`, verdict `829f8db8fccb50d3e704c76240847ce5b5c0ab29d9539d99b459c5708831551a`. 0xeb2248 ParticleSettings copy constructor (740 bytes SHA `29031a481698768ea47a0c91cb2c7afbfa292ee360f40a1b90f9c1c256f239d5`), 0xe04074 ParticleEmitter assignment (804 bytes SHA `852e6e867f70ab5de59670f70b18fa42fb70de22fde7ed4944d66254573cbec7`). Original vector copy/assignment closures, two fresh vector arrays for settings, 49 successful synthetic malloc responses; emitter disjoint initialized vectors fit capacity, nonterminal retain/release. Both perform explicit 85-byte memcpy at 0xeb229c/0xe04194 respectively, PLT 0x98b4f0, settings offset +0x18 / emitter +0xb8, 64 synthetic memcpy responses. Hook restricted to exact root/body digest/site/length, x0/x1/x2 and disjoint exact source/destination region provenance; full object and arrays, untouched padding, counts verified. No arbitrary libc model, no allocation failure, terminal disposal or growth allocation for assignment.
+- Consolidation commit `db9eee55ddc9ffe23516ae6b820c0b40b047a8c9`, catalog 144 run [48855096802](https://github.com/pandorasboy/something_not_interesting/actions/runs/48855096802), in progress at initial observation. Hash-pinned both new semantic batches, exact aggregate native replay, separately verify expanded emission cases and add 160 to existing root's replay count (192 total, no extra root); classify memcpy-only emitter and allocator+memcpy settings explicitly. Projected **23,686 / 48,120 (49.22%)**, 24,434 remaining, 17,058 machine, 13,858 semantic, 34,710 machine cases. Keep 143 official until successful aggregate, archive SHA/CRC and distinct inventory verified.
+
+Next actionable work: check catalog 144 result, diagnose if failed rather than rerun blindly. Inspect type203 branch continuation 0xf81318 from authorized ELF and model positive initial/later iterations separately; no new root credit. Then prioritize vector assignment growth with original allocation and nonterminal releases/free, shared reusable closure contracts, and dependent emitter assignment branch; maintain synthetic allocator separation. Remaining legacy pet launch, concrete predicate dispatch, world unregister signal effects and ownership-list callers. Catalog 143 automation summary identifies 685 small-instruction-extension candidates, 4,094 short entries with one distinct unsupported word, 11,440 unsupported-instruction entries, 125 external-branch entries; prioritize exact supported new opcode/closure candidates with shared dependency, not raw counts or speculative promotion. Reuse the 162 existing bulk rejection diagnostics and preserve failures. No QoL changes.
 
 ### Catalog 142 and particle construction / vector ownership follow-up
 
