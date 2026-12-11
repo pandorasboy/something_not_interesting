@@ -163,10 +163,10 @@ int main(int argc,char** argv) {
     for (size_t i=0;i<3;++i)
         assert(sourceSpriteUsable(expanded,expanded.cells[i].foreground,false));
 
-    // Hidden wallpaper differences may still need a marker, but may not
-    // draw a sprite over a visible and otherwise matching foreground tile.
+    // Wallpaper differences are drawn in the background render pass,
+    // including positions where the live foreground stays in front.
     assert(shouldPreviewBackground(terrain,Cell{}));
-    assert(!shouldPreviewBackground(terrain,Cell{2,12}));
+    assert(shouldPreviewBackground(terrain,Cell{2,12}));
     assert(placementMarker(terrain,Cell{2,12})==PlacementMarker::Wrong);
     assert(!shouldPreviewBackground(terrain,Cell{0,14}));
     auto editedShelf=shelf;
@@ -209,6 +209,14 @@ int main(int argc,char** argv) {
     assert(!capturedFrameMatches(37,regular,replaced));
     assert(!capturedFrameMatches(256,regular,regular));
     assert(!capturedFrameMatches(unsetVisual,regular,regular));
+    assert(catalogTextureName("game/catalog_foo.rttex")=="catalog_foo.rttex");
+    assert(catalogTextureName("actual_block-2.rttex")=="actual_block-2.rttex");
+    assert(catalogTextureName("../bad.rttex").empty());
+    assert(catalogTextureName("game/subdir/bad.rttex").empty());
+    assert(useCapturedTileFrame(17,0,0));
+    assert(!useCapturedTileFrame(2,0,0) && !useCapturedTileFrame(13,0,0));
+    assert(!useCapturedTileFrame(27,0,0) && !useCapturedTileFrame(17,43,0));
+    assert(!useCapturedTileFrame(17,0,19));
     assert(catalogCellFits(15,15,512,512) && !catalogCellFits(16,15,512,512));
     assert(catalogCellFits(31,31,1024,1024) && !catalogCellFits(31,32,1024,1024));
     assert(paintTint(0,0x88)==0xffffff88u);

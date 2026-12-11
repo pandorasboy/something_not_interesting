@@ -83,6 +83,10 @@ REGISTER_GAME_FUNCTION(DrawTile, "_ZN13WorldRenderer8DrawTileEti7CL_Vec2IfEjP4Ti
 REGISTER_GAME_FUNCTION(MusicTileSheetManager, "_Z19GetTileSheetManagerv", void*);
 REGISTER_GAME_FUNCTION(MusicTileSheet, "_ZN16TileSheetManager16GetTileSheetByIDEtb", SurfaceAnim*,
                        void*, unsigned short, bool);
+REGISTER_GAME_FUNCTION(TileArtResourceManager, "_Z18GetResourceManagerv", void*);
+REGISTER_GAME_FUNCTION(TileArtSmartFileName, "_ZN3App16GetSmartFileNameESs", std::string, App*, std::string);
+REGISTER_GAME_FUNCTION(TileArtResourceSurface, "_ZN15ResourceManager14GetSurfaceAnimERKSsb", SurfaceAnim*,
+                       void*, const std::string&, bool);
 // The native CL_Vec2f is passed indirectly because its copy constructor is nontrivial.
 REGISTER_GAME_FUNCTION(TileLayoutGuiItem, "_Z13RenderGUIItemP8ItemInfo7CL_Vec2IfEfj13eItemBoxColorij10eAlignment",
                        void, const ItemInfo*, const CL_Vec2f*, float, uint32_t, int, int, uint32_t, eAlignment);
@@ -100,28 +104,54 @@ REGISTER_GAME_FUNCTION(TextManagerAddTextByTile,
 REGISTER_GAME_FUNCTION(NetAvatarProcessTileWeAreDirectlyOver, "_ZN9NetAvatar28ProcessTileWeAreDirectlyOverEv", void,
                        void*);
 REGISTER_GAME_GLOBAL_VAR(g_fireBatcher, "g_fireBatcher", void*);
+static bool tileArtTextureReady(SurfaceAnim* atlas)
+{
+    return atlas && atlas->m_texture!=0xffff && atlas->GetWidth()>0 && atlas->GetHeight()>0;
+}
+
 tile_layout::NativeAtlas tiles_android::nativeAtlas(uint16_t id,const ItemInfo& item,SurfaceAnim** output)
 {
     if (output) *output=nullptr;
-    if (!real::MusicTileSheetManager || !real::MusicTileSheet || item.m_fileName.empty()) return {};
-    auto* manager=real::MusicTileSheetManager();
-    if (!manager) return {};
-    const auto& catalog=real::GetApp()->GetItemInfoManager()->m_itemInfo;
+    auto* app=real::GetApp();
+    const auto& catalog=app->GetItemInfoManager()->m_itemInfo;
     const auto& backing=catalog[id&~1u]; // The native atlas loader uses the even ID.
-    auto* atlas=real::MusicTileSheet(manager,id,false);
-    if (!atlas || atlas->m_texture==0xffff) return {};
-    auto* defaultAtlas=real::MusicTileSheet(manager,0,false);
-    if (backing.m_fileName!="tiles_page1.rttex" &&
-        (atlas==defaultAtlas || atlas->m_textureLoaded.find("tiles_page1.rttex")!=std::string::npos)) return {};
+    SurfaceAnim* atlas=nullptr;
+    if (real::MusicTileSheetManager && real::MusicTileSheet && !backing.m_fileName.empty()) {
+        if (auto* manager=real::MusicTileSheetManager()) {
+            atlas=real::MusicTileSheet(manager,id,false);
+            auto* defaultAtlas=real::MusicTileSheet(manager,0,false);
+            const bool defaultFile=backing.m_fileName=="tiles_page1.rttex" ||
+                                   backing.m_fileName=="game/tiles_page1.rttex";
+            if (!tileArtTextureReady(atlas) || (!defaultFile &&
+                (atlas==defaultAtlas || atlas->m_textureLoaded.find("tiles_page1.rttex")!=std::string::npos)))
+                atlas=nullptr;
+        }
+    }
+
+    // Ask the same resource manager for the item's declared texture when
+    // the ID-based loader had to substitute its global fallback. Do not
+    // borrow that fallback's frames for another item.
+    const ItemInfo* textureItem=&backing;
+    if (!atlas && real::TileArtResourceManager && real::TileArtSmartFileName && real::TileArtResourceSurface) {
+        textureItem=&item;
+        const auto filename=tile_layout::catalogTextureName(item.m_fileName);
+        if (!filename.empty()) {
+            if (auto* resources=real::TileArtResourceManager()) {
+                const auto path=real::TileArtSmartFileName(app,"game/"+filename);
+                atlas=real::TileArtResourceSurface(resources,path,false);
+            }
+        }
+    }
+    if (!tileArtTextureReady(atlas)) return {};
+    if (output) *output=atlas;
+
     const int columns=atlas->GetFramesX(),rows=atlas->GetFramesY();
     const float width=atlas->GetFrameWidth(),height=atlas->GetFrameHeight();
     if (columns<=0 || columns>65535 || rows<=0 || rows>65535 ||
         !std::isfinite(width) || width<1.f || width>65535.f ||
         !std::isfinite(height) || height<1.f || height>65535.f) return {};
-    if (output) *output=atlas;
-    const auto fileHash=tile_layout::itemNameHash(atlas->m_textureLoaded,tile_layout::itemNameHash(backing.m_fileName));
-    return {fileHash,backing.m_checksumOfFile,
-            static_cast<uint16_t>(columns),static_cast<uint16_t>(rows),
+    const auto hash=tile_layout::itemNameHash(atlas->m_textureLoaded,tile_layout::itemNameHash(textureItem->m_fileName));
+    return {hash,textureItem->m_checksumOfFile,static_cast<uint16_t>(columns),static_cast<uint16_t>(rows),
             static_cast<uint16_t>(width),static_cast<uint16_t>(height)};
 }
 
@@ -1421,6 +1451,9 @@ class Buildomatica : public patch::BasePatch
         RESOLVE_SYMBOL(DrawTile);
         RESOLVE_SYMBOL(MusicTileSheetManager);
         RESOLVE_SYMBOL(MusicTileSheet);
+        RESOLVE_SYMBOL(TileArtResourceManager);
+        RESOLVE_SYMBOL(TileArtSmartFileName);
+        RESOLVE_SYMBOL(TileArtResourceSurface);
         RESOLVE_SYMBOL(TileLayoutGuiItem);
         RESOLVE_SYMBOL(TileArtBlitSection);
         RESOLVE_SYMBOL(TileArtLoad);
@@ -1747,6 +1780,7 @@ class Buildomatica : public patch::BasePatch
         }
         real::WorldRendererDrawBackgroundTiles(this_, tiles);
         DrawMusicWallpapers(this_);
+        DrawTileLayout(this_,true);
         if (!m_bModEnabled || m_bDrawNotesOnly)
             return;
         // Draw our foreground "hologram" from fake tilemap after world bgs has been drawn.
@@ -1958,7 +1992,7 @@ class Buildomatica : public patch::BasePatch
         return surface;
     }
 
-    static void DrawTileLayout(WorldRenderer* renderer)
+    static void DrawTileLayout(WorldRenderer* renderer,bool backgroundPass=false)
     {
         auto* sourceAtlas=TileArtAtlas();
         if (!renderer || !tiles_android::activeWorld || renderer->m_pWorld!=tiles_android::activeWorld)
@@ -1985,8 +2019,18 @@ class Buildomatica : public patch::BasePatch
             return atlas && atlas->m_texture!=0xffff && atlas->GetWidth()>0 && atlas->GetHeight()>0 &&
                    atlas->GetFramesX()>0 && atlas->GetFramesY()>0;
         };
-        if (!manager || !real::MusicTileSheet) return;
-        auto* emptyAtlas=real::MusicTileSheet(manager,0,false);
+        auto* emptyAtlas=manager && real::MusicTileSheet ? real::MusicTileSheet(manager,0,false) : nullptr;
+        static uint64_t diagnosticGeneration=0;
+        static std::vector<uint32_t> missingArt;
+        if (diagnosticGeneration!=tiles_android::generation) {
+            missingArt.clear();
+            diagnosticGeneration=tiles_android::generation;
+        }
+        auto reportMissingArt=[&](uint32_t id) {
+            if (missingArt.size()>=32 || std::find(missingArt.begin(),missingArt.end(),id)!=missingArt.end()) return;
+            missingArt.push_back(id);
+            real::LogToConsole("Tile preview has no drawable texture for item ID %u.",static_cast<unsigned>(id));
+        };
         auto sourceSprite=[&](uint32_t id,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip,bool tree=false) {
             if (!readyAtlas(sourceAtlas)) return false;
             if (!tile_layout::sourceSpriteUsable(layout,id,tree)) return false;
@@ -2006,8 +2050,8 @@ class Buildomatica : public patch::BasePatch
             if (!localItem(id)) return nullptr;
             const auto& item=info->m_itemInfo[id];
             SurfaceAnim* atlas=nullptr;
-            if (!tiles_android::nativeAtlas(id,item,&atlas).valid()) return nullptr;
-            if (icon) {
+            tiles_android::nativeAtlas(id,item,&atlas);
+            if (icon && manager && real::MusicTileSheet) {
                 auto* iconSheet=real::MusicTileSheet(manager,static_cast<uint16_t>(id),true);
                 if (readyAtlas(iconSheet) && iconSheet!=emptyAtlas) return iconSheet;
             }
@@ -2020,7 +2064,7 @@ class Buildomatica : public patch::BasePatch
             tile_layout::NativeAtlas current{};
             if (icon) atlas=itemAtlas(id,true);
             else current=tiles_android::nativeAtlas(id,item,&atlas);
-            if (!readyAtlas(atlas)) return false;
+            if (!tileArtTextureReady(atlas)) return false;
             const auto frameX=item.m_frameX,frameY=item.m_frameY;
             const auto* source=layout.nativeVisuals?tile_layout::findIdentity(layout,id):nullptr;
             if (source && (visual || (!frameX && !frameY)) &&
@@ -2041,7 +2085,7 @@ class Buildomatica : public patch::BasePatch
         };
         auto tree=[&](uint16_t id,int x,int y) {
             auto* atlas=renderer->m_treeImg;
-            if (!localItem(id) || !itemAtlas(id) || !readyAtlas(atlas) || atlas->GetFramesY()<=19 ||
+            if (!localItem(id) || !readyAtlas(atlas) || atlas->GetFramesY()<=19 ||
                 info->m_itemInfo[id].m_type!=tile_layout::seedType) return false;
             const auto& art=info->m_itemInfo[id].m_growInfo;
             if(art.m_treeBaseImageFrame>=atlas->GetFramesX() || art.m_treeOverlayImageFrame>=atlas->GetFramesX())
@@ -2062,6 +2106,19 @@ class Buildomatica : public patch::BasePatch
             const auto layoutIndex=static_cast<uint32_t>(y)*layout.width+x;
             const auto worldIndex=static_cast<uint32_t>(y)*map.m_sizeX+x;
             const auto& expected=layout.cells[layoutIndex];
+            if (backgroundPass) {
+                const auto& live=map.m_tiles[worldIndex];
+                tile_layout::Cell actual{};
+                actual.background=live.m_itemBGID;
+                actual.flags=live.m_flags;
+                if (!tile_layout::shouldPreviewBackground(expected,actual)) continue;
+                CL_Vec2f screen;
+                renderer->m_camera.WorldToScreen(&screen,CL_Vec2f(x*32.f,y*32.f));
+                if (!sprite(expected.background,expected.backgroundVisual,screen,camera.m_vScale,0xffffff88,false) &&
+                    !sourceSprite(expected.background,screen,camera.m_vScale,0xffffff88,false))
+                    reportMissingArt(expected.background);
+                continue;
+            }
             const auto actual=tiles_android::capture(map.m_tiles[worldIndex]);
             bool fg=tile_layout::foregroundMatches(expected,actual);
             auto contents=expected.items;
@@ -2092,14 +2149,12 @@ class Buildomatica : public patch::BasePatch
             CL_Vec2f screen;
             renderer->m_camera.WorldToScreen(&screen,CL_Vec2f(x*32.f,y*32.f));
             if (marker!=tile_layout::PlacementMarker::None) markers.emplace_back(screen,marker);
-            if (tile_layout::shouldPreviewBackground(expected,actual) &&
-                !sprite(expected.background,expected.backgroundVisual,screen,camera.m_vScale,0xffffff65,false))
-                sourceSprite(expected.background,screen,camera.m_vScale,0xffffff65,false);
             if (!fg && expected.foreground && expected.foreground!=tile_layout::errorEmpty) {
                 if (tile_layout::isTree(layout,expected)) {
                     if ((!sameForeground || !tile_layout::isTree(actual)) &&
-                        !tree(expected.foreground,x,y))
-                        sourceSprite(expected.foreground,screen,camera.m_vScale,0xffffff88,false,true);
+                        !tree(expected.foreground,x,y) &&
+                        !sourceSprite(expected.foreground,screen,camera.m_vScale,0xffffff88,false,true))
+                        reportMissingArt(expected.foreground);
                     continue;
                 }
                 const bool flip=(expected.flags&tile_layout::facingLeft)!=0;
@@ -2109,8 +2164,14 @@ class Buildomatica : public patch::BasePatch
                 const bool appearanceDiff=(expected.flags^actual.flags)&(tile_layout::paintFlags|tile_layout::toggled);
                 if (!sameForeground || tile_layout::isTree(actual) || flipDiff || appearanceDiff) {
                     const auto tint=tile_layout::paintTint(expected.flags,0x88);
-                    if (!sprite(expected.foreground,expected.visual,screen,camera.m_vScale,tint,flip))
-                        sourceSprite(expected.foreground,screen,camera.m_vScale,tint,flip);
+                    const auto id=expected.foreground;
+                    const bool useSaved=localItem(id) &&
+                        tile_layout::useCapturedTileFrame(info->m_itemInfo[id].m_type,expected.extraTag,
+                                                         info->m_itemInfo[id].m_visualEffect);
+                    const auto visual=useSaved ? expected.visual : tile_layout::unsetVisual;
+                    if (!sprite(id,visual,screen,camera.m_vScale,tint,flip) &&
+                        !sourceSprite(id,screen,camera.m_vScale,tint,flip))
+                        reportMissingArt(id);
                 }
 
                 // Accept slot data only for its source catalog's display type.
@@ -2131,7 +2192,7 @@ class Buildomatica : public patch::BasePatch
                     const auto id=contents[i];
                     if (!id || id==tile_layout::errorEmpty ||
                         (!box && sameForeground && tile_layout::displaySlotMatches(expected,actual,i))) continue;
-                    if (block && real::TileLayoutGuiItem && localItem(id) &&
+                    if (block && real::TileLayoutGuiItem && manager && real::MusicTileSheet && localItem(id) &&
                         readyAtlas(real::MusicTileSheet(manager,static_cast<uint16_t>(id),true))) {
                         // Use the native Display Block path, including its icon atlas
                         // and full camera scale, even when the base tile already matches.
@@ -2146,8 +2207,9 @@ class Buildomatica : public patch::BasePatch
                         renderer->m_camera.WorldToScreen(&point,CL_Vec2f(x*32.f+dx,y*32.f+dy));
                     }
                     if (shelf && sourceSprite(id,point,scale,0xffffffaa,false)) continue;
-                    if (!sprite(id,tile_layout::unsetVisual,point,scale,0xffffffaa,false,shelf))
-                        sourceSprite(id,point,scale,0xffffffaa,false);
+                    if (!sprite(id,tile_layout::unsetVisual,point,scale,0xffffffaa,false,shelf) &&
+                        !sourceSprite(id,point,scale,0xffffffaa,false))
+                        reportMissingArt(id);
                 }
             }
         }

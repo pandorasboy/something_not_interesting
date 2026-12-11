@@ -4,7 +4,7 @@ This repository contains the modified native source and build inputs. Unchanged 
 
 ## Installation
 
-1. Download the [4.03 tile-layout build](../../raw/android-4.03-tiles-native/libosgtqol.so) or build it locally.
+1. Download the [4.03 tile-layout build](../../raw/android-4.03-tiles-layers/libosgtqol.so) or build it locally.
 2. Select the original Growtopia 4.03 ARM64 APK and libosgtqol.so in [GrowSlopPatcher](https://github.com/cernodile/GrowSlopPatcher), patch, then install the resulting APK.
 
 There is only one deliverable, libosgtqol.so. The Android document-picker helper is compiled to DEX at build time and embedded in the ELF; it is loaded by the native library at runtime. No extra APK files, manifest changes, additional native libraries or custom patcher are required.
@@ -33,8 +33,8 @@ exported icons or 4.03's icon atlas. Re-export a v3 preset to replace the
 older embedded crops.
 A blue top-left square marks an extra block at an empty position. A red square
 marks a wrong block and appears alongside the translucent correct block when
-its artwork is available. A background beneath a live foreground block uses
-only the placement square. Display Blocks use stock item sizing, and each shelf
+its artwork is available. Wallpaper previews draw during the background pass
+so live foreground tiles stay in front. Display Blocks use stock item sizing, and each shelf
 slot keeps its own preview. Some animated or configured
 appearances differ from placed tiles. Export and preview use the local map.
 

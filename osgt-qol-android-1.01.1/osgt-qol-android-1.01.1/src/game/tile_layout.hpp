@@ -86,6 +86,13 @@ inline bool capturedFrameMatches(uint16_t visual,const NativeAtlas& source,const
            visual/static_cast<uint32_t>(live.columns)<live.rows;
 }
 
+inline bool useCapturedTileFrame(uint16_t type,uint8_t extraTag,int effect) {
+    // The world renderer can composite these stateful tiles from other
+    // frames or layers. Their catalog cell is the standalone preview.
+    constexpr uint16_t userDoor=2,mainDoor=13,checkpoint=27;
+    return !extraTag && !effect && type!=userDoor && type!=mainDoor && type!=checkpoint;
+}
+
 inline bool catalogCellFits(uint8_t x,uint8_t y,int width,int height) {
     return (static_cast<int>(x)+1)*32<=width && (static_cast<int>(y)+1)*32<=height;
 }
@@ -308,6 +315,14 @@ inline bool isTree(const Layout& layout,const Cell& cell) {
     return isTree(cell) && (!identity || identity->type==seedType || cell.extraTag==4);
 }
 
+inline std::string catalogTextureName(const std::string& filename) {
+    const auto name=filename.compare(0,5,"game/")==0 ? filename.substr(5) : filename;
+    if (name.size()<7 || name.compare(name.size()-6,6,".rttex")!=0 ||
+        name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")!=std::string::npos ||
+        name.find("..")!=std::string::npos) return {};
+    return name;
+}
+
 inline bool realItemName(const std::string& name) {
     return !name.empty() && name.compare(0,9,"null_item")!=0;
 }
@@ -367,10 +382,8 @@ inline bool foregroundMatches(const Cell& expected,const Cell& actual) {
 }
 
 inline bool shouldPreviewBackground(const Cell& expected,const Cell& actual) {
-    // The preview is drawn after the world. Treat a covered background as a
-    // placement difference without drawing its art over the foreground.
-    return !actual.foreground && expected.background && expected.background!=errorEmpty &&
-           expected.background!=actual.background;
+    return expected.background && expected.background!=errorEmpty &&
+           (expected.background!=actual.background || ((expected.flags^actual.flags)&backgroundAppearance));
 }
 
 inline bool displaySlotMatches(const Cell& expected,const Cell& actual,size_t slot) {
