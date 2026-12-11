@@ -51,7 +51,7 @@ Integers use little endian. Cell order is row-major from the top-left.
 | Each 28-byte cell | Foreground u16, background u16, flags u16, foreground visual u16, background visual u16, extra tag u8, display kind u8, four displayed item IDs u32 each |
 | Each 8-byte display stack | Linear cell index u32, item ID u16, quantity u16 |
 | v2 and v3 identity table | Count u32, followed by that many records of item ID u16, item type u16, and display name hash u32 |
-| v3 sprite table | Count u16 (0–256), then item ID u16 and 4,096 RGBA bytes per entry |
+| v3 sprite table | Count u16 (0–1,024), then item ID u16 and 4,096 RGBA bytes per entry |
 
 Each dimension is 1–256 cells. Display kind is 0 for none, 1 for a single
 displayed item, 2 for a four-slot shelf, or 3 for unavailable settings. Empty
@@ -59,9 +59,9 @@ slots use ID 0. Unspecified visual indices use 65535. The maximum stack count is
 16,384. The file describes a local preview and contains no placement instructions.
 
 The v2 identity records use strictly increasing IDs from 1 to 65,534. The hash
-is 32-bit FNV-1a over the original display name bytes. The importer requires the
-ID, item type, and hash to match its item data. References omitted from the v2
-identity table are unavailable.
+is 32-bit FNV-1a over the original display name bytes. The importer requires the ID, item type, and hash to match before it uses the
+local item art. Source IDs and display slots remain in the layout when local
+art is unavailable.
 
 Sprite IDs are strictly increasing and each sprite has an identity record.
 Pixels are stored in 32×32 rows, top to bottom, with straight RGBA. A seed

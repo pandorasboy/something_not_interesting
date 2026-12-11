@@ -1883,7 +1883,7 @@ class Buildomatica : public patch::BasePatch
 
     static SurfaceAnim* TileArtAtlas()
     {
-        constexpr size_t columns=16, side=columns*tile_layout::spriteEdge, header=124;
+        constexpr size_t header=124;
         alignas(SurfaceAnim) static unsigned char storage[sizeof(SurfaceAnim)];
         static SurfaceAnim* surface=nullptr;
         static uint64_t generation=0;
@@ -1898,6 +1898,8 @@ class Buildomatica : public patch::BasePatch
 
         // Generate the native texture header ourselves. Imported files can
         // supply bounded RGBA pixels only, never a native texture header.
+        const size_t columns=sprites.size()>256 ? 32 : 16;
+        const size_t side=columns*tile_layout::spriteEdge;
         std::vector<uint8_t> rttex(header+side*side*4);
         std::memcpy(rttex.data(),"RTTXTR",6);
         auto put=[&](size_t offset,uint32_t value) {
@@ -1956,19 +1958,18 @@ class Buildomatica : public patch::BasePatch
         auto* emptyAtlas=real::MusicTileSheet(manager,0,false);
         auto sourceSprite=[&](uint32_t id,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip,bool tree=false) {
             if (!readyAtlas(sourceAtlas)) return false;
-            const auto* identity=tile_layout::findIdentity(layout,id);
-            if (!identity || (identity->type==tile_layout::seedType)!=tree) return false;
-            const auto found=tile_layout::findSprite(layout,id);
-            if (found==layout.sprites.end()) return false;
-            const auto index=found-layout.sprites.begin();
-            sourceAtlas->BlitScaledAnim(point.x,point.y,index%16,index/16,&scale,ALIGNMENT_UPPER_LEFT,
+            if (!tile_layout::sourceSpriteUsable(layout,id,tree)) return false;
+            const auto index=tile_layout::findSprite(layout,id)-layout.sprites.begin();
+            const int columns=sourceAtlas->GetFramesX();
+            sourceAtlas->BlitScaledAnim(point.x,point.y,index%columns,index/columns,&scale,ALIGNMENT_UPPER_LEFT,
                                        color,0.f,CL_Vec2f(0.f,0.f),flip,false,real::g_globalBatcher);
             return true;
         };
         auto localItem=[&](uint32_t id) -> bool {
             if (!id || id>=tile_layout::errorEmpty || id>=info->m_itemInfo.size()) return false;
             const auto& item=info->m_itemInfo[id];
-            return item.m_itemID==id && tile_layout::compatibleIdentity(layout,id,item.m_type,item.m_displayName);
+            return item.m_itemID==id && !item.m_displayName.empty() &&
+                tile_layout::compatibleIdentity(layout,id,item.m_type,item.m_displayName);
         };
         auto itemAtlas=[&](uint32_t id) -> SurfaceAnim* {
             if (!localItem(id)) return nullptr;
@@ -2018,6 +2019,7 @@ class Buildomatica : public patch::BasePatch
             return true;
         };
         std::vector<tile_layout::DisplayObject> actualObjects;
+        std::vector<std::pair<CL_Vec2f,tile_layout::PlacementMarker>> markers;
         bool collectedObjects=false,completeObjects=false;
         for(int y=top;y<bottom;++y) for(int x=left;x<right;++x) {
             const auto layoutIndex=static_cast<uint32_t>(y)*layout.width+x;
@@ -2050,17 +2052,19 @@ class Buildomatica : public patch::BasePatch
                 (!sourceBackground || itemAtlas(expected.background));
             const bool validForeground=!sourceForeground || itemAtlas(expected.foreground);
             fg=fg && validForeground;
-            if(fg && bg)continue;
+            const auto marker=tile_layout::placementMarker(expected,actual);
+            if (fg && bg && marker==tile_layout::PlacementMarker::None) continue;
 
             CL_Vec2f screen;
             renderer->m_camera.WorldToScreen(&screen,CL_Vec2f(x*32.f,y*32.f));
+            if (marker!=tile_layout::PlacementMarker::None) markers.emplace_back(screen,marker);
             if (!bg && expected.background && expected.background!=tile_layout::errorEmpty &&
                 !sourceSprite(expected.background,screen,camera.m_vScale,0xffffff65,false))
                 sprite(expected.background,expected.backgroundVisual,screen,camera.m_vScale,0xffffff65,false);
             if (!fg && expected.foreground && expected.foreground!=tile_layout::errorEmpty) {
-                if (tile_layout::isTree(expected)) {
-                    if (layout.hasSourceArt) sourceSprite(expected.foreground,screen,camera.m_vScale,0xffffff88,false,true);
-                    else tree(expected.foreground,x,y);
+                if (tile_layout::isTree(layout,expected)) {
+                    if (!sourceSprite(expected.foreground,screen,camera.m_vScale,0xffffff88,false,true))
+                        tree(expected.foreground,x,y);
                     continue;
                 }
                 const bool flip=(expected.flags&tile_layout::facingLeft)!=0;
@@ -2079,8 +2083,6 @@ class Buildomatica : public patch::BasePatch
                 for (size_t i=0;i<contents.size();++i) {
                     const auto id=contents[i];
                     if (!id || id==tile_layout::errorEmpty) continue;
-                    if (!box && expected.foreground==actual.foreground &&
-                        expected.display==actual.display && id==actual.items[i]) continue;
                     if (block && real::TileLayoutGuiItem && localItem(id) &&
                         readyAtlas(real::MusicTileSheet(manager,static_cast<uint16_t>(id),true))) {
                         // Use the native Display Block path, including its icon atlas
@@ -2094,12 +2096,19 @@ class Buildomatica : public patch::BasePatch
                         const float dx=i%2?17.f:2.f,dy=i/2?17.f:2.f;
                         renderer->m_camera.WorldToScreen(&point,CL_Vec2f(x*32.f+dx,y*32.f+dy));
                     }
-                    if (!sprite(id,tile_layout::unsetVisual,point,scale,0xffffffaa,false))
-                        sourceSprite(id,point,scale,0xffffffaa,false);
+                    if (!sourceSprite(id,point,scale,0xffffffaa,false))
+                        sprite(id,tile_layout::unsetVisual,point,scale,0xffffffaa,false);
                 }
             }
         }
         if(real::g_globalBatcher)real::RenderBatcherFlush(real::g_globalBatcher,0,-1);
+        CL_Vec2f zero(0.f,0.f);
+        for (const auto& entry:markers) {
+            const auto& point=entry.first;
+            const Rectf square(point.x,point.y,point.x+6.f*camera.m_vScale.x,point.y+6.f*camera.m_vScale.y);
+            real::DrawFilledRect(square,entry.second==tile_layout::PlacementMarker::Wrong ? 0xff4040e8u : 0x2690ffe8u,
+                                 0.f,&zero);
+        }
     }
 
     static void WorldRendererOnRender(void* this__, CL_Vec2f*)

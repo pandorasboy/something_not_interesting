@@ -26,7 +26,7 @@ constexpr size_t identitySize = 8;
 constexpr size_t maxFileV2 = maxFileV1 + 4 + maxIdentities * identitySize;
 constexpr size_t spriteEdge = 32;
 constexpr size_t spriteBytes = spriteEdge * spriteEdge * 4;
-constexpr size_t maxSprites = 256;
+constexpr size_t maxSprites = 1024;
 constexpr size_t maxFile = maxFileV2 + 2 + maxSprites * (2 + spriteBytes);
 constexpr uint16_t seedType = 19, displayBlockType = 61, displayShelfType = 83;
 
@@ -248,48 +248,54 @@ inline bool isTree(const Cell& cell) {
            (cell.extraTag==4 || (cell.flags&treeFlag));
 }
 
+inline bool isTree(const Layout& layout,const Cell& cell) {
+    const auto* identity=findIdentity(layout,cell.foreground);
+    return isTree(cell) && (!identity || identity->type==seedType || cell.extraTag==4);
+}
+
 inline bool compatibleIdentity(const Layout& layout,uint16_t id,uint16_t type,const std::string& name) {
     if (!layout.hasIdentities) return true;
     const auto* found=findIdentity(layout,id);
     return found && found->type==type && found->nameHash==itemNameHash(name);
 }
 
-template<class GetType>
-size_t maskUnavailable(Layout& layout, GetType getType) {
-    size_t missing=0;
-    auto replace=[&](auto& id) {
-        if (!id || (id<errorEmpty && (getType(id)>=0 || findSprite(layout,id)!=layout.sprites.end()))) return;
-        id=errorEmpty;
-        ++missing;
+// The exported IDs describe placements even when we have no artwork for them.
+enum class PlacementMarker { None, Extra, Wrong };
+
+inline PlacementMarker placementMarker(const Cell& expected,const Cell& actual) {
+    const auto wrong=[](uint16_t wanted,uint16_t placed) {
+        return wanted && wanted!=errorEmpty && placed && placed!=wanted;
     };
-    for (auto& cell:layout.cells) {
-        const auto id=cell.foreground;
-        const int type=id && id<errorEmpty ? getType(id) : -1;
-        const bool hasArt=findSprite(layout,id)!=layout.sprites.end();
-        const auto* source=findIdentity(layout,id);
-        if (source && source->type!=seedType && cell.extraTag!=4) cell.flags&=~treeFlag;
-        const bool hasTreeArt=hasArt && source && source->type==seedType;
-        if (id && ((type<0 && !hasArt) ||
-                   (isTree(cell) && (layout.hasSourceArt ? !hasTreeArt : type!=seedType)))) {
-            cell.foreground=errorEmpty;
-            cell.flags&=~(treeFlag|foregroundAppearance);
-            cell.visual=unsetVisual;
-            cell.extraTag=0;
-            cell.items={};
-            cell.display=Display::None;
-            ++missing;
-        } else {
-            // Preserve the tile even if its display metadata cannot be used.
-            if ((cell.display==Display::Block && type!=displayBlockType) ||
-                (cell.display==Display::Shelf && type!=displayShelfType)) {
-                cell.display=Display::Unavailable;
-                cell.items={};
-            }
-            for (auto& item:cell.items) replace(item);
-        }
-        replace(cell.background);
+    if (wrong(expected.foreground,actual.foreground) || wrong(expected.background,actual.background))
+        return PlacementMarker::Wrong;
+    if ((!expected.foreground && actual.foreground) || (!expected.background && actual.background))
+        return PlacementMarker::Extra;
+    return PlacementMarker::None;
+}
+
+inline bool sourceSpriteUsable(const Layout& layout,uint32_t id,bool tree) {
+    if (id>=errorEmpty) return false;
+    const auto* identity=findIdentity(layout,static_cast<uint16_t>(id));
+    return identity && (identity->type==seedType)==tree &&
+           findSprite(layout,id)!=layout.sprites.end();
+}
+
+template<class GetType, class LogReference>
+size_t unavailableReferences(const Layout& layout,GetType getType,LogReference logReference) {
+    size_t missing=0;
+    auto check=[&](uint32_t id,bool tree) {
+        if (!id) return;
+        const auto type=getType(id);
+        if ((type>=0 && (!tree || type==seedType)) || sourceSpriteUsable(layout,id,tree)) return;
+        ++missing;
+        logReference(id);
+    };
+    for (const auto& cell:layout.cells) {
+        check(cell.foreground,isTree(layout,cell));
+        check(cell.background,false);
+        for (const auto item:cell.items) check(item,false);
     }
-    for (auto& object:layout.objects) replace(object.item);
+    for (const auto& object:layout.objects) check(object.item,false);
     return missing;
 }
 

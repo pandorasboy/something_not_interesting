@@ -31,12 +31,13 @@ int main(int argc,char** argv) {
     assert(found.second-found.first==2 && found.first->item==4 && found.first->count==99);
     assert(objectsAt(copy.objects,4).first==copy.objects.end());
 
-    auto masked=copy;
-    masked.cells[1].background=65000;
-    masked.cells[6].foreground=65000;
-    assert(maskUnavailable(masked,[](uint32_t id){return id>=2000 ? -1 : id==83 ? displayShelfType : id==61 ? displayBlockType : 0;})==3);
-    assert(masked.cells[1].background==errorEmpty && masked.cells[6].foreground==errorEmpty);
-    assert(masked.objects.back().item==32 && masked.cells[0].display==Display::Shelf);
+    auto unavailable=copy;
+    unavailable.cells[1].background=65000;
+    unavailable.cells[6].foreground=65000;
+    const auto ignore=[](uint32_t){};
+    assert(unavailableReferences(unavailable,[](uint32_t id){return id>=2000 ? -1 : 0;},ignore)==3);
+    assert(unavailable.cells[1].background==65000 && unavailable.cells[6].foreground==65000);
+    assert(unavailable.objects.back().item==32 && unavailable.cells[0].display==Display::Shelf);
     auto planted=copy.cells[0];
     planted.flags|=treeFlag;
     assert(!foregroundMatches(planted,copy.cells[0]));
@@ -71,20 +72,17 @@ int main(int argc,char** argv) {
     broken=v2;
     broken.pop_back();
     assert(!decode(broken,crossCopy));
-    assert(maskUnavailable(crossCopy,[&crossCopy](uint32_t id) {
+    assert(unavailableReferences(crossCopy,[&crossCopy](uint32_t id) {
         int type=17;
         std::string name="Glitch";
         if (id==101 || id==103 || id==107) { type=seedType; name="Dirt Seed"; }
         if (id==198) { type=18; name="Flowery Wallpaper"; }
         if (id==2946) { type=displayBlockType; name="Display Block"; }
         return compatibleIdentity(crossCopy,id,type,name) ? type : -1;
-    })==5);
-    assert(crossCopy.cells[0].foreground==errorEmpty && crossCopy.cells[0].background==errorEmpty);
-    assert(!isTree(crossCopy.cells[0]) && crossCopy.cells[0].extraTag==0 && crossCopy.cells[0].visual==unsetVisual);
-    assert(isTree(crossCopy.cells[1]));
-    assert(crossCopy.cells[2].foreground==errorEmpty && !isTree(crossCopy.cells[2]));
-    assert(crossCopy.cells[3].items[0]==errorEmpty && crossCopy.cells[3].display==Display::Block);
-    assert(crossCopy.cells[4].foreground==errorEmpty);
+    },ignore)==5);
+    assert(crossCopy.cells[0].foreground==101 && crossCopy.cells[0].background==198);
+    assert(isTree(crossCopy.cells[0]) && crossCopy.cells[0].extraTag==4 && crossCopy.cells[0].visual==4);
+    assert(crossCopy.cells[3].items[0]==65000 && crossCopy.cells[3].display==Display::Block);
 
     // Source art keeps the actual IDs of new tiles and trees, even
     // when the destination catalog cannot resolve them.
@@ -96,12 +94,13 @@ int main(int argc,char** argv) {
     const auto v3=encode(crossVersion);
     assert(v3[4]==3 && decode(v3,crossCopy) && crossCopy.hasSourceArt);
     assert(findSprite(crossCopy,198)->rgba[0]==42);
-    assert(maskUnavailable(crossCopy,[](uint32_t id) {
+    assert(unavailableReferences(crossCopy,[](uint32_t id) {
         return id==2946 ? displayBlockType : id==103 ? seedType : -1;
-    })==4);
+    },ignore)==3);
     assert(isTree(crossCopy.cells[0]) && crossCopy.cells[0].foreground==101);
     assert(crossCopy.cells[0].background==198);
-    assert(crossCopy.cells[1].foreground==errorEmpty && !isTree(crossCopy.cells[1]));
+    assert(crossCopy.cells[1].foreground==103 && isTree(crossCopy.cells[1]));
+    assert(sourceSpriteUsable(crossCopy,101,true) && !sourceSpriteUsable(crossCopy,101,false));
     assert(crossCopy.cells[4].background==0 && crossCopy.cells[4].items[0]==0);
     broken=v3;
     broken[broken.size()-2-spriteBytes]=101;
@@ -112,6 +111,50 @@ int main(int argc,char** argv) {
     assert(!decode(broken,crossCopy));
     crossVersion.sprites.clear();
     assert(decode(encode(crossVersion),crossCopy) && crossCopy.hasSourceArt && crossCopy.sprites.empty());
+
+    Layout repeated;
+    repeated.name="Repeated";
+    repeated.width=3;
+    repeated.height=3;
+    const Cell terrain{2,14};
+    const Cell display{2946,0,0,0,0,23,Display::Block,{1252,0,0,0}};
+    const Cell shelf{4000,0,0,0,0,43,Display::Shelf,{1252,1252,0,1252}};
+    repeated.cells={terrain,terrain,terrain,display,display,display,shelf,shelf,shelf};
+    Layout repetitions;
+    assert(decode(encode(repeated),repetitions));
+    // A missing container ID must not hide its known displayed items.
+    assert(unavailableReferences(repetitions,[](uint32_t id){return id==4000 || id==2946 ? -1 : 0;},ignore)==6);
+    const Cell empty{};
+    const Cell wrong{4,14};
+    assert(placementMarker(empty,empty)==PlacementMarker::None);
+    assert(placementMarker(empty,wrong)==PlacementMarker::Extra);
+    assert(placementMarker(terrain,wrong)==PlacementMarker::Wrong);
+    assert(placementMarker(terrain,empty)==PlacementMarker::None);
+    assert(placementMarker(Cell{errorEmpty},Cell{4})==PlacementMarker::None);
+    assert(placementMarker(Cell{2},wrong)==PlacementMarker::Wrong);
+    for (size_t i=0;i<3;++i) {
+        assert(!foregroundMatches(repetitions.cells[i],empty));
+        assert(placementMarker(repetitions.cells[i],wrong)==PlacementMarker::Wrong);
+        assert(repetitions.cells[i+3].items[0]==1252);
+        assert(repetitions.cells[i+6].items==shelf.items);
+        assert(!foregroundMatches(repetitions.cells[i+3],empty));
+        assert(!foregroundMatches(repetitions.cells[i+6],empty));
+    }
+
+    repetitions.hasIdentities=true;
+    repetitions.hasSourceArt=true;
+    for (uint16_t id=1;id<=300;++id) {
+        repetitions.identities.push_back({id,17,itemNameHash("Fixture")});
+        Sprite sprite{};
+        sprite.id=id;
+        sprite.rgba[0]=id%255;
+        repetitions.sprites.push_back(sprite);
+    }
+    Layout expanded;
+    assert(decode(encode(repetitions),expanded));
+    assert(expanded.sprites.size()==300 && findSprite(expanded,300)->rgba[0]==45);
+    for (size_t i=0;i<3;++i)
+        assert(sourceSpriteUsable(expanded,expanded.cells[i].foreground,false));
 
     auto actual=copy.cells[0];
     assert(foregroundMatches(copy.cells[0],actual) && backgroundMatches(copy.cells[0],actual));

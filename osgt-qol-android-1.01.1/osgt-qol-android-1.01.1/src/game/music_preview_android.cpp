@@ -14,6 +14,7 @@
 #include <set>
 #include <sys/stat.h>
 #include <mutex>
+#include <map>
 #include <unistd.h>
 #include <fcntl.h>
 #include <dlfcn.h>
@@ -444,8 +445,7 @@ tile_layout::Cell capture(const Tile& tile) {
     cell.flags=tile.m_flags;
     cell.visual=tile.m_visual;
     cell.backgroundVisual=tile.m_visualBG;
-    const auto* extra=(cell.flags & 1u) && cell.foreground ?
-        static_cast<const unsigned char*>(tile.m_pTileExtra) : nullptr;
+    const auto* extra=cell.foreground ? static_cast<const unsigned char*>(tile.m_pTileExtra) : nullptr;
     cell.extraTag=extra?extra[8]:0;
     const auto& items=real::GetApp()->GetItemInfoManager()->m_itemInfo;
     if(cell.foreground>=items.size() || items[cell.foreground].m_itemID!=cell.foreground) return cell;
@@ -526,21 +526,31 @@ bool apply(size_t index,const World* world) {
         return false;
     }
     const auto& items=real::GetApp()->GetItemInfoManager()->m_itemInfo;
-    const auto missing=tile_layout::maskUnavailable(loaded,[&items,&loaded](uint32_t id) -> int {
-        if (id>=items.size()) return -1;
+    std::map<uint32_t,size_t> unavailable;
+    const auto missing=tile_layout::unavailableReferences(loaded,[&items,&loaded](uint32_t id) -> int {
+        if (id>=tile_layout::errorEmpty || id>=items.size()) return -1;
         const auto& item=items[id];
         if (item.m_itemID!=id || item.m_displayName.empty() ||
             !tile_layout::compatibleIdentity(loaded,id,item.m_type,item.m_displayName)) return -1;
         return item.m_type;
-    });
+    },[&unavailable](uint32_t id) { ++unavailable[id]; });
     layout=std::move(loaded);
     ++generation;
     activeWorld=world;
     status="Previewing "+layout.name;
     if(missing) {
-        status+=" ("+music_preview::decimal(missing)+" unavailable)";
-        real::LogToConsole("Tile layout %s skipped %u unavailable item references.",
-                           layout.name.c_str(),static_cast<unsigned>(missing));
+        status+=" ("+music_preview::decimal(unavailable.size())+" IDs lack preview data)";
+        real::LogToConsole("Tile layout %s: %u references across %u IDs lack compatible preview data.",
+                           layout.name.c_str(),static_cast<unsigned>(missing),static_cast<unsigned>(unavailable.size()));
+        std::vector<std::pair<size_t,uint32_t>> byCount;
+        for (const auto& entry:unavailable) byCount.emplace_back(entry.second,entry.first);
+        std::sort(byCount.rbegin(),byCount.rend());
+        std::string examples;
+        for (size_t i=0;i<std::min<size_t>(byCount.size(),8);++i) {
+            if (i) examples+=", ";
+            examples+=music_preview::decimal(byCount[i].second)+" x"+music_preview::decimal(byCount[i].first);
+        }
+        real::LogToConsole("Most frequent missing preview IDs: %s",examples.c_str());
     }
     if(layout.width!=world->m_tiles.m_sizeX || layout.height!=world->m_tiles.m_sizeY)
         real::LogToConsole("Tile preview uses the part of the layout that fits this world.");
