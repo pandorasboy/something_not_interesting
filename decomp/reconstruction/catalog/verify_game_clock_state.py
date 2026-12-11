@@ -34,8 +34,18 @@ import renderer_vectors_final as rvf
 import draconic_cached as drc
 import renderer_guards as rg
 import tile_lifecycle as tl
+import renderer_math as rm
+import mechanical_dove as md
 
 PINS={
+ "renderer-math":(rm,"RendererMathModel::",4,
+    "075b39286d419e1dccd19a813e1e777470334cc59120a32ea3235309d3e8ad98",
+    "266c940136415c9665328c0d0f7727616cc7ea329e7eb8b1c84681df80850169",
+    "07eaeb2d17db4b2ff51cdcb153b6753c8bfb95103ac49db36dcd4c1ffe0c9216"),
+ "mechanical-dove":(md,"MechanicalDoveModel::",1,
+    "b20a1a49da8efc198400653442efde717b96c6453c41af0d460dfd65d4fb877b",
+    "8821ff34f96e7aff50683130fe4fe23c277d9f8252c308c20edd3bc10483cd9b",
+    "63892eb267b365fc59e7bf64dee0fd706cf6027c4d60d770ad95d87055028ab2"),
  "tile-lifecycle":(tl,"TileLifecycleModel::",2,
     "ad7d5e2188d4a8c254a1fa42f06144668b781b5be5cb538875f2c9aa5d13fc8e",
     "f179c00e440b1f524120c067970f075e172908f03cbd68719b24884cc0494c55",
@@ -147,7 +157,7 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
@@ -161,7 +171,8 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     evidence={r["va"]:r for r in report["models"]}
     assert len(report["models"])==len(evidence)==count and set(evidence)==set(mod.ROOTS)-rejected
     verdict_stem={"renderer-cached-state":"renderer cached-state","short-fp":"short FP"}.get(kind,stem)
-    assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==f"{count} independent {verdict_stem} models, {count*cases} native/compiled comparisons"
+    boundary_word="conditional " if kind in ("renderer-math","mechanical-dove") else ""
+    assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==f"{count} independent {verdict_stem} models, {count*cases} {boundary_word}native/compiled comparisons"
     lines=pinned(batch/(stem+"-fixtures.txt"),fh).decode().splitlines()
     assert lines[0]==f"gt403-{stem}-v1" and len(lines)==1+count*cases
     fixtures={}
@@ -205,7 +216,7 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         assert hashlib.sha256(raw).hexdigest()==r["body_sha256"]
         assert [f"{w:08x}" for w, in struct.iter_unpack("<I",raw)]==r["words"]
         assert len(r["case_evidence"])==cases
-        objects=set();uses_app=False;uses_immutable=False
+        objects=set();callbacks=set();uses_app=False;uses_immutable=False
         for seed,e in enumerate(r["case_evidence"]):
             vals,actual=mod.fixture(image,va,raw,op,seed,binding)
             assert vals==fixtures[va,seed],(hex(va),seed,"fixture")
@@ -217,8 +228,18 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 assert "tls" not in e and "immutable" not in e
             elif e["tls"]:objects.add("synthetic_TPIDR_EL0_guard_0x28")
             for bind in e["bindings"]:
-                assert bind["kind"]=="defined_plt"
-                objects.add("defined_PLT:"+bind["symbol"])
+                if bind["kind"]=="defined_plt":
+                    objects.add("defined_PLT:"+bind["symbol"])
+                else:
+                    assert bind["kind"]=="import_plt" and kind in ("renderer-math","mechanical-dove")
+                    allowed={"sin","sinf","cosf"} if kind=="renderer-math" else {"malloc","free"}
+                    assert bind["symbol"] in allowed
+                    callbacks.add("synthetic_"+bind["symbol"]+":exact_JUMP_SLOT:"+hex(bind["slot_va"]))
+            if kind in ("renderer-math","mechanical-dove"):
+                events=e["math_import_events" if kind=="renderer-math" else "heap_import_events"]
+                imports={b["branch_va"]:b for b in e["bindings"] if b["kind"]=="import_plt"}
+                assert {ev["plt"] for ev in events}==set(imports)
+                assert all(ev["symbol"]==imports[ev["plt"]]["symbol"] and ev["synthetic_return"] in e["trace"] for ev in events)
             if e.get("immutable") and not (kind=="short-fp" and op==0):uses_immutable=True
             if kind=="renderer-vectors-final":
                 for metadata in e["metadata"]:
@@ -358,10 +379,19 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             objects.add("empty_owned_pointers_field_cleanup" if op==0 else "initialized_extra_null_world_no_allocation")
         if kind=="renderer-guards":
             objects.add("bounded_signed_tree_missing_or_null_logic_no_dynamic_cast" if op==0 else "initialized_world_renderer_no_reset_inline_clothing")
-        fp=(kind=="renderer-guards" and op==1) or (kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
-        result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=True,
+        if kind=="renderer-math":
+            objects.add("finite_scalar_import_argument_response_only")
+            if op in (1,3):objects.add("initialized_renderer_marker_flags_0_1_32_33")
+        if kind=="mechanical-dove":
+            objects.add("successful_fresh_32_byte_allocation_optional_old_pointer_relinquishment")
+        fp=(kind in ("renderer-math","mechanical-dove")) or (kind=="renderer-guards" and op==1) or (kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=kind not in ("renderer-math","mechanical-dove"),
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
-                       fp_domain=("bounded finite inputs; binary64 intermediates; FPCR 0" if kind in ("short-geometry","short-geometry-retry") and op in (2,3) else "bounded finite binary32 inputs; FPCR 0") if fp else "")
+                       fp_domain=("bounded finite inputs; binary64 intermediates; FPCR 0" if (kind in ("short-geometry","short-geometry-retry") and op in (2,3)) or (kind=="renderer-math" and op in (0,1)) else "bounded finite binary32 inputs; FPCR 0") if fp else "")
+        if kind in ("renderer-math","mechanical-dove"):
+            assert callbacks
+            result[a]["callbacks"]=sorted(callbacks)
+            result[a]["conditional_external_math" if kind=="renderer-math" else "conditional_allocator"]=True
     assert len(result)==count
     return result
