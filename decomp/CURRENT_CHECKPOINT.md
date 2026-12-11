@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 107). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 109). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,29 +8,35 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `64e6ccfda0251dc35858024a4dd07bc94e35988e` |
-| Catalog run | [48733721049](https://github.com/pandorasboy/something_not_interesting/actions/runs/48733721049), workflow run #107 |
-| Semantic regression | [48733720947](https://github.com/pandorasboy/something_not_interesting/actions/runs/48733720947), 21/21 tests passed in Actions. |
-| Catalog artifact | `16496750360`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `8829872622195c2b9eacfc37e3373cf6d2e871e11fa2d10cd23059c2bfd3572a` (connector archive independently rehashed; workflow succeeded) |
-| Catalog artifact expiry | 2027-01-10 07:20:06 UTC |
+| Verified catalog/code commit | `904d12e4929ba4de4688f84c1e8d29be4e79feea` |
+| Catalog run | [48738326495](https://github.com/pandorasboy/something_not_interesting/actions/runs/48738326495), workflow run #109 |
+| Semantic regression | [48738326358](https://github.com/pandorasboy/something_not_interesting/actions/runs/48738326358), 21/21 tests passed in Actions. |
+| Catalog artifact | `16497628193`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `3bf00c6ee7d2adbae34be5f9bac8ae4b18d1d89699983ba026bc185e15f46fe6` (connector archive independently rehashed; workflow succeeded) |
+| Catalog artifact expiry | 2027-01-10 07:49:55 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 107 verified; catalog 108 integrating 54 transform roots. Matrix closure added three verified roots / 96 comparisons, now included in consolidated promotion. Targeted 29 unmodeled game methods and their exact small local dependencies selected for original-body inspection. Projected 23,412 starts, 13,613 semantics. |
+| Pending integration or verification | Eight exact game-state semantic roots / 256 cases passed on `a6951a7e31cb10f0e2b9b3347b6d3cd2261b59df`; integration pending. Projected 23,420 unique starts. Follow-up 31 short clock-dependent targets selected from catalog 109. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,355 (48.53%) |
-| Remaining defined dynamic starts | 24,765 |
+| Modeled defined dynamic starts | 23,412 (48.65%) |
+| Remaining defined dynamic starts | 24,708 |
 | Machine lifts | 17,029 |
-| Semantic models | 13,556 |
-| Other/non-library named semantic models | 7,478 |
+| Semantic models | 13,613 |
+| Other/non-library named semantic models | 7,535 |
 | Compiled native machine-oracle cases | 34,052 |
 | Actual immutable-data-backed models | 218 |
 | Distinct bulk candidates / accepted / rejected | 1,933 / 1,771 / 162 |
-| Unmodeled dependency/type / complex CFG / small extension routes | 24,910 / 1,765 / 734 |
+| Unmodeled dependency/type / complex CFG / small extension routes | 22,209 / 1,765 / 734 |
 
-The catalog contains 57,572 native text entries and 23,366 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,423 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+
+### Latest exact game-method evidence and reconstruction
+
+Inspection run [48738497619](https://github.com/pandorasboy/something_not_interesting/actions/runs/48738497619) succeeded on `4cb031bdb7e55ebb8340993fb6107e2926747eba`. Artifact 16497258404 ZIP SHA-256 `31dd76f3b34f7912a0eadda97cc651a5b1f028d5e24d4ede63516b09fb18ff1a`; 29 roots, 16 first-level local dependencies, no inspection coverage. Archive SHA and CRC independently checked.
+
+Native game-state run [48740527942](https://github.com/pandorasboy/something_not_interesting/actions/runs/48740527942) and regression [48740527755](https://github.com/pandorasboy/something_not_interesting/actions/runs/48740527755) succeeded on `a6951a7e31cb10f0e2b9b3347b6d3cd2261b59df`. Artifact 16499210429 SHA-256 `0d5d509ad92c9e3fdc36cbbbb1c1df91831ca834b3cb0f1022e0a893b0673fcd`, evidence `03fb19b112c86f936851fe089307184eac60bbd1e804ce8296959b07c668e27d`, fixtures `7ce7be241de13cee1fa4d557dae484ca45d5f706d34843f44f4476fd301ce9f7`. ZIP independently rehashed and CRC checked. Eight new semantic-only starts, all 32 cases each, no rejection. Conditional initialized g_pApp and exact defined local PLT bindings; no allocation or arbitrary process state. Distance uses original vector length closure with explicit TLS guard. No machine credit. Pending consolidation.
 
 ### Verified batch since catalog 86
 
@@ -50,13 +56,13 @@ Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actio
 
 | Priority | Target | Next action |
 |---|---|---|
-| Shared fixture recovery | All 25 facade/deque roots verified | Complete; no repeated native runs. |
-| Guarded FP recovery | 13 punch callers verified | Three extra pose roots verified. Alternative pose helpers and eight tile queries now targeted in pose_tile_recovery.py. |
+| Shared clock closure | Six verified avatar timing roots; 31 follow-up candidates | Read new clock-method evidence, select exact named timer, animation and packet-time semantics. Consolidate after native and C++ proof. |
+| Game-specific methods | 21 of the original 29 remain unmodeled | Inspect full local dependencies and exact conditional paths; preserve 15 rejected matrix roots. |
 | Containers | Remaining deque fixtures | 24 correlated range roots and 21 deque semantics integrated. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
 | Durable inputs | Pinned baseline and historic artifacts | Keep private copies outside the tracked tree and verify hashes and expiry before reuse. |
 
-Direct Cloud CLI access to the artifact storage redirect returned HTTP 403. The GitHub connector downloaded the new catalog archive and the GitHub Actions runner independently rehashed the pinned baseline and the new native evidence. The catalog 107 ZIP was downloaded through the connector and independently SHA-256 rehashed; ZIP CRC passed.
+Direct Cloud CLI access to the artifact storage redirect returned HTTP 403. The GitHub connector downloaded the new catalog archive and the GitHub Actions runner independently rehashed the pinned baseline and the new native evidence. The catalog 109 ZIP was downloaded through the connector and independently SHA-256 rehashed; ZIP CRC passed.
 
 ## 3. Start in either environment
 
@@ -71,7 +77,7 @@ git switch decomp-4.03
 git pull --ff-only origin decomp-4.03
 git rev-parse HEAD
 gh auth status
-gh run view 48733721049 --repo pandorasboy/something_not_interesting
+gh run view 48738326495 --repo pandorasboy/something_not_interesting
 ```
 
 If the working tree has changes or a divergence, preserve them and reconcile rather than discarding or force-pulling. A local authorized ELF is optional for reading documentation and writing code, but required for local native verification. Set its path yourself; do not put the URL or credentials into the repository. Example POSIX shell setup (replace the path):
@@ -103,7 +109,7 @@ The canonical complete input map (artifact IDs, run IDs, output paths, tool vers
 | Leaf source / native fixtures | 48385690040 | 16325867956 |
 | Direct call source / native fixtures | 48389033359 | 16328670471 |
 | ELF data provenance | 48309832173 | 16287907113 |
-| Latest catalog (106) | 48733721049 | 16496750360 |
+| Latest catalog (109) | 48738326495 | 16497628193 |
 
 With an authenticated `gh` CLI and appropriate repository/artifact permissions, download the exact catalog archive (rather than using a previously mounted chat file):
 
@@ -111,10 +117,10 @@ With an authenticated `gh` CLI and appropriate repository/artifact permissions, 
 umask 077
 CACHE="$HOME/.cache/gt403-private"
 mkdir -p "$CACHE"
-gh api repos/pandorasboy/something_not_interesting/actions/artifacts/16496750360/zip > "$CACHE/catalog-104.zip"
-printf '%s  %s\n' '8829872622195c2b9eacfc37e3373cf6d2e871e11fa2d10cd23059c2bfd3572a' "$CACHE/catalog-104.zip" | sha256sum -c -
-mkdir -p "$CACHE/catalog-104"
-unzip -q "$CACHE/catalog-104.zip" -d "$CACHE/catalog-104"
+gh api repos/pandorasboy/something_not_interesting/actions/artifacts/16497628193/zip > "$CACHE/catalog-109.zip"
+printf '%s  %s\n' '3bf00c6ee7d2adbae34be5f9bac8ae4b18d1d89699983ba026bc185e15f46fe6' "$CACHE/catalog-109.zip" | sha256sum -c -
+mkdir -p "$CACHE/catalog-109"
+unzip -q "$CACHE/catalog-109.zip" -d "$CACHE/catalog-109"
 ```
 
 If the runner's signed download redirect is blocked in Cloud, the connected GitHub artifact download can supply the same archive. Verify its digest after materializing it in private workspace storage. Use the current IDs/hashes when this checkpoint advances. Verify archive hashes before extracting; check archive entries and keep input/output directories separate. For other artifacts, retrieve the exact ID from the workflow and its digest from the artifact metadata or evidence log. A download can fail because of authentication, permissions or expiry. The original baseline is documented to expire 2027-01-07 21:33 UTC; other historical artifacts may expire earlier than the latest catalog. Actions retention is finite, and the repository does not embed the raw evidence. Preserve all required archives in an authorized private backup before expiry; this document does not assert that a backup has already been created. If needed, restore verified identical bytes or regenerate and separately verify new evidence, then explicitly repin. Never silently reuse a stale or different input. Do not distribute the ELF, secrets, or raw outputs outside authorized access.
