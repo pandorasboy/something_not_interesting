@@ -544,3 +544,8 @@ Final consolidation commit 0ed15fb56c4488190ba1e8fd6f1b67fcc0bf8802 triggers cat
 ## Catalog 111 verified and clock-family schema correction
 
 Catalog 111 run 48753035138 on 4c75899b911d350d52488be6a67052044cf0f61d succeeded; artifact 16505345628 ZIP SHA-256 `a13eb6b4e4dd37e4042514fb8ee116826134830331e19b1c940d1d02ea34cedc` independently rehashed, CRC passed. 23,448 / 48,120 (48.73%), 23,459 total entries, 17,030 machine lifts, 13,648 semantics, 7,570 other named, 34,112 compiled machine cases. Catalog 112 run 48753627232 failed at `verify_game_clock_state.py` KeyError tls after native fixture replay/evidence comparison: family v1 schema omits tls and immutable because fixture asserts both empty. Explicit family schema check retains exact evidence comparison and all fixture assertions, no changes to historical pins or tests. Regression 48753627230 passed. Ten family roots remain independently verified, awaiting corrected catalog. No QoL changes.
+
+
+### Initialized renderer / cached bib batch
+
+Added independent renderer_state.py, renderer_state.hpp and compiled fixture runner for eight candidates (0xff092c, 0x101bf0c, 0x10700d8, 0x11991d0, 0x1206090, 0x1042eb4, 0x10434e4, 0x10e4438). Reuse catalog 111 and inspection artifacts 16503394657 / 16498669451. Initialized marker, ordinary tick animation bits 0 and 5 only, no allocation or unproved virtual calls, bounded one-node cached bib lookup, fresh PVE timestamp and protocol guard. Pending verification; no new credit. Corrected catalog 113 run 48755815901 in progress, host regression 48755815818 passed.
