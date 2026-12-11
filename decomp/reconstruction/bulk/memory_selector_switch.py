@@ -64,6 +64,7 @@ def decode_factory():
     known={r:(r,0) for r in range(4)}
     known[31]=(None,0)
     ptrs=set(range(4))
+    memory_loads=0
     vals={}
     guarded=None
     for k in range(load_index):
@@ -84,6 +85,8 @@ def decode_factory():
         elif k<compare and op[0]=="load" and op[2] in ptrs and op[4] in (8,16,32) and 0<=op[3]<=4096:
             # The source pointer must still be its original incoming value.
             # A load clobbers the destination, including if it is the base.
+            memory_loads+=1
+            if memory_loads!=1:return None,"multiple_memory_selector_loads"
             n=op[4]//8
             if op[3]%n or (op[3]%8)+n>8:return None,"unaligned_selector_field"
             known[rd]=((op[2],op[3],op[4],k),0);vals.pop(rd,None)
@@ -117,13 +120,13 @@ def decode_factory():
 def replay_factory():
     source=inspect.getsource(base.make_replay)
     old='        initial[e["entry_index_register"]]=(index-e["selector_delta"])&0xffffffff'
-    new=\'''        addr=initial[e["entry_index_register"]]+e["selector_memory_offset"]
+    new='''        addr=initial[e["entry_index_register"]]+e["selector_memory_offset"]
         n=e["selector_memory_bits"]//8
         raw=(index-e["selector_delta"])&0xffffffff
         assert 0<=raw<1<<(8*n) and addr>=0x10000
         shift=8*(addr%8);mask=((1<<(8*n))-1)<<shift
         word=addr&~7
-        words[word]=(words.get(word,0)&~mask)|(raw<<shift)\'''
+        words[word]=(words.get(word,0)&~mask)|(raw<<shift)'''
     assert source.count(old)==1
     scope=dict(vars(base))
     exec(compile(source.replace(old,new),"<memory selector replay>","exec"),scope)
@@ -141,19 +144,19 @@ def generate(a):
     replace('runner.write_text(s.replace("seed>1||","seed>129||"))',
             'runner.write_text(s.replace("seed>1||","seed>1025||"))')
     replace('    for i,va in enumerate(ordered):',
-        '    inventory=local.read_tsv(a.catalog/"automation-inventory.tsv")\\n'
-        '    shortlist={int(r["elf_va"],16) for r in inventory if r["route"]=="small_instruction_extension_candidate" and json.loads(r["unsupported_families"])=={"indirect_jump":1}}\\n'
-        '    assert len(shortlist)==381\\n'
-        '    for i,va in enumerate(ordered):\\n'
+        '    inventory=local.read_tsv(a.catalog/"automation-inventory.tsv")\n'
+        '    shortlist={int(r["elf_va"],16) for r in inventory if r["route"]=="small_instruction_extension_candidate" and json.loads(r["unsupported_families"])=={"indirect_jump":1}}\n'
+        '    assert len(shortlist)==381\n'
+        '    for i,va in enumerate(ordered):\n'
         '        if va not in shortlist:continue')
     # No old structural admission is retried.
     replace('        row,why=decode_switch(va,words,image)',
-            '        row,why=decode_switch(va,words,image)\\n'
+            '        row,why=decode_switch(va,words,image)\n'
             '        if why is None and (original_decode(va,words,image)[1] is None or scheduled_decode(va,words,image)[1] is None):why="previously_admitted_selector"')
     replace('                        trace=case[3]["trace"];bias=case[4]-va',
-            '                        trace=case[3]["trace"];bias=case[4]-va\\n'
-            '                        field=case[0][e["entry_index_register"]]+e["selector_memory_offset"]\\n'
-            '                        assert set(range(field,field+e["selector_memory_bits"]//8))<=set(case[3]["reads"])\\n'
+            '                        trace=case[3]["trace"];bias=case[4]-va\n'
+            '                        field=case[0][e["entry_index_register"]]+e["selector_memory_offset"]\n'
+            '                        assert set(range(field,field+e["selector_memory_bits"]//8))<=set(case[3]["reads"])\n'
             '                        assert bias+va+4*e["selector_load_index"] in trace')
     replace('seeds.append(dict(index=index,seed=seed,discovery_restarts=n,',
             'seeds.append(dict(index=index,seed=seed,discovery_restarts=n,selector_address=field,selector_value=(index-e["selector_delta"])&0xffffffff,')
