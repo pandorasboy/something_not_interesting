@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <stdexcept>
 namespace gt403::RendererFamilyModel {
 using U=std::uint64_t;using W=std::uint32_t;
 using GameStateModel::from_bits;
