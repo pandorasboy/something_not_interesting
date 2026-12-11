@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 122 verified; catalogs 123/124 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 125 verified; catalogs 126/127 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,31 +8,54 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `79772dca58f7db9a3c455de04552f06156882ee2` |
-| Catalog run | [48783765300](https://github.com/pandorasboy/something_not_interesting/actions/runs/48783765300), workflow run #122 |
-| Semantic regression | [48783765312](https://github.com/pandorasboy/something_not_interesting/actions/runs/48783765312), passed |
-| Catalog artifact | `16523705501`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `d01514ffc4a3bbbcbe3ba928ff5b84a1312a7a8f6d9cfa0dcfd911722a0a1706` (independently rehashed and CRC checked) |
-| Catalog artifact expiry | 2027-01-10 12:47:22 UTC |
+| Verified catalog/code commit | `aa04aee3416513c01dc46d54f065fe9fa35ce5c0` |
+| Catalog run | [48794966394](https://github.com/pandorasboy/something_not_interesting/actions/runs/48794966394), workflow run #125 |
+| Semantic regression | [48794966379](https://github.com/pandorasboy/something_not_interesting/actions/runs/48794966379), passed |
+| Catalog artifact | `16529225203`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `489dd490a7925bb56371def478520374b6cd7ce2cb8608a2fb13ed11f68d5b5d` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-10 13:57:06 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 123 run 48789976647 (eight semantic roots) and catalog 124 run 48791010813 (all nine independently verified roots), integration commit `6aad0597e71621c20558e2c3b957cd447077bb93`. |
+| Pending integration or verification | Catalog 126 run 48796082376 and catalog 127 run 48797968563 (all 35 independent roots); integration commit `819cbdd91eda4552c1e2d231fe7338bd60dd5e30`. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,570 (48.98%) |
-| Remaining defined dynamic starts | 24,550 |
-| Machine lifts | 17,038 |
-| Semantic models | 13,762 |
-| Other/non-library named semantic models | 7,681 |
-| Compiled native machine-oracle cases | 34,150 |
+| Modeled defined dynamic starts | 23,602 (49.05%) |
+| Remaining defined dynamic starts | 24,518 |
+| Machine models (including terminal) | 17,058 (17,039 nonterminal, 19 terminal) |
+| Semantic models | 13,774 |
+| Other/non-library named semantic models | 7,693 |
+| Compiled native machine-oracle cases | 34,710 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 1,942 / 1,780 / 162 |
-| Unmodeled dependency/type / complex CFG / small extension routes | 22,078 / 1,764 / 708 |
+| Unmodeled dependency/type / complex CFG / small extension routes | 22,068 / 1,764 / 686 |
 
-The catalog contains 57,572 native text entries and 23,581 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,613 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
-### Catalog 122 verification and nine independently verified follow-up roots
+### Catalog 125 and 35-root follow-up
+
+Catalogs 123/124 succeeded, superseding 122. Independently rehashed and CRC-checked catalog 124 artifact 16524919937, ZIP SHA-256 `2b5abed12fac1c5a11865607ce55614a7d57baaeecb40ceac833984d980802e5`, run 48791010813 at `6aad0597e71621c20558e2c3b957cd447077bb93`; 23,579 / 48,120 (49.00%), 17,039 machine, 13,770 semantic, 34,406 compiled machine cases. Regression 48791011322 passed. Catalog 125 run 48794966394 / regression 48794966379 succeeded at `aa04aee3416513c01dc46d54f065fe9fa35ce5c0`. Artifact 16529225203 ZIP SHA-256 `489dd490a7925bb56371def478520374b6cd7ce2cb8608a2fb13ed11f68d5b5d`, independently downloaded, rehashed, CRC checked and distinct defined inventory inspected: **23,602 / 48,120 (49.05%)**, exactly 23 additions to 124, 17,058 machine models (17,039 nonterminal and 19 terminal), 13,774 semantic, 34,710 compiled machine cases. 24,518 defined starts unmodeled.
+
+| Independent batch | Code commit | Native run | Regression | Artifact | New roots / cases |
+|---|---|---|---|---|---|
+| Terminal BRK | 9ac08b5c7a37cab2ed35a2cae57de3bcba74fe19 | 48794156699 | 48794156532 | 16525843841 | 19 machine / 304 |
+| Scarf/cape | 3c93f07bbea20cb310696b451196f7dc803a6591 | 48794558573 | 48794558334 | 16527396821 | 4 semantic / 128 |
+| Shared renderer clock dependencies | 3e5644969b7acc822fd9afc86d95e068d639c05e | 48795459978 | 48795459882 | 16527092074 | 5 semantic / 160 |
+| Concrete renderer virtual calls/tails | ca885c4487c27a1db37163e2c227abf26580f7dc | 48797509142 | 48797509244 | 16529131466 | 7 semantic / 224 |
+
+All four successful artifacts independently rehashed/CRC checked, native and compiled tests passed, distinct previously unmodeled defined starts (35 unique additions to catalog 124, 816 comparisons = 304 terminal machine + 512 semantic). No dependency-only credit. All listed regression runs passed. Exact evidence/fixture/verdict hashes pinned in catalog verification.
+
+- Terminal BRK ZIP `0db4d69c31c5aec792e10bf5e9292b3d1c3be31fb8590d4aaff16fc5b54b26f5`, evidence `2b9db5aa255f818f9319ad2de0adfe8ac2a25bae362d171a1b477c93d25b7d90`, fixtures `eafbfe04c84e0126c62a9d8729cde9c4d6040a09d602ad9a4f10b5a0f6ab3983`, verdict `44169e22a12b4b9d2f12b8423335570bae08399333a40f65bca5ea974aefcb2b`. Original exact single instruction d4200020 (BRK #1) at all 19 roots from 16517756256; 16 seeds each, two biases, four FPSR patterns, 100-word register/vector/status state, Unicorn interrupt 7 at original PC, no memory access, no continuation. Distinct terminal breakpoint exception-boundary class; no destructor semantics, signal/EL/handler equivalence or ordinary-return credit.
+- Scarf/cape ZIP `da185a3b8b6d2ac2c3eebbb2be5930d1d897c6bd01ebce3cad18d58138534905`, evidence `5112bd61c5de674716660271e48c9d4c6392906a2872088be0a56d4c73a5ce37`, fixtures `6a434068e4c199ed13f7a57199d5dcc4aae3f4fb9a5308b9e8c3e276eae32222`, verdict `234597caf7137b31019fb57aaf586a7e005ab9742add2e76df292f256a7f72cf`. Roots 0x116b124 PossessingScarf Update, 0x116b1b0 UpdateAnimFrames, 0x115f1f0 RobotLordsCape Update, 0x115f294 UpdateCapeAnim. Exact key 7 bounded tree, initialized disjoint preallocated vectors, finite motion, exact static descriptor provenance, blocked pauldron, no allocation.
+- Shared clock ZIP `24fc70d5e0c9e5f2351941ba145adfbc0de6b9646a2ff80616aba31b42a23f98`, evidence `35615763d32cdf1b6dff1aa619fd962025d2555b85508c9035a6f4671193d950`, fixtures `77ea910a82ed81768d7bd48385acc9e5e29a2d9f8abf2e3c47c93240570a75d4`, verdict `605bbe80be9b459135b206959d4ff02083570d802fe9af446e12e2a45aa1e0e2`. Roots 0x1104644 PhoenixScarf Update, 0x110467c AddParticles pre-emission, 0x107d784 AmbuLance Update, 0x100b960 AnimatedHoodLogics Update, 0xdbe234 GetAvatarRenderer initialized pointer. Exact GOT 0x1df9d68, bounded shadow keys 1/2/4, no singleton construction/sleeping/emission; finite timers and modular hood clock.
+- Concrete virtual inspection commit 6a8f6c1d5978e26e8d7aec48637d54daea61c24a, run 48795695971, artifact 16528240258, ZIP `5e0789e49470a6ae0807d8e9fc1aa8e1e6e54ffabd3ff18ed1117942c18384a0`, JSON `798a867cdb2d4ca7e38c1c7bb5b669394793ad11f47d78c47b31ddaa381f11f5`: 18 exact bodies and 23 first-level deps, six concrete constructor/primary slots; inspection alone no credit.
+- Concrete virtual ZIP `d1c871b79331be1813646cd47e0fe7749e14f9fbe2caf231c83e0ee20260ce30`, evidence `3153b7e05f638030677eb556ae30c0dcf5e131cc0cd54d0cac7c788ae7f3aaa1`, fixtures `3a62c381777945db7be1568e33f7a5b4426b8aee2dd115b3adaa639170251501`, verdict `90e380663b56ac5f61f2c43bd2e4a586870554d66c36226395588d9fe7581e65`. Hat 0x10df3bc tail site 0x10df42c slot 0x148 target 0x10df954; TSED 0x1106d5c tail site 0x1106d8c slot 0x2f0 target 0x1106d04; Sakura 0x1161678 BLR site 0x116169c slot 0x2d0 target 0x1161d7c; Gorilla 0x1106858 BLR site 0x1106880 slot 0x2f0 target 0x1106840; YingYang 0x113bed4 BLR site 0x113bf00 slot 0x2f0 target 0x113be70. Independently verified predicates 0x1106d04 and 0x113be70 also new. Initialized flags, inline clothing, finite timers, no sleeping or emission, exact constructor vptr stores/single-base RTTI and local relocations. Scoped virtual BR checks preserve old PLT behavior. Failed 48796679076 (Capstone import) and 48796843603 (six native roots passed, seventh exceeded closure limit; failed artifact 16527907325 SHA `26750438e0bc7151564b23d0ace926cf7e0b1bd9f78dee8533d279dd0dcaffe1`) receive no credit. Corrected narrow YingYang-only extra exact GetApp 0xb2cfa8 body hash `f9e5ee6a332dbe0fbdfeaf0caa415896ae21b3192c33fd7c57dd7aa9639dd783`; default 16-dependency limit unchanged. Historical matrix regression 48797509021 passed.
+
+Pending merged verification: catalog 126 run 48796082376, commit 921fa41a7d0faf014ddca7d6b98381fcff3fe9e1, regression 48796082318 passed, projected 23,607. Catalog 127 run 48797968563 at `819cbdd91eda4552c1e2d231fe7338bd60dd5e30`, regression 48797968513 in progress when recorded, includes all 35 roots; projected **23,614 / 48,120 (49.07%)**, 17,058 machine (19 terminal), 13,786 semantic, 34,710 machine comparisons, 24,506 remaining. Keep official aggregate at 125 until a newer completed catalog is independently downloaded and checked. Do not sum successive catalogs.
+
+Next: nine remaining original renderer-family roots; prioritize PeacockWings AddTrailParticles 0x110f67c exact BLR 0x110f6b4 -> 0x110f37c slot 0x2f0, constructor 0x110f1dc GOT 0x1dfce08 vptr 0x1d67f90, using existing verified inspection 16528240258 and scoped no-emission paths. StateCape 0x10130e4 shares external sin dependency 0xff4e1c; defer until exact boundary. Particle allocation/emission, dynamic_cast, ownership, live containers still blockers. No unrelated source/QoL changes.
+
+### Historical catalog 122 verification and nine independently verified follow-up roots
 
 Catalogs 121 and 122 both succeeded; catalog 122 run 48783765300 / regression 48783765312 passed at `79772dca58f7db9a3c455de04552f06156882ee2`. Catalog 122 artifact 16523705501 ZIP SHA-256 `d01514ffc4a3bbbcbe3ba928ff5b84a1312a7a8f6d9cfa0dcfd911722a0a1706`, independently rehashed and CRC checked; summary confirms **23,570 / 48,120 (48.98%)**, 17,038 machine lifts, 13,762 semantic models, 34,150 compiled machine-oracle cases. Catalog 121 artifact 16523865014 reported SHA-256 `d8263f8f39ba427d9706dd760774ecb14a6de4757bc6c560c6a7edbfba676da0`; it is superseded by 122, not additive. Previous eleven semantic roots and 352 comparisons are included in 122.
 
