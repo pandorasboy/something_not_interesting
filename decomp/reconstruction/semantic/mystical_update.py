@@ -106,13 +106,14 @@ def fixture(image,root,raw,kind,seed,binding):
     angle=[-15.,15.,-45.,45.,-90.,90.,-120.,120.][seed%8]
     assert abs(angle)<fval(degree)
     delta=[0,1,10,16,33,100,125,250][seed%8];speed=[0.,.125,.25,.5,1.,2.,3.,8.][seed%8]
+    armangle=[-8.,8.,-25.,25.,-40.,40.,-70.,70.][seed%8]
     oldout=[(0xa55a1234+seed)&MASK,(0x11223344+seed)&MASK]
     ob=bytearray((i*13+seed*17)&255 for i in range(0x400));av=bytearray((i*7+seed*11)&255 for i in range(0x2a00))
     app=bytearray(0x1048);logic=bytearray(0x100);world=bytearray(0x200)
     put(app,0x1e4,flag,1);put(app,0x1cc,t0);put(app,0x1d4,t1);put(app,0x1e8,delta);put(app,0xa08,LOGIC,8)
     put(logic,0xf8,WORLD,8);put(ob,0x18,OTHER,8);put(ob,0x78,0x12340000,8);put(ob,0x114,flags);put(ob,0x108,cached);put(ob,0x120,divisor)
     put(ob,0x100,frame);put(ob,0x104,alt);put(ob,0xd0,A,8);put(ob,0xd8,A+count*8,8);put(ob,0xe8,B,8);put(ob,0xf0,B+n2*8,8)
-    for off,v in ((0x1c48,px),(0x1c4c,py),(0x223c,sx),(0x2240,sy),(0x1dec,tx),(0x1df0,ty),(0x1edc,punch),(0x1ed8,arrow),(0x1db4,angle),(0x1e18,speed)):put(av,off,fbits(v))
+    for off,v in ((0x1c48,px),(0x1c4c,py),(0x223c,sx),(0x2240,sy),(0x1dec,tx),(0x1df0,ty),(0x1edc,punch),(0x1ed8,arrow),(0x1db4,angle),(0x1db0,armangle),(0x1e18,speed)):put(av,off,fbits(v))
     put(av,0x1c7e,flip,1);put(av,0x1e11,0,1);put(av,0x1d38,4,1);put(av,0x1ccc,0x6f);put(av,0x1c3c,0);put(av,0x1c40,0);put(av,0x1c44,0)
     regions={};expected={};read=set();write=set();imm={};plts={}
     def region(at,blob):regions[at]=bytes(blob);expected[at]=bytearray(blob)
@@ -180,9 +181,9 @@ def fixture(image,root,raw,kind,seed,binding):
         retain_release();rd(OTHER,0x1edc,4);literal(0x17e4b0c,limit)
         singleton();call(0x957f40,0xb2cfa8);rd(gs.APP,0x1e8,4);literal(0x17e8fc4,denom)
         wr(OTHER,0x1edc,fbits(f(punch+f(f(float(s32(delta)))/fval(denom)))))
-        rd(OTHER,0x1e18,4);rd(OTHER,0x1db4,4);literal(0x180016c,rate);literal(0x17e158c,degree)
+        rd(OTHER,0x1e18,4);rd(OTHER,0x1db0,4);literal(0x180016c,rate);literal(0x17e158c,degree)
         call(0x99d4c0,0xa55e6c)
-        step=min(abs(angle),f(speed*fval(rate)));wr(OTHER,0x1db4,fbits(f(angle+(step if angle<0 else -step))))
+        step=min(abs(armangle),f(speed*fval(rate)));wr(OTHER,0x1db0,fbits(f(armangle+(step if armangle<0 else -step))))
     def arrow_path():
         singleton();rd(gs.APP,0xa08,8);rd(LOGIC,0xf8,8);call(0x966850,0xbe8824);call(0x9252e0,0xb330cc)
         retain_release();call(0x9725f0,0x117d430);spot();rd(OTHER,0x1ed8,4)
@@ -194,7 +195,7 @@ def fixture(image,root,raw,kind,seed,binding):
         rd(POINT,0,8);h=hand(ox,oy);args=[gs.OBJ,POINT,0,0,0,0,0,0,OUT]
         for i,v in enumerate(h):wr(OUT,4*i,fbits(v))
     elif kind==1:
-        h=spot();args=[gs.OBJ,0,0,0,0,0,0,0,OUT]
+        h=spot();rd(OUT,0,8);args=[gs.OBJ,0,0,0,0,0,0,0,OUT]
         for i,v in enumerate(h):wr(OUT,4*i,fbits(v))
     else:
         if kind==4:base();call(0x97eec0,0x117bc9c);call(0x99f0d0,0x117bfcc)
@@ -203,9 +204,9 @@ def fixture(image,root,raw,kind,seed,binding):
     u,e=execute(image,root,raw,seed,args,regions,read,write,imm,plts,casts)
     for at,blob in regions.items():assert bytes(u.mem_read(at,len(blob)))==expected[at],(hex(root),seed,at)
     a=bytes(u.mem_read(gs.OBJ,len(ob)));b=bytes(u.mem_read(OTHER,len(av)))
-    result=[get(a,o) for o in (0x100,0x104,0x108)]+[get(b,o) for o in (0x1edc,0x1ed8,0x1db4)]+[get(b,0x1e18),*struct.unpack("<2I",bytes(u.mem_read(OUT,8))),e["cast_count"]]
-    vals=[root,seed,kind,tick,flags,count,n2,cached,frame,alt,divisor,flip,*map(fbits,(px,py,sx,sy,ox,oy,tx,ty,punch,arrow,angle)),delta,denom,rate,fbits(speed),*oldout]
-    assert len(vals)==29
+    result=[get(a,o) for o in (0x100,0x104,0x108)]+[get(b,o) for o in (0x1edc,0x1ed8,0x1db4)]+[get(b,0x1e18),*struct.unpack("<2I",bytes(u.mem_read(OUT,8))),e["cast_count"],get(b,0x1db0),get(bytes(u.mem_read(CTRL+8,4)),0) if kind>=2 else strong]
+    vals=[root,seed,kind,tick,flags,count,n2,cached,frame,alt,divisor,flip,*map(fbits,(px,py,sx,sy,ox,oy,tx,ty,punch,arrow,angle)),delta,denom,rate,fbits(speed),*oldout,fbits(armangle),strong]
+    assert len(vals)==31
     return vals+result,dict(seed=seed,bias=bias,metadata=meta,inputs=vals,result=result,**e)
 
 def generate(a):
