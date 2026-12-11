@@ -38,7 +38,7 @@ inline void Update(Emitter& a,W delta,W denom,const Defaults& d){
  Put(a,0x30,to_bits(timer),4);Put(a,0x94,to_bits(age),4);
  const auto count=Signed(W(Get(a,0x20,4)));
  if(timer<=0&&(!Get(a,0x74,1)||count>=1))throw std::invalid_argument("emission excluded");
- if(timer>0&&count>0 || ((timer<=0||count<=0)&&Get(a,0x24,1))){
+ if((timer>0&&count>0) || ((timer<=0||count<=0)&&Get(a,0x24,1))){
    float life=from_bits(W(Get(a,0x28,4)))-dt;
    Put(a,0x28,to_bits(life),4);
    if(life>0||Get(a,0x2c,1))return;
