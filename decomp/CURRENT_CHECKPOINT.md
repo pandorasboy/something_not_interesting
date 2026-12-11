@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `f97ae712b9ac2eeac856d84213fbed14b388d27515ad723b5c4ab601cce35d27` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-10 06:38:41 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 106 integrating 2,124 framed delegates and two memory lifts. Ordered multi-call batch 2,596 roots / 20,768 comparisons passed; pending consolidated promotion. New bounded vector norms and byte-span original-body semantics in parallel CI. |
+| Pending integration or verification | Catalog 106 integrating 2,124 framed delegates and two memory lifts. Ordered call batch 2,596 roots and 48 original-body vector norm roots plus four existing-machine byte semantic models passed; combined promotion committed. Two byte helpers rejected on external fetch. Projected 23,355 starts, 13,556 semantics; awaiting catalog. |
 
 | Measure | Verified count |
 |---|---:|
@@ -28,7 +28,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Compiled native machine-oracle cases | 34,048 |
 | Actual immutable-data-backed models | 218 |
 | Distinct bulk candidates / accepted / rejected | 1,930 / 1,769 / 161 |
-| Unmodeled dependency/type / complex CFG / small extension routes | 28,285 / 1,765 / 825 |
+| Unmodeled dependency/type / complex CFG / small extension routes | 27,034 / 1,765 / 736 |
 
 The catalog contains 57,572 native text entries and 18,596 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 

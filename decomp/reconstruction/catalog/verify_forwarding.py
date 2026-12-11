@@ -23,6 +23,7 @@ def evaluate(p,args,mem,reads):
 
 def verify(data,text,symbols,batch,kind,names,base,machine_rows):
     if kind=='framed-delegation':return verify_framed(data,text,symbols,batch,names,base,machine_rows)
+    if kind=='ordered-delegation':return verify_ordered(data,text,symbols,batch,names,base,machine_rows)
     count,fixture_sha,evidence_sha,label=PINS[kind]
     direct=kind=="direct-forwarding"
     report=json.loads(pinned(batch/(kind+"-evidence.json"),evidence_sha))
@@ -168,4 +169,72 @@ def verify_framed(data,text,symbols,batch,names,base,machine_rows):
             assert take(31)==before and take(31)==after
             assert after[19:]==args[19:]
     assert seen==set(evidence) and take(4)==[0]*4 and next(rows,None) is None
+    return result
+
+def verify_ordered(data,text,symbols,batch,names,base,machine_rows):
+    import ordered_delegation as od
+    count=2596
+    report=json.loads(pinned(batch/"ordered-delegation-evidence.json","985f442342d8748de826377e4c5cd72cda8cc80b98aaa4df2c6f434c6f23e6c8"))
+    assert report["elf_sha256"]==fw.lift.SHA and report["source_catalog_artifact"]==od.CATALOG
+    assert report["native_cases"]==count*8 and not report["rejected"]
+    assert (batch/"compiled-native-result.txt").read_text().strip()==f"{count*8} independent native/compiled ordered delegation cases passed"
+    stubs=df.exact_stubs(Image(data),symbols)
+    evidence={r["va"]:r for r in report["models"]}
+    assert len(evidence)==len(report["models"])==count
+    starts=sorted(symbols);next_start=dict(zip(starts,starts[1:]))
+    specs={};result={}
+    for va,r in evidence.items():
+        a=va+base;size=r["size"]
+        assert a not in machine_rows and names[a]==r["name"] and r["native_cases"]==8
+        assert {n for n,_ in symbols[va]}=={size}
+        assert text[3]<=va<va+size<=text[3]+text[5] and va+size<=next_start.get(va,va+size)
+        off=text[4]+va-text[3];raw=data[off:off+size]
+        assert hashlib.sha256(raw).hexdigest()==r["body_sha256"]
+        words=[w for w, in struct.iter_unpack("<I",raw)]
+        assert r["words"]==[f"{w:08x}" for w in words]
+        spec=od.classify(words)
+        assert spec is not None and json.loads(json.dumps(spec))==r["spec"]
+        bindings=od.bindings(va,words,spec,symbols,stubs)
+        assert bindings==r["bindings"] and r["model"]=="OrderedDelegationModel::calls_"+str(len(bindings))
+        specs[va]=(spec,bindings)
+        callbacks=[name for binding in bindings for name in ([binding["symbol"]] if "symbol" in binding else binding["aliases"])]
+        result[a]=dict(model=r["model"],native_cases=8,fp_domain="",conditional_boundary=True,callbacks=callbacks)
+    lines=pinned(batch/"ordered-delegation-fixtures.txt","56b23bde8b6932833ea6d39d9b66b5267bbd793ed42e441f3bf1f1fdb29f47a9").decode().splitlines()
+    assert lines[0]=="gt403-ordered-delegation-v1"
+    rows=iter(lines[1:]);seen=set()
+    def take(n=None):
+        values=[int(x,16) for x in next(rows).split()]
+        if n is not None:assert len(values)==n
+        return values
+    def expr(p):
+        b,s,d=p
+        return [b&fw.MASK,len(s),d&fw.MASK,*s]
+    for _ in range(count):
+        va,n,frame=take(3)
+        assert va in specs and va not in seen;seen.add(va)
+        spec,bindings=specs[va]
+        assert n==len(bindings) and frame==len(spec["stack_writes"])
+        for j,r in enumerate(bindings):
+            assert take(3)==[{"defined_text":0,"defined_plt":1,"import_plt":2}[r["kind"]],r["target_va"],r["slot_va"]]
+            for p in spec["boundaries"][j]:assert take()==expr(p)
+        for p in spec["after"]:assert take()==expr(p)
+        for off,p in spec["stack_writes"]:assert take()==[off&fw.MASK,*expr(p)]
+        for seed in range(8):
+            s,bias,nmem=take(3)
+            assert s==seed and bias==0x40000000+((seed&1)<<32)
+            args,mem,changed=od.seeds(spec,seed)
+            assert nmem==len(mem) and take(31)==args and take(19*n)==changed
+            imports={slot:0x30000+(seed//2)*0x4000+j*0x1000 for j,slot in enumerate(sorted({r["slot_va"] for r in bindings if r["kind"]=="import_plt"}))}
+            callbacks=[imports[r["slot_va"]] if r["kind"]=="import_plt" else bias+r["target_va"] for r in bindings]
+            assert take(n)==callbacks
+            assert [take(2) for _ in range(nmem)]==[list(p) for p in sorted(mem.items())]
+            root=bias+va
+            for j,r in enumerate(bindings):
+                before=[od.evaluate(p,args,mem,changed[:19*j],root) for p in spec["boundaries"][j]]
+                if r["kind"]!="defined_text":before[16:18]=[bias+r["slot_va"],callbacks[j]]
+                assert take(31)==before and before[30]==root+4*(spec["sites"][j]+1)
+            after=[od.evaluate(p,args,mem,changed,root) for p in spec["after"]]
+            assert take(31)==after and after[19:]==args[19:]
+            assert take(frame)==[od.evaluate(p,args,mem,changed,root) for _,p in spec["stack_writes"]]
+    assert seen==set(evidence) and take(3)==[0]*3 and next(rows,None) is None
     return result
