@@ -88,7 +88,7 @@ def norm_inputs(s,seed):
             want[i]=(f32(x) if width==32 else x) if kind==0 else int(x)
     return encode(vals,kind,width),encode(want,kind,width),not div
 
-def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,allowed_write,extra,closure,slots,allow_stack=True,qargs=None):
+def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,allowed_write,extra,closure,slots,allow_stack=True,qargs=None,math_boundary=None):
     bias=0x40000000+((seed&1)<<32);root=bias+va
     u=Uc(UC_ARCH_ARM64,UC_MODE_ARM);mapped=set()
     def put(at,blob):
@@ -104,6 +104,12 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
         code.update({at+4*i:(start,i) for i in range(len(blob)//4)})
     for at,v in slots.items():put(bias+at,(bias+v).to_bytes(8,'little'))
     slot_bytes={bias+at+j for at in slots for j in range(8)}
+    math_events=[]
+    if math_boundary is not None:
+        endpoints,planned=math_boundary
+        for ep in endpoints:
+            assert bias+ep not in code
+            put(bias+ep,struct.pack("<I",0xd65f03c0))
     for at,blob in regions.items():put(at-16,bytes([0xa5])*16+blob+bytes([0x5a])*16)
     if allow_stack:put(SP-4096,bytes([0x69])*4096)
     for at,blob in extra.items():put(at,blob)
@@ -144,7 +150,25 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
         if not span<=allowed:bad.append((k,at,size,uc.reg_read(ac.UC_ARM64_REG_PC)));uc.emu_stop();return
         (writes if k==UC_MEM_WRITE else reads).update(span)
     def step(uc,at,size,_):
-        if at not in code or size!=4:
+        if math_boundary is not None and at-bias in endpoints:
+            ep=at-bias;record=endpoints[ep]
+            # This synthetic RET is a strictly scoped scalar import response,
+            # not a recovered implementation of the external library.
+            if len(math_events)>=len(planned):
+                bad.append(("unexpected_math_import",ep));uc.emu_stop();return
+            owner,site,plt,width,arg,response=planned[len(math_events)]
+            q=uc.reg_read(ac.UC_ARM64_REG_Q0)
+            actual=q&((1<<width)-1)
+            if not (size==4 and plt==record["branch_va"] and
+                    uc.reg_read(ac.UC_ARM64_REG_LR)==bias+site+4 and
+                    uc.reg_read(ac.UC_ARM64_REG_X16)==bias+record["slot_va"] and
+                    uc.reg_read(ac.UC_ARM64_REG_X17)==at and
+                    trace[-4:]==list(range(plt,plt+16,4)) and actual==arg):
+                bad.append(("math_boundary_mismatch",ep,site,actual,arg));uc.emu_stop();return
+            math_events.append(dict(owner=owner,site=site,plt=plt,width=width,argument=actual,
+                response=response,synthetic_return=ep,symbol=record["symbol"]))
+            uc.reg_write(ac.UC_ARM64_REG_Q0,response)
+        elif at not in code or size!=4:
             bad.append((21,at,size,at));uc.emu_stop();return
         trace.append(at-bias)
     u.hook_add(UC_HOOK_MEM_READ|UC_HOOK_MEM_WRITE,access);u.hook_add(UC_HOOK_CODE,step)
@@ -155,6 +179,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     except Exception as error:
         if not bad:raise
     if bad:raise AccessFailure(bad[0])
+    if math_boundary is not None:assert len(math_events)==len(planned)
     assert 0<len(trace)<=16384 and u.reg_read(ac.UC_ARM64_REG_PC)==STOP,trace[-8:]
     assert expected_read<=reads<=allowed_read and required_write<=writes<=allowed_write,(reads^expected_read,writes^required_write)
     assert u.reg_read(ac.UC_ARM64_REG_SP)==SP and all(u.reg_read(regs[i])==initial[i] for i in range(19,31))
@@ -167,23 +192,53 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     assert all(u.mem_read(at,1)[0]==extra_bytes[at] for at in immutable_read)
     assert not tls_read or bytes(u.mem_read(tls+0x28,8))==guard
     assert all(bytes(u.mem_read(bias+at,8))==(bias+v).to_bytes(8,"little") for at,v in slots.items())
-    return u,trace,fpsr,sorted(reads),sorted(writes),sorted((at-bias,extra_bytes[at]) for at in immutable_read),sorted(at-tls for at in tls_read),sorted(at-bias for at in slot_read)
+    result=(u,trace,fpsr,sorted(reads),sorted(writes),sorted((at-bias,extra_bytes[at]) for at in immutable_read),sorted(at-tls for at in tls_read),sorted(at-bias for at in slot_read))
+    return (*result,math_events) if math_boundary is not None else result
 
 
 class AccessFailure(Exception):pass
 
-def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write,*,qargs=None,virtual_sites=None,virtual_tail_sites=None,closure_overflow=None,nested_virtual_sites=None):
+def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write,*,qargs=None,virtual_sites=None,virtual_tail_sites=None,closure_overflow=None,nested_virtual_sites=None,math_calls=None):
     bias=0x40000000+((seed&1)<<32);extra={};closure={};slots={};bindings={}
     # Only exact symbol extents and instruction-derived defined JUMP_SLOT
     # stubs may be added. A fresh complete replay follows each discovery.
     text,symbols=IMAGE_SYMBOLS
+    endpoints={};math_stubs={}
+    if math_calls is not None:
+        # Only these four roots and exact original scalar math call sites
+        # may use the boundary. All ordinary closure replay remains unchanged.
+        permitted={
+            0xff4e1c:{0xff4e64},0x10130e4:{0xff4e64},
+            0xfcf720:{0xfcf75c,0xfcf770,0xfcf788,0xfcf79c},
+            0x111c8b4:{0xfcf75c,0xfcf770,0xfcf788,0xfcf79c}}
+        assert va in permitted
+        specs={0xff4e64:(0xff4e1c,0x95e730,64,"sin"),
+            0xfcf75c:(0xfcf720,0x9a2050,32,"cosf"),
+            0xfcf770:(0xfcf720,0x969100,32,"sinf"),
+            0xfcf788:(0xfcf720,0x969100,32,"sinf"),
+            0xfcf79c:(0xfcf720,0x9a2050,32,"cosf")}
+        sites=[p[1] for p in math_calls]
+        assert sites==sorted(set(sites)) and set(sites)<=permitted[va]
+        for owner,site,plt,width,arg,response in math_calls:
+            o,p,w,name=specs[site];assert (owner,plt,width)==(o,p,w)
+            assert 0<=arg<1<<width and 0<=response<1<<width
+            n,=set(n for n,_ in symbols[owner]);assert owner<=site<owner+n
+            word,=struct.unpack("<I",image.file_bytes(site,4))
+            assert word&0xfc000000==0x94000000 and site+4*lift.sign_value(word&0x3ffffff,26)==plt
+            rec=STUBS[plt];assert rec["kind"]=="import_plt" and rec["symbol"]==name and rec["target_va"]==0
+            ep=0x20000000+plt;assert image.segment(ep,4) is None
+            math_stubs[plt]=(ep,rec)
     for _ in range(64):
         try:
-            result=execute(va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write,extra,closure,slots,qargs=qargs)
+            result=execute(va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write,extra,closure,slots,qargs=qargs,math_boundary=(endpoints,math_calls) if math_calls is not None else None)
+            events=result[-1] if math_calls is not None else None
+            if math_calls is not None:result=result[:-1]
             trace=result[1];executed=set(trace)
             assert trace[0]==va
             bodies={va:raw,**closure}
             code={v+4*i:(v,w) for v,blob in bodies.items() for i,(w,) in enumerate(struct.iter_unpack("<I",blob))}
+            for ep in endpoints:
+                assert ep not in code;code[ep]=(ep,0xd65f03c0)
             # Exact executed control-flow edge verification, including
             # return stack and PLT scratch transfer. No arbitrary BR target.
             links=[STOP];seen_virtual=set();seen_virtual_tail=set();seen_nested=set()
@@ -212,7 +267,8 @@ def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,re
                         assert virtual_tail_sites[pc]==nxt
                         seen_virtual_tail.add(pc)
                     else:
-                        assert start in bindings and pc==start+12 and nxt==bindings[start]["target_va"]
+                        assert start in bindings and pc==start+12
+                        assert nxt==(math_stubs[start][0] if start in math_stubs else bindings[start]["target_va"])
                 else:
                     op=lift.decode(w)
                     if op and op[0] in lift.BRANCHES:assert nxt in (pc+4,pc+4*op[3])
@@ -223,6 +279,7 @@ def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,re
             assert seen_nested==set(nested_virtual_sites or {})
             proof=dict(closure=[dict(va=v,size=len(blob),sha256=hashlib.sha256(blob).hexdigest(),words=[f"{w:08x}" for w, in struct.iter_unpack("<I",blob)]) for v,blob in sorted(closure.items())],
                        bindings=[bindings[v] for v in sorted(bindings)])
+            if math_calls is not None:proof["math_import_events"]=events
             return (*result,proof)
         except AccessFailure as error:
             k,at,size,pc=error.args[0]
@@ -236,9 +293,14 @@ def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,re
             if len(closure)>=16 and (not closure_overflow or target not in closure_overflow or len(closure)>=16+len(closure_overflow)):raise
             if target in STUBS:
                 r=STUBS[target]
-                if r["kind"]!="defined_plt":raise
+                if r["kind"]!="defined_plt":
+                    if target not in math_stubs:raise
+                    ep,rec=math_stubs[target];assert rec==r
+                    endpoints[ep]=rec
+                    v=ep
+                else:v=r["target_va"]
                 blob=b"".join(int(w,16).to_bytes(4,"little") for w in r["words"])
-                slot=r["slot_va"];v=r["target_va"]
+                slot=r["slot_va"]
                 if slot in slots and slots[slot]!=v:raise
                 slots[slot]=v;bindings[target]=r
             elif target in symbols:
