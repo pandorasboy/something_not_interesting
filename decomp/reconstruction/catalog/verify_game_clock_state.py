@@ -33,8 +33,13 @@ import renderer_virtual as rv
 import renderer_vectors_final as rvf
 import draconic_cached as drc
 import renderer_guards as rg
+import tile_lifecycle as tl
 
 PINS={
+ "tile-lifecycle":(tl,"TileLifecycleModel::",2,
+    "ad7d5e2188d4a8c254a1fa42f06144668b781b5be5cb538875f2c9aa5d13fc8e",
+    "f179c00e440b1f524120c067970f075e172908f03cbd68719b24884cc0494c55",
+    "d937d94bcf28c5d517d353950d6260cdcc9d9b261a10b51371f342a05c44272a"),
  "renderer-guards":(rg,"RendererGuardsModel::",2,
     "14976bd4e07c926f59a86d2de09aa965972db27076a166d79aaba431f381bf54",
     "f1d3fb91937b5049064dd22e241fd00f2d311518d5878194736f661dbef09603",
@@ -142,7 +147,7 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
@@ -188,6 +193,8 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         assert binding["symbol"]["name"]=="g_pApp"
     mc.IMAGE_SYMBOLS=(text,symbols);mc.STUBS=mc.df.exact_stubs(image,symbols)
     starts=sorted(symbols);mc.NEXT_START=dict(zip(starts,starts[1:]))
+    if kind=="tile-lifecycle":
+        assert json.loads(json.dumps(tl.tile_binding(image)))==report["tile_binding"]
     result={}
     for va,r in evidence.items():
         a=va+base;name,op=mod.ROOTS[va];size=r["size"]
@@ -221,6 +228,10 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 for metadata in e["metadata"]:
                     assert metadata in json.loads(json.dumps(binding["receivers"]))
                     objects.add("exact_constructor_bound_primary_vtable:"+metadata["owner"])
+            if kind=="tile-lifecycle":
+                assert e["metadata"]==report["tile_binding"]
+                if e["bias"]+tl.GOT in e["reads"]:
+                    objects.add("synthetic_initialized_g_soffset:"+hex(e["metadata"]["target_va"]))
             if kind=="renderer-clock-dependencies":
                 for metadata in e["metadata"]:
                     assert metadata==rcd.avatar_binding(image)
@@ -343,6 +354,8 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         if kind=="draconic-cached":
             objects.add("existing_unique_signed_key_two_node_bucket_no_insertion")
             if op==0:objects.add("same_tick_only_no_animation_transition")
+        if kind=="tile-lifecycle":
+            objects.add("empty_owned_pointers_field_cleanup" if op==0 else "initialized_extra_null_world_no_allocation")
         if kind=="renderer-guards":
             objects.add("bounded_signed_tree_missing_or_null_logic_no_dynamic_cast" if op==0 else "initialized_world_renderer_no_reset_inline_clothing")
         fp=(kind=="renderer-guards" and op==1) or (kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
