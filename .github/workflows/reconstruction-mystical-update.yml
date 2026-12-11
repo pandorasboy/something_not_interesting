@@ -1,0 +1,60 @@
+name: Exact MysticalBow active pre-emission update and geometry
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/mystical_update.py'
+      - 'decomp/reconstruction/include/gt403/mystical_update.hpp'
+      - 'decomp/reconstruction/tests/mystical_update_native.cpp'
+      - '.github/workflows/reconstruction-mystical-update.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  mystical-update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16542290214 ada725bd90eb91b34b03551c7fae7f0c412f5f88743d621470716fbdec418859 catalog
+          fetch 16535955940 ac9a23dad3c61701c9750f52455508fbfe948a4dcaeb73e32d1b9a43c750ca09 inspection
+
+
+      - name: Replay exact native local closures and compile named models
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/mystical_update.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --inspection "$RUNNER_TEMP/inspection" --out "$RUNNER_TEMP/mystical-update"
+          c++ -std=c++17 -O2 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/mystical_update_native.cpp -o "$RUNNER_TEMP/mystical-update-native"
+          "$RUNNER_TEMP/mystical-update-native" "$RUNNER_TEMP/mystical-update/mystical-update-fixtures.txt" | tee "$RUNNER_TEMP/mystical-update/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-mystical-update
+          path: ${{ runner.temp }}/mystical-update/
+          if-no-files-found: ignore
+          retention-days: 30
