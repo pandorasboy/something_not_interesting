@@ -286,16 +286,28 @@ const WorldTileMap* sheetMap(const World* world) {
        map.m_tiles.size()!=static_cast<size_t>(map.m_sizeX)*map.m_sizeY) return nullptr;
     return &map;
 }
-auto backgroundReader(const WorldTileMap& map) {
+auto tileReader(const WorldTileMap& map) {
     return [&map](int x,int y) {
-        return static_cast<uint16_t>(map.m_tiles[static_cast<size_t>(y)*map.m_sizeX+x].m_itemBGID);
+        const auto& tile=map.m_tiles[static_cast<size_t>(y)*map.m_sizeX+x];
+        music_export::Tile result{static_cast<uint16_t>(tile.m_itemBGID)};
+        result.hasRack=tile.m_itemID==music_preview::itemId(15);
+        if(!result.hasRack || !tile.m_pTileExtra) return result;
+
+        // 4.03 TileExtra::Init maps Audio Rack item type 99 to extra tag 56.
+        // AdvanceSong reads the GNU STL pattern and percent volume from these
+        // same fields before passing them to PlaySuperMusic.
+        const auto* extra=static_cast<const unsigned char*>(tile.m_pTileExtra);
+        if(extra[0x08]!=56)return result;
+        result.rackPattern=reinterpret_cast<const std::string*>(extra+0x18);
+        std::memcpy(&result.rackVolume,extra+0x34,sizeof(int32_t));
+        return result;
     };
 }
 }
 
 bool canExportWorldSheet(const World* world) {
     const auto* map=sheetMap(world);
-    return map && music_export::hasSheets(map->m_sizeX,map->m_sizeY,backgroundReader(*map));
+    return map && music_export::hasSheets(map->m_sizeX,map->m_sizeY,tileReader(*map));
 }
 
 void exportWorldSheet(const World* world,const WorldRenderer* renderer) {
@@ -304,15 +316,20 @@ void exportWorldSheet(const World* world,const WorldRenderer* renderer) {
     if(!map) return;
     const auto interval=stockClock(renderer && renderer->m_pWorld==world ? renderer : nullptr).interval;
     std::vector<uint8_t> bytes;
+    music_export::RackCounts racks;
     if(!music_export::encode(map->m_sizeX,map->m_sizeY,music_export::tempo(interval),
-                             backgroundReader(*map),bytes,status)) return;
+                             tileReader(*map),bytes,status,racks)) {
+        const auto report=racks.summary();
+        if(!report.empty()) real::LogToConsole("%s. %s.",status.c_str(),report.c_str());
+        return;
+    }
 
     Jni j;
     auto app=j.app();
     auto helper=j.helper(app);
     status="Could not start export";
     if(!helper)return;
-    auto save=j.e->GetStaticMethodID(helper,"exportSong","(Landroid/content/Context;Ljava/lang/String;[B)Z");
+    auto save=j.e->GetStaticMethodID(helper,"exportSong","(Landroid/content/Context;Ljava/lang/String;[BLjava/lang/String;)Z");
     if(!j.ok() || !save)return;
     const auto length=static_cast<jsize>(bytes.size());
     auto buffer=j.e->NewByteArray(length);
@@ -328,8 +345,14 @@ void exportWorldSheet(const World* world,const WorldRenderer* renderer) {
     if(name.empty())name="World";
     auto label=j.e->NewStringUTF(name.c_str());
     if(!j.ok() || !label)return;
-    const bool queued=j.e->CallStaticBooleanMethod(helper,save,app,label,buffer);
-    if(j.ok())status=queued?"":"Export already queued";
+    const auto rackSummary=racks.summary();
+    auto report=j.e->NewStringUTF(rackSummary.c_str());
+    if(!j.ok() || !report)return;
+    const bool queued=j.e->CallStaticBooleanMethod(helper,save,app,label,buffer,report);
+    if(j.ok()){
+        status=queued?"":"Export already queued";
+        if(queued && !rackSummary.empty()) real::LogToConsole("%s.",rackSummary.c_str());
+    }
 }
 
 void refreshSongs() {

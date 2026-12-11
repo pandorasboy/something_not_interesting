@@ -48,21 +48,22 @@ static void libraryTest(const std::vector<uint8_t>& bytes) {
 
 static void exportTest() {
     const int width=4,height=16;
-    std::vector<uint16_t> tiles(width*height,0);
-    const auto background=[&](int x,int y){return tiles[y*width+x];};
+    std::vector<music_export::Tile> tiles(width*height);
+    const auto readTile=[&](int x,int y){return tiles[y*width+x];};
     std::vector<uint8_t> bytes;
     std::string error;
-    tiles[1]=4632; // A rack is never exported, even in the background slot.
-    assert(!music_export::hasSheets(width,height,background));
-    assert(!music_export::encode(width,height,100,background,bytes,error) && bytes.empty());
+    music_export::RackCounts racks;
+    tiles[1].background=4632; // Rack settings come from a real foreground rack.
+    assert(!music_export::hasSheets(width,height,readTile));
+    assert(!music_export::encode(width,height,100,readTile,bytes,error,racks) && bytes.empty());
 
-    tiles[2]=itemId(12);
-    tiles[13*width+3]=itemId(2);
-    tiles[14*width+2]=itemId(13);
-    tiles[15*width+1]=itemId(7);
-    tiles[15*width+3]=9999;
-    assert(music_export::hasSheets(width,height,background));
-    assert(music_export::encode(width,height,music_export::tempo(.1f),background,bytes,error));
+    tiles[2].background=itemId(12);
+    tiles[13*width+3].background=itemId(2);
+    tiles[14*width+2].background=itemId(13);
+    tiles[15*width+1].background=itemId(7);
+    tiles[15*width+3].background=9999;
+    assert(music_export::hasSheets(width,height,readTile));
+    assert(music_export::encode(width,height,music_export::tempo(.1f),readTile,bytes,error,racks));
     Song result;
     assert(parse(bytes,result,error));
     assert(result.bpm==150 && result.width==7 && result.first==2 && result.last==6);
@@ -76,15 +77,70 @@ static void exportTest() {
     assert((order==std::vector<int>{2,3,4,5,6,2,3,4,5,6}));
 
     assert(music_export::tempo(.15f)==100 && music_export::tempo(0.f)==100);
-    const auto lastTile=[](int x,int y){return x==255&&y==255 ? itemId(1) : 0;};
+    const auto lastTile=[](int x,int y){return music_export::Tile{x==255&&y==255 ? itemId(1) : 0};};
     assert(music_export::hasSheets(256,256,lastTile));
-    assert(!music_export::encode(256,256,100,lastTile,bytes,error));
+    assert(!music_export::encode(256,256,100,lastTile,bytes,error,racks));
     assert(bytes.empty() && error=="World sheet exceeds the GMSF column limit");
-    assert(!music_export::hasSheets(0,16,background));
+    assert(!music_export::hasSheets(0,16,readTile));
+}
+
+static void rackExportTest() {
+    const int width=4,height=16;
+    std::vector<music_export::Tile> tiles(width*height);
+    const auto readTile=[&](int x,int y){return tiles[y*width+x];};
+    const std::string full="PB- Bb# Sgb DG- Tc#";
+    const std::string single="FAb";
+    const std::string unknown="XG-";
+    const std::string empty;
+    music_export::RackCounts racks;
+    std::vector<uint8_t> bytes;
+    std::string error;
+
+    tiles[0]={0,true};
+    tiles[1]={0,true,&empty,0};
+    tiles[2]={0,true,&unknown,60};
+    assert(!music_export::hasSheets(width,height,readTile));
+    assert(!music_export::encode(width,height,120,readTile,bytes,error,racks));
+    assert(racks.exported==0 && racks.unavailable==2 && racks.unsupported==1);
+
+    tiles[15*width+2]={0,true,&full,65};
+    assert(music_export::hasSheets(width,height,readTile));
+    assert(music_export::encode(width,height,120,readTile,bytes,error,racks));
+    Song song;
+    assert(parse(bytes,song,error));
+    assert(song.bpm==120 && song.first==6 && song.last==6 && song.cells.size()==1);
+    const auto& cell=song.cells.front();
+    assert(cell.x==6 && cell.row==1 && cell.type==15 && cell.rack.volume==65);
+    const int types[]={1,5,11,7,33},rows[]={0,7,9,2,13};
+    for(size_t i=0;i<cell.rack.slots.size();++i) {
+        assert(cell.rack.slots[i].type==types[i] && cell.rack.slots[i].row==rows[i]);
+    }
+
+    tiles[0]={itemId(8),true,&single,0};
+    tiles[3]={itemId(1),true,&full,65};
+    tiles[width]={itemId(12),true,&full,65};
+    tiles[width+1]={itemId(13),false};
+    assert(music_export::encode(width,height,120,readTile,bytes,error,racks));
+    assert(racks.exported==2 && racks.unavailable==1 && racks.unsupported==1 && racks.overlaps==2);
+    assert(parse(bytes,song,error));
+    assert(song.cells.size()==5 && song.cells[0].type==15 && song.cells[0].rack.volume==0);
+    assert(song.cells[0].rack.slots[0].type==18 && song.cells[0].rack.slots[0].row==1);
+    assert(song.cells[1].type==1 && song.cells[2].type==12 && song.cells[3].type==13);
+
+    music_export::RackBytes decoded{};
+    assert(!music_export::decodeRack("PB-PB-PB-PB-PB-PB-",100,decoded));
+    assert(!music_export::decodeRack("DA#",100,decoded));
+    assert(!music_export::decodeRack("PB",100,decoded));
+    assert(!music_export::decodeRack("PB-",101,decoded));
+    assert(!music_export::decodeRack("PB-",-1,decoded));
+    assert(!music_export::decodeRack(std::string(65,' '),50,decoded));
+    assert(music_export::decodeRack("  VB-  LB-  EB-  GB-  FB-  ",100,decoded));
+    assert((decoded==music_export::RackBytes{23,0,26,0,29,0,20,0,16,0,100}));
 }
 
 int main(int argc,char** argv) {
     exportTest();
+    rackExportTest();
     Song s; std::string error; auto b=fixture(); assert(parse(b,s,error));
     assert(s.columnMs()==100 && s.columns[1].size()==2 && s.columns[2].size()==2);
     assert(s.columns[2][0].volume==70 && samplePath(s.columns[2][0])=="audio/notes/piano_1.wav");

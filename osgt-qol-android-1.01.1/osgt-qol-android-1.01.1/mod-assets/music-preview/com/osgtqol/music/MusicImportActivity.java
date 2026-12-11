@@ -53,13 +53,14 @@ public final class MusicImportActivity extends Fragment {
         });
         installed=true;
     }
-    public static boolean exportSong(Context context,String world,byte[] bytes) {
+    public static boolean exportSong(Context context,String world,byte[] bytes,String rackReport) {
         if(!EXPORTING.compareAndSet(false,true)) return false;
         Context app=context.getApplicationContext();
         IMPORTS.execute(() -> {
             String message;
             try {
                 message="Exported "+MusicExport.save(app,world,bytes);
+                if(!rackReport.isEmpty())message+="\n"+rackReport;
             } catch(IOException|RuntimeException error) {
                 message="Music export failed: "+error.getMessage();
             } finally {

@@ -14,12 +14,16 @@ There is only one deliverable, libosgtqol.so. The Android document-picker helper
 
 Import a .GMSF or ZIP from the start menu Options, then enter a world and type /music. Playback and sheet preview are independent and local-only. The picker reports each import result. ZIPs support nested folders, up to 128 entries and a 24 MiB archive. Unsafe paths and corrupt entries are rejected. Conflicting filenames receive a numbered suffix. In `/music`, select a song and confirm **Delete selected song** to remove it from private app storage.
 
-In a world with placed music sheets, **Export .GMSF** appears in the same
-`/music` panel. It saves the world's ordinary sheet blocks and repeat markers
-to **Downloads** on Android 10 and later, or the game's external Downloads
-folder on earlier versions. The export preserves staff positions and uses the
-current world tempo when available. Audio racks and virtual preview tiles are
-excluded. Export reads the local map and sends no packets.
+In a world with placed music sheets or an exportable Audio Rack, **Export .GMSF**
+appears in the same `/music` panel. It saves ordinary sheets, repeat markers,
+and locally loaded Audio Rack notes and volume to **Downloads** on Android 10
+and later, or the game's external Downloads folder on earlier versions.
+The export preserves staff positions and uses the current world tempo when
+available. GMSF holds one item per cell, so an existing note sheet or repeat
+marker takes priority over an overlapping rack. A rack can occupy a cell with
+a blank sheet. The export reports racks with missing, unsupported, or
+overlapping settings. It reads the local world map, excludes virtual preview
+tiles, and sends no packets.
 
 With **Show sheets** enabled, wrench a preview-only Audio Rack to inspect and edit its five local note slots and volume. The Repeat Start and Repeat End forms show the imported staff row. Preview blocks use the corresponding 4.03 atlas at 136/255 alpha. Real foreground blocks and placed repeat gears retain priority.
 
