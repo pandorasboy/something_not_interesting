@@ -53,7 +53,19 @@ def execute(image,root,raw,seed,args,regions,read,write,imm,plts,cast_count):
     extra={}
     for at,v in sorted(imm.items()):
         assert image.immutable(at,1)==bytes([v]);extra[bias+at]=bytes([v])
-    assert len(closure)<=32
+    if root==0x117bc70:
+        # The wrapper executes the union of both verified child closures
+        # and its generic renderer update; only these exact bindings fit.
+        permitted={0x997aa0:0xff092c,0x97eec0:0x117bc9c,0x99f0d0:0x117bfcc,
+            0x948a40:0xb2cf54,0x99a400:0xa6b5c8,0x965e10:0xa6d470,
+            0x9525b0:0x117d6bc,0x99b970:0x1776dd0,0x9a1d60:0xdedb3c,
+            0x957f40:0xb2cfa8,0x99d4c0:0xa55e6c,0x966850:0xbe8824,
+            0x9252e0:0xb330cc,0x9725f0:0x117d430,0x934a40:0x117d59c,
+            0x93d4c0:0xa046c4,0x97c710:0x10e3d10}
+        assert all(permitted.get(k)==v for k,v in plts.items())
+        assert set(closure)==set(plts)|set(plts.values())|{0x1778ccc}
+        assert len(closure)<=35
+    else:assert len(closure)<=32
     u,trace,fpsr,reads,writes,immutable,tls,slot_reads=mc.execute(root,raw,seed,args,regions,read,read,write,write,extra,closure,slots,qargs={})
     assert immutable==sorted(imm.items()) and tls==list(range(0x28,0x30))
     bodies={root:raw,**closure}
