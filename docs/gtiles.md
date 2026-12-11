@@ -1,7 +1,7 @@
 # Generating a .gtiles layout
 
-4.03 reads GTIL v1 through v4. The generator and the 4.03 exporter write v1.
-The 5.62 exporter writes v4 with item identities and optional source sprites. A layout
+4.03 reads GTIL v1 through v5. The generator writes v1 and the 4.03 exporter
+writes v5. The 5.62 exporter writes v4 with item identities and optional source sprites. A layout
 describes what to preview at each coordinate. Import it through **/tiles → Import**
 and select it to overlay the layout starting at the world's top-left corner.
 
@@ -46,11 +46,12 @@ Integers use little endian. Cell order is row-major from the top-left.
 
 | Section | Fields |
 | --- | --- |
-| 16-byte header | ASCII `GTIL`, version u8 (1–4), reserved u8 (0), width u16, height u16, name length u16, display stack count u32 |
+| 16-byte header | ASCII `GTIL`, version u8 (1–5), reserved u8 (0), width u16, height u16, name length u16, display stack count u32 |
 | Name | 1–64 ASCII bytes, letters, digits, spaces, hyphens and underscores |
 | Each 28-byte cell | Foreground u16, background u16, flags u16, foreground visual u16, background visual u16, extra tag u8, display kind u8, four displayed item IDs u32 each |
 | Each 8-byte display stack | Linear cell index u32, item ID u16, quantity u16 |
-| v2–v4 identity table | Count u32, followed by that many records of item ID u16, item type u16, and display name hash u32 |
+| v2–v5 identity table | Count u32, followed by that many records of item ID u16, item type u16, and display name hash u32 |
+| V5 identity extension | Each identity also has a texture-name fingerprint u32, file checksum u32, frame columns u16, frame rows u16, frame width u16 and frame height u16 |
 | v3 and v4 sprite table | Count u16 (0–1,024), then item ID u16 and 4,096 RGBA bytes per entry |
 
 Each dimension is 1–256 cells. Display kind is 0 for none, 1 for a single
@@ -73,3 +74,9 @@ animation are outside the sprite table.
 V4 uses catalog-grid crops and includes clothing icon atlases. V3 placements
 and slot records still import. The preview skips V3's embedded sprites because
 earlier exporters could crop unrelated cells from an atlas.
+
+4.03 replays a saved visual only when the V5 texture and frame grid match
+the loaded atlas. If they do not match, it crops the item's base 32px cell
+directly from the atlas. Earlier layouts use base cells or their verified
+portable art. A layout captures placement and selected appearance data.
+Special native effects and tile-specific state can differ in the preview.

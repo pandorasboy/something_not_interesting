@@ -86,6 +86,10 @@ REGISTER_GAME_FUNCTION(MusicTileSheet, "_ZN16TileSheetManager16GetTileSheetByIDE
 // The native CL_Vec2f is passed indirectly because its copy constructor is nontrivial.
 REGISTER_GAME_FUNCTION(TileLayoutGuiItem, "_Z13RenderGUIItemP8ItemInfo7CL_Vec2IfEfj13eItemBoxColorij10eAlignment",
                        void, const ItemInfo*, const CL_Vec2f*, float, uint32_t, int, int, uint32_t, eAlignment);
+// Both the rectangle and scale are passed indirectly by the stock ARM64 ABI.
+REGISTER_GAME_FUNCTION(TileArtBlitSection, "_ZN11SurfaceAnim20BlitArbitrarySectionEff8CL_Rectf7CL_Vec2IfE10eAlignmentjbbP13RenderBatcher",
+                       void, SurfaceAnim*, float, float, const Rectf*, const CL_Vec2f*, eAlignment,
+                       uint32_t, bool, bool, void*);
 REGISTER_GAME_FUNCTION(TileArtLoad, "_ZN11SurfaceAnim18LoadFileFromMemoryEPhi", bool, SurfaceAnim*, uint8_t*, int);
 REGISTER_GAME_FUNCTION(TileArtDestroy, "_ZN11SurfaceAnimD1Ev", void, SurfaceAnim*);
 REGISTER_GAME_FUNCTION(TileArtSetSmoothing, "_ZN7Surface12SetSmoothingEb", void, SurfaceAnim*, bool);
@@ -96,6 +100,31 @@ REGISTER_GAME_FUNCTION(TextManagerAddTextByTile,
 REGISTER_GAME_FUNCTION(NetAvatarProcessTileWeAreDirectlyOver, "_ZN9NetAvatar28ProcessTileWeAreDirectlyOverEv", void,
                        void*);
 REGISTER_GAME_GLOBAL_VAR(g_fireBatcher, "g_fireBatcher", void*);
+tile_layout::NativeAtlas tiles_android::nativeAtlas(uint16_t id,const ItemInfo& item,SurfaceAnim** output)
+{
+    if (output) *output=nullptr;
+    if (!real::MusicTileSheetManager || !real::MusicTileSheet || item.m_fileName.empty()) return {};
+    auto* manager=real::MusicTileSheetManager();
+    if (!manager) return {};
+    const auto& catalog=real::GetApp()->GetItemInfoManager()->m_itemInfo;
+    const auto& backing=catalog[id&~1u]; // The native atlas loader uses the even ID.
+    auto* atlas=real::MusicTileSheet(manager,id,false);
+    if (!atlas || atlas->m_texture==0xffff) return {};
+    auto* defaultAtlas=real::MusicTileSheet(manager,0,false);
+    if (backing.m_fileName!="tiles_page1.rttex" &&
+        (atlas==defaultAtlas || atlas->m_textureLoaded.find("tiles_page1.rttex")!=std::string::npos)) return {};
+    const int columns=atlas->GetFramesX(),rows=atlas->GetFramesY();
+    const float width=atlas->GetFrameWidth(),height=atlas->GetFrameHeight();
+    if (columns<=0 || columns>65535 || rows<=0 || rows>65535 ||
+        !std::isfinite(width) || width<1.f || width>65535.f ||
+        !std::isfinite(height) || height<1.f || height>65535.f) return {};
+    if (output) *output=atlas;
+    const auto fileHash=tile_layout::itemNameHash(atlas->m_textureLoaded,tile_layout::itemNameHash(backing.m_fileName));
+    return {fileHash,backing.m_checksumOfFile,
+            static_cast<uint16_t>(columns),static_cast<uint16_t>(rows),
+            static_cast<uint16_t>(width),static_cast<uint16_t>(height)};
+}
+
 static std::vector<std::string> displayNames;
 static uint32_t vanillaWeatherBound = 16;
 class CustomizedTitleScreen : public patch::BasePatch
@@ -1393,6 +1422,7 @@ class Buildomatica : public patch::BasePatch
         RESOLVE_SYMBOL(MusicTileSheetManager);
         RESOLVE_SYMBOL(MusicTileSheet);
         RESOLVE_SYMBOL(TileLayoutGuiItem);
+        RESOLVE_SYMBOL(TileArtBlitSection);
         RESOLVE_SYMBOL(TileArtLoad);
         RESOLVE_SYMBOL(TileArtDestroy);
         RESOLVE_SYMBOL(TileArtSetSmoothing);
@@ -1975,38 +2005,38 @@ class Buildomatica : public patch::BasePatch
         auto itemAtlas=[&](uint32_t id,bool icon=false) -> SurfaceAnim* {
             if (!localItem(id)) return nullptr;
             const auto& item=info->m_itemInfo[id];
-            if (item.m_fileName.empty()) return nullptr;
-            auto* atlas=real::MusicTileSheet(manager,static_cast<uint16_t>(id),icon);
-            if (!readyAtlas(atlas)) return nullptr;
-            // LoadTileSheetByID substitutes page 1 when the named texture is missing.
-            // Its unrelated cells must never be interpreted as this item's frames.
-            if (atlas==emptyAtlas) {
-                const auto& file=info->m_itemInfo[id&~1u].m_fileName;
-                if (file!="tiles_page1.rttex" ||
-                    (!item.m_frameX && !item.m_frameY && id!=198 && id!=199)) return nullptr;
+            SurfaceAnim* atlas=nullptr;
+            if (!tiles_android::nativeAtlas(id,item,&atlas).valid()) return nullptr;
+            if (icon) {
+                auto* iconSheet=real::MusicTileSheet(manager,static_cast<uint16_t>(id),true);
+                if (readyAtlas(iconSheet) && iconSheet!=emptyAtlas) return iconSheet;
             }
-            if (!atlas->m_textureLoaded.empty() && atlas->m_textureLoaded.find("tiles_page1.rttex")!=std::string::npos &&
-                info->m_itemInfo[id&~1u].m_fileName!="tiles_page1.rttex") return nullptr;
             return atlas;
         };
         auto sprite=[&](uint32_t id,uint16_t visual,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip,bool icon=false) {
-            auto* atlas=itemAtlas(id,icon);
-            if (!atlas) return false;
+            if (!localItem(id)) return false;
             const auto& item=info->m_itemInfo[id];
-            int frameX=item.m_frameX,frameY=item.m_frameY;
-            if (!layout.hasIdentities && visual!=tile_layout::unsetVisual &&
-                (visual || (!frameX && !frameY)) && visual/atlas->GetFramesX()<atlas->GetFramesY()) {
-                frameX=visual%atlas->GetFramesX();
-                frameY=visual/atlas->GetFramesX();
+            SurfaceAnim* atlas=nullptr;
+            tile_layout::NativeAtlas current{};
+            if (icon) atlas=itemAtlas(id,true);
+            else current=tiles_android::nativeAtlas(id,item,&atlas);
+            if (!readyAtlas(atlas)) return false;
+            const auto frameX=item.m_frameX,frameY=item.m_frameY;
+            const auto* source=layout.nativeVisuals?tile_layout::findIdentity(layout,id):nullptr;
+            if (source && (visual || (!frameX && !frameY)) &&
+                tile_layout::capturedFrameMatches(visual,source->atlas,current)) {
+                atlas->BlitScaledAnim(point.x,point.y,visual%current.columns,visual/current.columns,
+                    &scale,ALIGNMENT_UPPER_LEFT,color,0.f,CL_Vec2f(0.f,0.f),flip,false,real::g_globalBatcher);
+                return true;
             }
-            if (frameX>=atlas->GetFramesX() || frameY>=atlas->GetFramesY()) return false;
-            if (icon) {
-                if (atlas->GetFrameWidth()<=0.f || atlas->GetFrameHeight()<=0.f) return false;
-                scale.x*=32.f/atlas->GetFrameWidth();
-                scale.y*=32.f/atlas->GetFrameHeight();
-            }
-            atlas->BlitScaledAnim(point.x,point.y,frameX,frameY,&scale,ALIGNMENT_UPPER_LEFT,
-                                 color,0.f,CL_Vec2f(0.f,0.f),flip,false,real::g_globalBatcher);
+            if (!real::TileArtBlitSection || !tile_layout::catalogCellFits(frameX,frameY,atlas->GetWidth(),atlas->GetHeight()))
+                return false;
+            // Catalog coordinates identify pixels in a 32px grid, even
+            // when the runtime configures larger animation frames.
+            const float x=frameX*32.f,y=frameY*32.f;
+            const Rectf section(x,y,x+32.f,y+32.f);
+            real::TileArtBlitSection(atlas,point.x,point.y,&section,&scale,ALIGNMENT_UPPER_LEFT,
+                                   color,flip,false,real::g_globalBatcher);
             return true;
         };
         auto tree=[&](uint16_t id,int x,int y) {
@@ -2076,9 +2106,11 @@ class Buildomatica : public patch::BasePatch
                 const bool flipDiff=localItem(expected.foreground) &&
                     (info->m_itemInfo[expected.foreground].m_flags&1) &&
                     ((expected.flags^actual.flags)&tile_layout::facingLeft);
-                if (!sameForeground || tile_layout::isTree(actual) || flipDiff) {
-                    if (!sprite(expected.foreground,expected.visual,screen,camera.m_vScale,0xffffff88,flip))
-                        sourceSprite(expected.foreground,screen,camera.m_vScale,0xffffff88,flip);
+                const bool appearanceDiff=(expected.flags^actual.flags)&(tile_layout::paintFlags|tile_layout::toggled);
+                if (!sameForeground || tile_layout::isTree(actual) || flipDiff || appearanceDiff) {
+                    const auto tint=tile_layout::paintTint(expected.flags,0x88);
+                    if (!sprite(expected.foreground,expected.visual,screen,camera.m_vScale,tint,flip))
+                        sourceSprite(expected.foreground,screen,camera.m_vScale,tint,flip);
                 }
 
                 // Accept slot data only for its source catalog's display type.

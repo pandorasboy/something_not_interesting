@@ -4,7 +4,7 @@ This repository contains the modified native source and build inputs. Unchanged 
 
 ## Installation
 
-1. Download the [4.03 tile-layout build](../../raw/android-4.03-tiles-catalog/libosgtqol.so) or build it locally.
+1. Download the [4.03 tile-layout build](../../raw/android-4.03-tiles-native/libosgtqol.so) or build it locally.
 2. Select the original Growtopia 4.03 ARM64 APK and libosgtqol.so in [GrowSlopPatcher](https://github.com/cernodile/GrowSlopPatcher), patch, then install the resulting APK.
 
 There is only one deliverable, libosgtqol.so. The Android document-picker helper is compiled to DEX at build time and embedded in the ELF; it is loaded by the native library at runtime. No extra APK files, manifest changes, additional native libraries or custom patcher are required.
@@ -20,7 +20,8 @@ Each row has a **Delete** button. The confirmation shows the whole filename
 and removes its saved copy from the local list.
 
 The file records every tile coordinate, foreground and background items, tile
-flags, visual indices, and extra type tags. It preserves the item on 4.03 Display
+flags, visual indices, and extra type tags. A 4.03 export also records the
+texture and frame grid that produced each saved visual. It preserves the item on 4.03 Display
 Blocks, the four item slots on Display Shelves, and locally rendered stacks and
 quantities inside Display Boxes and Transmatter Fields. Other tile-specific
 configuration is represented by its extra type only.

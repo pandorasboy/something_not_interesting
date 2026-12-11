@@ -2,6 +2,8 @@
 #include "tile_layout.hpp"
 
 class World;
+class SurfaceAnim;
+struct ItemInfo;
 struct Tile;
 
 namespace tiles_android {
@@ -12,6 +14,7 @@ extern const World* activeWorld;
 extern uint64_t generation;
 extern std::string status;
 tile_layout::Cell capture(const Tile& tile);
+tile_layout::NativeAtlas nativeAtlas(uint16_t id,const ItemInfo& item,SurfaceAnim** atlas=nullptr);
 bool displayObjects(const World& world,std::vector<tile_layout::DisplayObject>& objects);
 bool openPicker();
 bool exportWorld(const World* world);

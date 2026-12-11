@@ -23,6 +23,9 @@ constexpr uint16_t errorEmpty = 0xffff;
 constexpr uint16_t backgroundAppearance = 0x0100;
 constexpr size_t maxIdentities = errorEmpty - 1;
 constexpr size_t identitySize = 8;
+constexpr size_t nativeIdentitySize = identitySize + 16;
+constexpr uint16_t paintFlags = 0xe000;
+constexpr uint16_t toggled = 0x40;
 constexpr size_t maxFileV2 = maxFileV1 + 4 + maxIdentities * identitySize;
 constexpr size_t spriteEdge = 32;
 constexpr size_t spriteBytes = spriteEdge * spriteEdge * 4;
@@ -57,13 +60,46 @@ inline auto objectsAt(const std::vector<DisplayObject>& objects,uint32_t cell) {
                           std::lower_bound(objects.begin(),objects.end(),DisplayObject{cell+1,0,0}));
 }
 
+struct NativeAtlas {
+    uint32_t filenameHash = 0;
+    uint32_t fileChecksum = 0;
+    uint16_t columns = 0, rows = 0;
+    uint16_t frameWidth = 0, frameHeight = 0;
+
+    bool valid() const {
+        return columns && rows && frameWidth && frameHeight;
+    }
+    bool operator==(const NativeAtlas& other) const {
+        return std::tie(filenameHash,fileChecksum,columns,rows,frameWidth,frameHeight)==
+               std::tie(other.filenameHash,other.fileChecksum,other.columns,other.rows,other.frameWidth,other.frameHeight);
+    }
+};
+
 struct ItemIdentity {
     uint16_t id, type;
     uint32_t nameHash;
+    NativeAtlas atlas{};
 };
 
-inline uint32_t itemNameHash(const std::string& name) {
-    uint32_t hash = 2166136261u;
+inline bool capturedFrameMatches(uint16_t visual,const NativeAtlas& source,const NativeAtlas& live) {
+    return visual!=unsetVisual && source.valid() && source==live &&
+           visual/static_cast<uint32_t>(live.columns)<live.rows;
+}
+
+inline bool catalogCellFits(uint8_t x,uint8_t y,int width,int height) {
+    return (static_cast<int>(x)+1)*32<=width && (static_cast<int>(y)+1)*32<=height;
+}
+
+inline uint32_t paintTint(uint16_t flags,uint8_t alpha) {
+    const auto paint=flags&paintFlags;
+    if (!paint)return 0xffffff00u|alpha;
+    if (paint==paintFlags)return 0x3c3c3c00u|alpha;
+    return (paint&0x8000?0xff000000u:0x3c000000u) |
+           (paint&0x4000?0x00ff0000u:0x003c0000u) |
+           (paint&0x2000?0x0000ff00u:0x00003c00u) | alpha;
+}
+
+inline uint32_t itemNameHash(const std::string& name,uint32_t hash=2166136261u) {
     for (unsigned char c : name) hash = (hash ^ c) * 16777619u;
     return hash;
 }
@@ -82,6 +118,7 @@ struct Layout {
     std::vector<ItemIdentity> identities;
     bool hasSourceArt = false;
     bool legacySourceArt = false;
+    bool nativeVisuals = false;
     std::vector<Sprite> sprites;
 };
 
@@ -113,8 +150,11 @@ inline std::vector<uint8_t> encode(const Layout& layout) {
     if (layout.sprites.size() > maxSprites || (layout.hasSourceArt && !layout.hasIdentities) ||
         (!layout.hasSourceArt && !layout.sprites.empty()))
         return {};
+    if (layout.nativeVisuals && (!layout.hasIdentities || layout.hasSourceArt)) return {};
     const auto name = safeName(layout.name);
-    std::vector<uint8_t> bytes{'G','T','I','L',static_cast<uint8_t>(layout.hasSourceArt ? (layout.legacySourceArt ? 3 : 4) : layout.hasIdentities ? 2 : 1),0};
+    const uint8_t version=layout.nativeVisuals ? 5 : layout.hasSourceArt ? (layout.legacySourceArt ? 3 : 4) :
+        layout.hasIdentities ? 2 : 1;
+    std::vector<uint8_t> bytes{'G','T','I','L',version,0};
     bytes.reserve(headerSize + name.size() + cellSize * layout.cells.size() + objectSize * layout.objects.size());
     auto put = [&](uint32_t value, int size) {
         for (int i=0; i<size; ++i) {
@@ -140,6 +180,11 @@ inline std::vector<uint8_t> encode(const Layout& layout) {
         for (const auto& item : layout.identities) {
             if (item.id<=previous || item.id==errorEmpty) return {};
             put(item.id,2); put(item.type,2); put(item.nameHash,4);
+            if (layout.nativeVisuals) {
+                put(item.atlas.filenameHash,4); put(item.atlas.fileChecksum,4);
+                put(item.atlas.columns,2); put(item.atlas.rows,2);
+                put(item.atlas.frameWidth,2); put(item.atlas.frameHeight,2);
+            }
             previous=item.id;
         }
     }
@@ -160,7 +205,7 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
     constexpr std::array<uint8_t,4> signature{{'G','T','I','L'}};
     if (bytes.size()<headerSize || bytes.size()>maxFile ||
         !std::equal(signature.begin(),signature.end(),bytes.begin()) ||
-        (bytes[4]<1 || bytes[4]>4) || bytes[5]!=0) return false;
+        (bytes[4]<1 || bytes[4]>5) || bytes[5]!=0) return false;
     size_t pos=6;
     auto get = [&](int size) {
         uint32_t value=0;
@@ -168,7 +213,8 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
         return value;
     };
     Layout result;
-    const bool hasSprites=result.hasSourceArt=bytes[4]>=3;
+    const bool hasSprites=result.hasSourceArt=bytes[4]==3 || bytes[4]==4;
+    result.nativeVisuals=bytes[4]==5;
     result.legacySourceArt=bytes[4]==3;
     result.hasIdentities=bytes[4]>=2;
     result.width=get(2); result.height=get(2);
@@ -206,16 +252,23 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
     std::sort(result.objects.begin(),result.objects.end());
     if (result.hasIdentities) {
         const auto identityCount=get(4);
-        const auto identityEnd=pos+identityCount*identitySize;
-        if (identityCount>maxIdentities ||
-            (hasSprites ? bytes.size()<identityEnd+2 : bytes.size()!=identityEnd)) return false;
+        if (identityCount>maxIdentities) return false;
+        const auto identityEnd=pos+identityCount*(result.nativeVisuals?nativeIdentitySize:identitySize);
+        if (hasSprites ? bytes.size()<identityEnd+2 : bytes.size()!=identityEnd) return false;
         result.identities.reserve(identityCount);
         uint16_t previous=0;
         for (uint32_t i=0; i<identityCount; ++i) {
             const auto id=static_cast<uint16_t>(get(2)),type=static_cast<uint16_t>(get(2));
             const auto hash=get(4);
             if (id<=previous || id==errorEmpty) return false;
-            result.identities.push_back({id,type,hash});
+            ItemIdentity identity{id,type,hash};
+            if (result.nativeVisuals) {
+                identity.atlas.filenameHash=get(4);
+                identity.atlas.fileChecksum=get(4);
+                identity.atlas.columns=get(2); identity.atlas.rows=get(2);
+                identity.atlas.frameWidth=get(2); identity.atlas.frameHeight=get(2);
+            }
+            result.identities.push_back(identity);
             previous=id;
         }
     }

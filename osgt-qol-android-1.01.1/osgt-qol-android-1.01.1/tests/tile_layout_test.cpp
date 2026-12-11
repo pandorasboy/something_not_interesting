@@ -196,6 +196,39 @@ int main(int argc,char** argv) {
     assert(music_library::list(folder,".gtiles").empty());
     assert(unlink(song.c_str())==0 && unlink(link.c_str())==0 && rmdir(folder.c_str())==0);
 
+    // Equal linear indices in different atlas grids need not identify the
+    // same pixels. Include different source worlds and reject grid, image,
+    // and checksum mismatches independently.
+    const NativeAtlas regular{100,200,16,16,32,32};
+    const NativeAtlas wide{100,200,8,16,64,32};
+    const NativeAtlas updated{100,201,16,16,32,32};
+    const NativeAtlas replaced{101,200,16,16,32,32};
+    assert(capturedFrameMatches(37,regular,regular));
+    assert(!capturedFrameMatches(37,regular,wide));
+    assert(!capturedFrameMatches(37,regular,updated));
+    assert(!capturedFrameMatches(37,regular,replaced));
+    assert(!capturedFrameMatches(256,regular,regular));
+    assert(!capturedFrameMatches(unsetVisual,regular,regular));
+    assert(catalogCellFits(15,15,512,512) && !catalogCellFits(16,15,512,512));
+    assert(catalogCellFits(31,31,1024,1024) && !catalogCellFits(31,32,1024,1024));
+    assert(paintTint(0,0x88)==0xffffff88u);
+    assert(paintTint(0x2000,0x88)==0x3c3cff88u);
+    assert(paintTint(paintFlags,0x88)==0x3c3c3c88u);
+
+    auto native=world;
+    native.hasIdentities=true;
+    native.nativeVisuals=true;
+    native.identities={{2,17,itemNameHash("Fixture"),regular},{83,displayShelfType,itemNameHash("Fixture"),wide}};
+    auto nativeBytes=encode(native);
+    Layout nativeCopy;
+    assert(nativeBytes[4]==5 && decode(nativeBytes,nativeCopy));
+    assert(nativeCopy.nativeVisuals && !nativeCopy.hasSourceArt);
+    assert(findIdentity(nativeCopy,2)->atlas==regular && findIdentity(nativeCopy,83)->atlas==wide);
+    assert(nativeCopy.cells[0].items==world.cells[0].items && nativeCopy.cells[0].visual==world.cells[0].visual);
+    assert(nativeCopy.cells[0].backgroundVisual==world.cells[0].backgroundVisual);
+    nativeBytes.pop_back();
+    assert(!decode(nativeBytes,nativeCopy));
+
     auto actual=copy.cells[0];
     assert(foregroundMatches(copy.cells[0],actual) && backgroundMatches(copy.cells[0],actual));
     actual.items[3]=23;

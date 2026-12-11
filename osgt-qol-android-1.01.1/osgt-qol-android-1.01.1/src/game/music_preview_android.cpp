@@ -589,8 +589,30 @@ bool exportWorld(const World* world) {
     snapshot.width=map->m_sizeX;
     snapshot.height=map->m_sizeY;
     snapshot.cells.reserve(map->m_tiles.size());
-    for(const auto& tile:map->m_tiles) snapshot.cells.push_back(capture(tile));
+    std::set<uint16_t> ids;
+    auto remember=[&ids](uint32_t id) {
+        if(id && id<tile_layout::errorEmpty)ids.insert(static_cast<uint16_t>(id));
+    };
+    for(const auto& tile:map->m_tiles) {
+        const auto cell=capture(tile);
+        remember(cell.foreground);
+        remember(cell.background);
+        for(const auto id:cell.items)remember(id);
+        snapshot.cells.push_back(cell);
+    }
     if(!displayObjects(*world,snapshot.objects)) {status="Too many displayed stacks to export";return false;}
+    for(const auto& object:snapshot.objects)remember(object.item);
+    snapshot.hasIdentities=true;
+    snapshot.nativeVisuals=true;
+    const auto& catalog=real::GetApp()->GetItemInfoManager()->m_itemInfo;
+    snapshot.identities.reserve(ids.size());
+    for(const auto id:ids) {
+        if(id>=catalog.size())continue;
+        const auto& item=catalog[id];
+        if(item.m_itemID!=id || !tile_layout::realItemName(item.m_displayName))continue;
+        snapshot.identities.push_back({id,static_cast<uint16_t>(item.m_type),
+            tile_layout::itemNameHash(item.m_displayName),nativeAtlas(id,item)});
+    }
     const auto bytes=tile_layout::encode(snapshot);
     status="Could not queue export";
     music_android::Jni j;
