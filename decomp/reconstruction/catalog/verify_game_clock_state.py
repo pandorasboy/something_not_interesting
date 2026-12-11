@@ -38,8 +38,13 @@ import renderer_math as rm
 import mechanical_dove as md
 import world_list_removal as wl
 import entity_list_reorder as el
+import mystical_state as ms
 
 PINS={
+ "mystical-state":(ms,"MysticalStateModel::",3,
+    "ea998f14ed1b12488e3324a5e10c8211bd96d97ac957c571ca5832f7e307aba4",
+    "3d0fa3b977ced7d38211f1ee76cf42c7973950a6f4d9341d2fa99fdf63689911",
+    "4cdbb384d5a4b792fffac3bcf4f2af37384582fc6a4db4312ba1100b4185c99e"),
  "entity-list-reorder":(el,"EntityListReorderModel::",5,
     "e8ece89506d9421e8e757600e7a857eb1f6b5d9fbcd839ac8d62b8bc5220f537",
     "395b0576afbbdef8d5e4a54641a6c955b45df7b21aedc999c4240a271be79bd6",
@@ -167,7 +172,7 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal","entity-list-reorder")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal","entity-list-reorder","mystical-state")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
@@ -271,6 +276,11 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                     else:assert len(events)==1
                 assert e["fde_dependencies"]==expected
             if e.get("immutable") and not (kind=="short-fp" and op==0):uses_immutable=True
+            if kind=="mystical-state":
+                assert e["metadata"]==json.loads(json.dumps(ms.receiver_proof(image)))
+                objects.add("exact_concrete_MysticalBow_State_public_zero_offset_AvROState_RTTI")
+                if op==2:objects.add("existing_signed_key_two_node_bucket_no_insertion_or_destruction")
+                if op==2 and e["bias"]+0x1dfad80 in e["reads"]:objects.add("synthetic_nonzero_uninvoked_pthread_create_selector_atomic_retain")
             if kind=="renderer-vectors-final":
                 for metadata in e["metadata"]:
                     assert metadata==json.loads(json.dumps(binding["receiver"]))
