@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `f0cea5c8159e53ebf6c3388099a88375fe69c64ef53a47d7d3d3d8ef18c579fb` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-10 09:47:35 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 114 failed at final fixture-profile export (all proof gates reached export); corrected in cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f, catalog 115 run 48761440792 pending, regression 48761440791 passed. Independently verified 13 renderer + three nested-primary roots awaiting that promotion; ten new game mutation/storage semantic roots / 320 cases verified and pinned for consolidation. Projected 23,484 / 48,120 (48.80%), 17,033 machine lifts, 13,681 semantics. |
+| Pending integration or verification | Catalog 114 failed at final fixture-profile export (all proof gates reached export); corrected in cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f, catalog 115 run 48761440792 pending, regression 48761440791 passed. Independently verified 13 renderer + three nested-primary roots awaiting that promotion; ten new game mutation/storage semantic roots / 320 cases verified and pinned for consolidation. Projected 23,484 / 48,120 (48.80%), 17,033 machine lifts, 13,681 semantics. Catalog 116 [48762669480](https://github.com/pandorasboy/something_not_interesting/actions/runs/48762669480) on `5eea94a1b5853561d9fb6bd36c2094e2e905729b` in progress; regression 48762669557 in progress. |
 
 | Measure | Verified count |
 |---|---:|
@@ -87,7 +87,7 @@ Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actio
 
 | Priority | Target | Next action |
 |---|---|---|
-| Shared clock closure | 24 integrated follow-up roots; three verified pending promotion; four deferred | Catalog 113 verified after corrected schema. Check catalog 114 (48758217805) and regression 48758217803; no duplicate successful native replay workflow needed. Remaining previously inspected renderer methods include ParrotDude (allocation), NoodleBowlHat (vector assignment), CrystalCrown State (virtual tail), plus ProfileManager and OtherWingedAngel. Prioritize exact allocator-free paths or closed typed targets. Inspect remaining shared renderer closures and the four deferred dependencies. |
+| Shared clock closure | 24 integrated follow-up roots; three verified pending promotion; four deferred | Catalog 113 verified after corrected schema. Check catalogs 115/116 (48761440792 / 48762669480); 114 failed on export, corrected. No duplicate successful native replay workflow needed. Remaining previously inspected renderer methods include ParrotDude (allocation), NoodleBowlHat (vector assignment), CrystalCrown State (virtual tail), plus ProfileManager and OtherWingedAngel. Prioritize exact allocator-free paths or closed typed targets. Inspect remaining shared renderer closures and the four deferred dependencies. |
 | Game-specific methods | 21 of the original 29 remain unmodeled | Inspect full local dependencies and exact conditional paths; preserve 15 rejected matrix roots. |
 | Containers | Remaining deque fixtures | 24 correlated range roots and 21 deque semantics integrated. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
@@ -108,7 +108,7 @@ git switch decomp-4.03
 git pull --ff-only origin decomp-4.03
 git rev-parse HEAD
 gh auth status
-gh run view 48755815901 --repo pandorasboy/something_not_interesting
+gh run view 48762669480 --repo pandorasboy/something_not_interesting
 ```
 
 If the working tree has changes or a divergence, preserve them and reconcile rather than discarding or force-pulling. A local authorized ELF is optional for reading documentation and writing code, but required for local native verification. Set its path yourself; do not put the URL or credentials into the repository. Example POSIX shell setup (replace the path):
