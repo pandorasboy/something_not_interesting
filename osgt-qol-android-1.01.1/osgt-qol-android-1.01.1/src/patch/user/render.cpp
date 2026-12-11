@@ -2067,11 +2067,14 @@ class Buildomatica : public patch::BasePatch
             if (!tileArtTextureReady(atlas)) return false;
             const auto frameX=item.m_frameX,frameY=item.m_frameY;
             const auto* source=layout.nativeVisuals?tile_layout::findIdentity(layout,id):nullptr;
-            if (source && (visual || (!frameX && !frameY)) &&
-                tile_layout::capturedFrameMatches(visual,source->atlas,current)) {
-                atlas->BlitScaledAnim(point.x,point.y,visual%current.columns,visual/current.columns,
-                    &scale,ALIGNMENT_UPPER_LEFT,color,0.f,CL_Vec2f(0.f,0.f),flip,false,real::g_globalBatcher);
-                return true;
+            if (source && !icon) {
+                const auto frame=tile_layout::nativeVariantFrame(frameX,frameY,item.m_imageStorage,
+                                                                 visual,source->atlas,current);
+                if (frame!=tile_layout::invalidNativeFrame) {
+                    atlas->BlitScaledAnim(point.x,point.y,frame%current.columns,frame/current.columns,
+                        &scale,ALIGNMENT_UPPER_LEFT,color,0.f,CL_Vec2f(0.f,0.f),flip,false,real::g_globalBatcher);
+                    return true;
+                }
             }
             if (!real::TileArtBlitSection || !tile_layout::catalogCellFits(frameX,frameY,atlas->GetWidth(),atlas->GetHeight()))
                 return false;
@@ -2114,7 +2117,10 @@ class Buildomatica : public patch::BasePatch
                 if (!tile_layout::shouldPreviewBackground(expected,actual)) continue;
                 CL_Vec2f screen;
                 renderer->m_camera.WorldToScreen(&screen,CL_Vec2f(x*32.f,y*32.f));
-                if (!sprite(expected.background,expected.backgroundVisual,screen,camera.m_vScale,0xffffff88,false) &&
+                const auto id=expected.background;
+                const auto variant=localItem(id) && !info->m_itemInfo[id].m_visualEffect
+                    ? expected.backgroundVisual : tile_layout::unsetVisual;
+                if (!sprite(id,variant,screen,camera.m_vScale,0xffffff88,false) &&
                     !sourceSprite(expected.background,screen,camera.m_vScale,0xffffff88,false))
                     reportMissingArt(expected.background);
                 continue;

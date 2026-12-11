@@ -81,9 +81,36 @@ struct ItemIdentity {
     NativeAtlas atlas{};
 };
 
-inline bool capturedFrameMatches(uint16_t visual,const NativeAtlas& source,const NativeAtlas& live) {
-    return visual!=unsetVisual && source.valid() && source==live &&
-           visual/static_cast<uint32_t>(live.columns)<live.rows;
+constexpr uint32_t invalidNativeFrame = 0xffffffffu;
+
+inline uint32_t nativeVariantFrame(uint8_t baseX,uint8_t baseY,uint32_t storage,
+                                   uint16_t variant,const NativeAtlas& source,
+                                   const NativeAtlas& live) {
+    // v5 stores ChooseVisual's relative selector. PickVisualOnTheFly
+    // applies it at the catalog origin using the item's storage mode.
+    if (variant==unsetVisual || !source.valid() || !(source==live) ||
+        baseX>=live.columns || baseY>=live.rows) return invalidNativeFrame;
+
+    uint32_t x=baseX,y=baseY;
+    switch (storage) {
+    case 2:
+    case 5:
+        x+=variant%8;
+        y+=variant/8;
+        break;
+    case 3:
+    case 7:
+    case 8:
+    case 10:
+        x+=variant;
+        break;
+    default:
+        // Modes with runtime state, random variants, or no saved selector
+        // use the catalog artwork in the preview.
+        return invalidNativeFrame;
+    }
+    if (variant>=48 || x>=live.columns || y>=live.rows) return invalidNativeFrame;
+    return y*live.columns+x;
 }
 
 inline bool useCapturedTileFrame(uint16_t type,uint8_t extraTag,int effect) {

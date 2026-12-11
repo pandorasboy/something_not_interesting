@@ -10,7 +10,7 @@
 int main(int argc,char** argv) {
     using namespace tile_layout;
     Layout world;
-    world.name="TRADE";
+    world.name="Layout fixture";
     world.width=4;
     world.height=3;
     world.cells.resize(12);
@@ -25,7 +25,7 @@ int main(int argc,char** argv) {
 
     Layout copy;
     assert(decode(bytes,copy));
-    assert(copy.name=="TRADE" && copy.width==4 && copy.height==3);
+    assert(copy.name=="Layout fixture" && copy.width==4 && copy.height==3);
     assert(copy.cells[0].items==world.cells[0].items && copy.cells[1].items[0]==222);
     assert(copy.cells[0].flags==world.cells[0].flags && copy.cells[0].visual==7 && copy.cells[0].backgroundVisual==2);
     assert(copy.cells[4].display==Display::Unavailable && copy.cells[5].extraTag==255);
@@ -203,12 +203,21 @@ int main(int argc,char** argv) {
     const NativeAtlas wide{100,200,8,16,64,32};
     const NativeAtlas updated{100,201,16,16,32,32};
     const NativeAtlas replaced{101,200,16,16,32,32};
-    assert(capturedFrameMatches(37,regular,regular));
-    assert(!capturedFrameMatches(37,regular,wide));
-    assert(!capturedFrameMatches(37,regular,updated));
-    assert(!capturedFrameMatches(37,regular,replaced));
-    assert(!capturedFrameMatches(256,regular,regular));
-    assert(!capturedFrameMatches(unsetVisual,regular,regular));
+    assert(nativeVariantFrame(4,8,2,0,regular,regular)==132);
+    assert(nativeVariantFrame(4,8,2,37,regular,regular)==201);
+    assert(nativeVariantFrame(4,8,5,37,regular,regular)==201);
+    for (const auto storage : {3,7,8,10})
+        assert(nativeVariantFrame(4,8,storage,3,regular,regular)==135);
+    assert(nativeVariantFrame(0,0,3,0,regular,regular)==0);
+    for (const auto storage : {0,1,4,6,9,11})
+        assert(nativeVariantFrame(4,8,storage,3,regular,regular)==invalidNativeFrame);
+    assert(nativeVariantFrame(4,8,2,37,regular,wide)==invalidNativeFrame);
+    assert(nativeVariantFrame(4,8,2,37,regular,updated)==invalidNativeFrame);
+    assert(nativeVariantFrame(4,8,2,37,regular,replaced)==invalidNativeFrame);
+    assert(nativeVariantFrame(4,8,2,48,regular,regular)==invalidNativeFrame);
+    assert(nativeVariantFrame(4,8,2,unsetVisual,regular,regular)==invalidNativeFrame);
+    assert(nativeVariantFrame(15,8,2,1,regular,regular)==invalidNativeFrame);
+    assert(nativeVariantFrame(4,15,2,8,regular,regular)==invalidNativeFrame);
     assert(catalogTextureName("game/catalog_foo.rttex")=="catalog_foo.rttex");
     assert(catalogTextureName("actual_block-2.rttex")=="actual_block-2.rttex");
     assert(catalogTextureName("../bad.rttex").empty());
@@ -227,6 +236,11 @@ int main(int argc,char** argv) {
     native.hasIdentities=true;
     native.nativeVisuals=true;
     native.identities={{2,17,itemNameHash("Fixture"),regular},{83,displayShelfType,itemNameHash("Fixture"),wide}};
+    constexpr uint16_t musicSheet=420;
+    native.cells[6].foreground=2;
+    native.cells[6].background=musicSheet;
+    native.cells[7].background=musicSheet;
+    native.identities.push_back({musicSheet,28,itemNameHash("Music sheet"),regular});
     auto nativeBytes=encode(native);
     Layout nativeCopy;
     assert(nativeBytes[4]==5 && decode(nativeBytes,nativeCopy));
@@ -234,6 +248,8 @@ int main(int argc,char** argv) {
     assert(findIdentity(nativeCopy,2)->atlas==regular && findIdentity(nativeCopy,83)->atlas==wide);
     assert(nativeCopy.cells[0].items==world.cells[0].items && nativeCopy.cells[0].visual==world.cells[0].visual);
     assert(nativeCopy.cells[0].backgroundVisual==world.cells[0].backgroundVisual);
+    assert(nativeCopy.cells[6].foreground==2 && nativeCopy.cells[6].background==musicSheet);
+    assert(nativeCopy.cells[7].background==musicSheet);
     nativeBytes.pop_back();
     assert(!decode(nativeBytes,nativeCopy));
 
@@ -256,7 +272,7 @@ int main(int argc,char** argv) {
 
     auto bad=bytes;
     bad.pop_back();
-    assert(!decode(bad,copy) && copy.name=="TRADE");
+    assert(!decode(bad,copy) && copy.name=="Layout fixture");
     bad=bytes;
     bad[4]=2;
     assert(!decode(bad,copy));

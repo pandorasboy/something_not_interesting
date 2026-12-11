@@ -34,7 +34,7 @@ avoid resolving a reused numeric ID to unrelated art. A planted tree uses a
 seed ID and extra tag 4. Decimal flag 16 also marks a generated tile as a tree.
 
 Other tile fields are `visual`, `background_visual`, `extra_tag`, and `flags`.
-Omit the two visual indices for generated and cross-version layouts so the
+Omit the two visual selectors for generated and cross-version layouts so the
 destination client picks its own base sprite. Use `"display": "block"` or
 `"display": "shelf"` with an `items` array for one or four item IDs respectively.
 For Display Boxes and Transmatter Fields, add `display_stacks` as an array of
@@ -56,7 +56,7 @@ Integers use little endian. Cell order is row-major from the top-left.
 
 Each dimension is 1–256 cells. Display kind is 0 for none, 1 for a single
 displayed item, 2 for a four-slot shelf, or 3 for unavailable settings. Empty
-slots use ID 0. Unspecified visual indices use 65535. The maximum stack count is
+slots use ID 0. Unspecified visual selectors use 65535. The maximum stack count is
 16,384. The file describes a local preview and contains no placement instructions.
 
 The v2 identity records use strictly increasing IDs from 1 to 65,534. The hash
@@ -75,8 +75,9 @@ V4 uses catalog-grid crops and includes clothing icon atlases. V3 placements
 and slot records still import. The preview skips V3's embedded sprites because
 earlier exporters could crop unrelated cells from an atlas.
 
-4.03 replays a saved visual only when the V5 texture and frame grid match
-the loaded atlas. If they do not match, it crops the item's base 32px cell
-directly from the atlas. Earlier layouts use base cells or their verified
-portable art. A layout captures placement and selected appearance data.
-Special native effects and tile-specific state can differ in the preview.
+V5 stores each tile's relative foreground and background selectors. On a
+matching texture and frame grid, 4.03 resolves supported selectors from the
+item's catalog origin and storage mode. Other cases use the item's base
+32px cell or portable artwork when available. Music sheets remain in the
+saved background layer, including sheets under foreground blocks. Special
+native effects and tile-specific state can differ in the preview.
