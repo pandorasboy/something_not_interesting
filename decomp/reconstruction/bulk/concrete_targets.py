@@ -114,7 +114,7 @@ def derive(image,text,symbols):
     assert ws==[0xd10043ff,0xf90007e0,0xf94007e0,0xf9400800,0x910043ff,0xd65f03c0]
     available[BASE_TS]=row(BASE_TS,ws,[lift.decode(w) for w in ws],[])
     stubs,_=calls.resolved_plt(image.data);p=stubs[PLT]
-    assert p["targets"]==[BASE_TS] and p["got_slot"]==0x1db97a0
+    assert p["targets"]==[BASE_TS] and p["got_slot"]==0x1db9420
     r=relocation(image,p["got_slot"]);assert r is not None and r.kind==1026 and image.defined_function(r,set(symbols))[0]==BASE_TS
     p.update(depth=1,expanded_instruction_bound=4+len(ws),contains_internal_loop=False)
     available[PLT]=p
@@ -183,7 +183,7 @@ def replay():
         '        stack=set(range(sp-32,sp-16))|set(range(sp-8,sp))\n'
         '        if selected==0x14a6fac:\n'
         '            stack|=set(range(sp-64,sp-48))|set(range(sp-40,sp-32))|set(range(sp-72,sp-64))\n'
-        '            extra_reads=set(range(initial[0]+0x50,initial[0]+0x58))|set(range(bias+0x1db97a0,bias+0x1db97a8))\n'
+        '            extra_reads=set(range(initial[0]+0x50,initial[0]+0x58))|set(range(bias+0x1db9420,bias+0x1db97a8))\n'
         '            want=(timestamp-elapsed)&MASK\n'
         '        else:\n'
         '            stack|=set(range(sp-40,sp-32));extra_reads=set();want=timestamp\n'
