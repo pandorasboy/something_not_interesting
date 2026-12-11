@@ -1,0 +1,67 @@
+name: Exact guarded renderer-child machine reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/bulk/renderer_child.py'
+      - '.github/workflows/reconstruction-bulk-renderer-child.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  closed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16512193288 ccef960d6988ea0298c82b1d1d3d83e286326c1d839adf30634fc9b27f03ecc0 catalog
+          fetch 16514260651 b29c37caf76fcb82062f548669e2540252de37c4315bbcb9840c683014b2fdcf inspection
+      - name: Replay exact nested primary bindings
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/bulk/renderer_child.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
+            --inspection "$RUNNER_TEMP/inspection" \
+            --out "$RUNNER_TEMP/closed-source" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Compile and compare native trace and state
+        run: |
+          set -euo pipefail
+          count="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["native_cases_passed"])' "$RUNNER_TEMP/closed-source/coverage.json")"
+          if [[ "$count" == 0 ]]; then exit 0; fi
+          cmake -S "$RUNNER_TEMP/closed-source" -B "$RUNNER_TEMP/closed-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/closed-build" --parallel 2
+          "$RUNNER_TEMP/closed-build/call_tests" "$RUNNER_TEMP/closed-source/call-fixtures.txt" \
+            | tee "$RUNNER_TEMP/closed-source/native-cpp-result.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          count="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["native_cases_passed"])' "$RUNNER_TEMP/closed-source/coverage.json")"
+          grep -Fx "$count direct native/compiled C++ fixture cases passed" "$RUNNER_TEMP/closed-source/native-cpp-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-bulk-renderer-child-source
+          path: ${{ runner.temp }}/closed-source/
+          if-no-files-found: ignore
+          retention-days: 30
