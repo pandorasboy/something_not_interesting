@@ -1,0 +1,114 @@
+"""Verify exact conditional forwarding evidence, independently of model execution."""
+import hashlib,json,pathlib,sys,struct
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0]=[str(ROOT/"semantic"),str(ROOT/"elf_data")]
+import forwarding_contract as fw
+import direct_forwarding as df
+from elf_image import Image
+PINS={
+    "forwarding":(89,"0d8a99bf18cb9b82aee11e6f5fd64f8c1bce16aaf55ec29dd83a62ab0c43410f","ce97939e9bd6b1149faec35a7ae7c18b300090f71f345f2b145048e0c26e2a3b","forwarding boundary"),
+    "direct-forwarding":(1251,"22684c3b20c3ab2c876423f43c88d643566016f2eda4ecea5ddb7516c395c0e4","5935e08564eb721e7d9ce1ef0e0c6ee098c33cb8a47a7c5693c852ac1ee0aeb3","direct forwarding"),
+}
+def pinned(path,digest):
+    raw=path.read_bytes();assert hashlib.sha256(raw).hexdigest()==digest;return raw
+
+def evaluate(p,args,mem,reads):
+    base,offsets,delta=p
+    if base==-1:assert not offsets;return delta&fw.MASK
+    value=args[base]
+    for off in offsets:
+        assert value and value+off<=fw.MASK
+        reads.add(value+off);value=mem[value+off]
+    return (value+delta)&fw.MASK
+
+def verify(data,text,symbols,batch,kind,names,base,machine_rows):
+    count,fixture_sha,evidence_sha,label=PINS[kind]
+    direct=kind=="direct-forwarding"
+    report=json.loads(pinned(batch/(kind+"-evidence.json"),evidence_sha))
+    assert report["elf_sha256"]==fw.lift.SHA and report["source_catalog_artifact"]==fw.CATALOG
+    assert report["native_cases"]==count*8 and not report["rejected"]
+    assert (batch/"compiled-native-result.txt").read_text().strip()==f"{count*8} independent native/compiled {label} cases passed"
+    evidence={r["va"]:r for r in report["models"]}
+    assert len(evidence)==len(report["models"])==count
+    image=Image(data)
+    if direct:
+        stubs=df.exact_stubs(image,symbols);assert len(stubs)==report["exact_stubs"]
+    specs={};results={}
+    for va,r in evidence.items():
+        a=va+base
+        assert a not in machine_rows and names[a]==r["name"] and r["native_cases"]==8
+        assert {size for size,_ in symbols[va]}=={r["size"]}
+        assert text[3]<=va<va+r["size"]<=text[3]+text[5]
+        assert not any(va<t<va+r["size"] for t in symbols if va<t<va+r["size"])
+        off=text[4]+va-text[3];raw=data[off:off+r["size"]]
+        assert hashlib.sha256(raw).hexdigest()==r["body_sha256"]
+        words=[w for w, in struct.iter_unpack("<I",raw)]
+        assert r["words"]==[f"{w:08x}" for w in words]
+        spec=df.classify(words) if direct else fw.classify(words)
+        assert spec is not None and json.loads(json.dumps(spec))==r["spec"]
+        if direct:
+            binding=df.binding(va,words,symbols,stubs)
+            assert binding is not None and binding==r["binding"]
+            assert r["model"]==df.PREFIX+binding["kind"]
+            callbacks=[binding["symbol"]] if "symbol" in binding else binding["aliases"]
+        else:
+            binding=None
+            assert r["model"]==fw.PREFIX+spec["family"]
+            callbacks=["synthetic_indirect_tail_callback"]
+        specs[va]=(spec,binding)
+        results[a]=dict(model=r["model"],native_cases=8,fp_domain="",callbacks=callbacks,conditional_boundary=True)
+    lines=pinned(batch/(kind+"-fixtures.txt"),fixture_sha).decode().splitlines()
+    assert lines[0]==f"gt403-{kind}-v1"
+    rows=iter(lines[1:])
+    def take(n=None):
+        v=[int(x,16) for x in next(rows).split()]
+        if n is not None:assert len(v)==n
+        return v
+    def expr(p):
+        want=[fw.MASK,0,0] if p is None else [p[0]&fw.MASK,len(p[1]),p[2]&fw.MASK,*p[1]]
+        assert take()==want
+    seen=set()
+    for _ in range(count):
+        head=take(4 if direct else 2);va=head[0]
+        assert va in specs and va not in seen;seen.add(va)
+        spec,binding=specs[va]
+        if direct:
+            mode={"defined_text":0,"defined_plt":1,"import_plt":2}[binding["kind"]]
+            assert head==[va,mode,binding["target_va"],binding["slot_va"]]
+            for p in spec["outputs"]:expr(p)
+        else:
+            assert head==[va,len(spec["paths"])]
+            for p in spec["paths"]:
+                assert take(2)==[int(p["target"] is not None),int(bool(p["nonzero"]))]
+                expr(p["guard"]);expr(p["target"])
+                for e in p["outputs"]:expr(e)
+        for seed in range(8):
+            if direct:
+                s,bias,callback,response,result,n=take(6)
+                assert bias==0x40000000+((seed&1)<<32)
+                assert callback==(0x30000+(seed//2)*0x1000 if mode==2 else bias+binding["target_va"])
+                args,mem,want_response=df.seeds(spec,seed)
+                path=spec;dispatched=1;target=callback
+            else:
+                s,callback,response,dispatched,target,result,n=take(7)
+                path,args,mem,want_callback,want_response=fw.seed_fixture(spec,seed)
+                assert callback==want_callback
+                assert dispatched==int(path["target"] is not None)
+                assert evidence[va]["case_trace"][seed]==path["path"]
+            assert s==seed and response==want_response and n==len(mem)
+            assert take(29)==args
+            assert [take(2) for _ in range(n)]==[list(p) for p in sorted(mem.items())]
+            reads=set()
+            if not direct and path["guard"] is not None:
+                assert bool(evaluate(path["guard"],args,mem,reads))==path["nonzero"]
+            outputs=[evaluate(p,args,mem,reads) for p in path["outputs"]]
+            if direct and mode:outputs[16:18]=[bias+binding["slot_va"],callback]
+            if not direct:
+                want_target=evaluate(path["target"],args,mem,reads) if dispatched else 0
+                assert target==want_target==(callback if dispatched else 0)
+            assert take(29)==outputs and reads==set(mem)
+            assert result==(response if dispatched else outputs[0])
+    assert seen==set(evidence)
+    assert take(4 if direct else 2)==[0]*(4 if direct else 2)
+    assert next(rows,None) is None
+    return results

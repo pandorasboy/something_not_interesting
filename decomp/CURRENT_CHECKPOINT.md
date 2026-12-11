@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-10 (catalog 104). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 104). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `41b8272e33820caf09d63f41c7cc6fda32705ed9da20ce4a03bda1dcfbbbea8a` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 20:40:29 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 104 verified. Indirect forwarding 89 semantic-only roots / 712 cases passed; awaiting consolidated promotion. Direct forwarding native replay passed 1,251 candidates / 10,008 cases; compiled test had an ambiguous Contract type. Qualified shared type imports and rerunning; no direct credit yet. No downstream native implementation claimed. |
+| Pending integration or verification | Both forwarding batches passed (1,340 previously unmodeled roots, 10,720 comparisons). Consolidated promotion committed; catalog pending. Conditional delegation only, no callee implementation or machine-lift claim. |
 
 | Measure | Verified count |
 |---|---:|
