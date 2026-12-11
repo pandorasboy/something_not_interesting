@@ -81,8 +81,9 @@ def fixture(image,root,raw,kind,seed,binding):
             if 0<c<0x80000000:clock();rd(gs.OBJ,0x120,4);wr(gs.OBJ,0x100,rext.frame(tick,divisor,c))
         if flags&32:clock();rd(gs.OBJ,0xe8,16);rd(gs.OBJ,0x120,4);wr(gs.OBJ,0x104,rext.frame(tick,divisor,n2))
     def pulse(p):
-        clock();literal(0x17e3d40,pi,8)
-        phase=f(f(float(((tick+shift)&MASK)%p))/f(float(p)))
+        assert image.file_bytes(0xa6d268,8)==struct.pack('<II',0xb941d400,0xd65f03c0)
+        singleton();rd(gs.APP,0x1d4,4);literal(0x17e3d40,pi,8)
+        phase=f(f(float(((t1+shift)&MASK)%p))/f(float(p)))
         v=float(phase)*dval(pi);arg=dbits(v+v)
         calls.append((0xff4e1c,0xff4e64,0x95e730,64,arg,sr));return f(dval(sr))
     def transform(dst,off,angle,sx,sy,px,py):
@@ -129,8 +130,8 @@ def fixture(image,root,raw,kind,seed,binding):
     result=[get(actual,o) for o in (0x100,0x104,0x108)]+[pulse_result,arg64,arg32]
     result+=list(struct.unpack("<9I",bytes(u.mem_read(OUT if kind==2 else gs.OBJ+0x54,36))))
     result.append(get(bytes(u.mem_read(OTHER+0x1ee0,4)),0))
-    vals=[root,seed,kind,tick,flags,count,n2,cached,frame,alt,divisor,present,action,shift,period,angle,c1,c2,pi,sr,ss,cc,sx,sy,px,py,dx,dy,mx,my,delta,timer,denom,*old]
-    assert len(vals)==42
+    vals=[root,seed,kind,tick,flags,count,n2,cached,frame,alt,divisor,present,action,shift,period,angle,c1,c2,pi,sr,ss,cc,sx,sy,px,py,dx,dy,mx,my,delta,timer,denom,*old,t1]
+    assert len(vals)==43
     return vals+result,dict(seed=seed,bias=bias,trace=trace,fpsr=fpsr,reads=reads,writes=writes,slot_reads=slots,tls=tls,immutable=immutable,inputs=vals,result=result,**proof)
 
 def generate(a):
