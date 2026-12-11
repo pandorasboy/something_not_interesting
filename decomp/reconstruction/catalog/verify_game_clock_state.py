@@ -1,0 +1,78 @@
+"""Promote hash-pinned named game/clock state contracts by exact local replay.
+
+Only the new fixture cases are rerun at consolidation; the complete pinned
+native traces, read/write footprints, closure identities and compiled verdict
+must match. Closure-only dependencies are never promoted implicitly.
+"""
+import hashlib,json,pathlib,struct,sys
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0]=[str(ROOT/"semantic"),str(ROOT/"elf_data")]
+import matrix_closure as mc
+import game_state as gs
+import clock_state as cs
+
+PINS={
+ "game":(gs,"GameStateModel::",8,
+    "03fb19b112c86f936851fe089307184eac60bbd1e804ce8296959b07c668e27d",
+    "7ce7be241de13cee1fa4d557dae484ca45d5f706d34843f44f4476fd301ce9f7",
+    "40f161bd023e7ce0209bcd546d0b7631c1e7ad6d1f64bc3c11764701fcb58929"),
+ "clock":(cs,"ClockStateModel::",24,
+    "05c85140f52f56a0a2d167f428f4e127cd2821cbe064ea650e24f254e5ad236d",
+    "f96e99364fb1537a7ae4ff6b8c02206cb9bcfb3377556cd20bc26555d8b4325a",
+    "330bc0df87ce74ae62524cb9180eaa12d0a7db7fc9341d8e92ebd56f75b9d8e9"),
+}
+
+def pinned(path,digest):
+    raw=path.read_bytes();assert hashlib.sha256(raw).hexdigest()==digest;return raw
+
+def verify(data,text,symbols,batch,names,base,machine_rows,kind):
+    mod,prefix,count,eh,fh,ch=PINS[kind]
+    report=json.loads(pinned(batch/(kind+"-state-evidence.json"),eh))
+    assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
+    assert report["inspection_artifact"]==mod.INSPECTION and not report["rejected"]
+    assert report["native_cases"]==count*mod.CASES and mod.CASES==32
+    evidence={r["va"]:r for r in report["models"]}
+    assert len(report["models"])==len(evidence)==count and set(evidence)==set(mod.ROOTS)
+    assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==f"{count} independent {kind}-state models, {count*32} native/compiled comparisons"
+    lines=pinned(batch/(kind+"-state-fixtures.txt"),fh).decode().splitlines()
+    assert lines[0]==f"gt403-{kind}-state-v1" and len(lines)==1+count*32
+    fixtures={}
+    for line in lines[1:]:
+        vals=[int(x,16) for x in line.split()];va,seed=vals[:2]
+        assert va in evidence and 0<=seed<32 and (va,seed) not in fixtures
+        fixtures[va,seed]=vals
+    image=mc.Image(data);assert not image.textrel
+    binding=gs.global_binding(image);assert binding==report["global_binding"]
+    assert binding["symbol"]["name"]=="g_pApp"
+    mc.IMAGE_SYMBOLS=(text,symbols);mc.STUBS=mc.df.exact_stubs(image,symbols)
+    starts=sorted(symbols);mc.NEXT_START=dict(zip(starts,starts[1:]))
+    result={}
+    for va,r in evidence.items():
+        a=va+base;name,op=mod.ROOTS[va];size=r["size"]
+        assert a not in machine_rows and names[a]==r["name"] and r["native_cases"]==32
+        assert r["model"]==prefix+name and {n for n,_ in symbols[va]}=={size}
+        assert text[3]<=va<va+size<=text[3]+text[5] and va+size<=mc.NEXT_START.get(va,va+size)
+        raw=image.file_bytes(va,size)
+        assert hashlib.sha256(raw).hexdigest()==r["body_sha256"]
+        assert [f"{w:08x}" for w, in struct.iter_unpack("<I",raw)]==r["words"]
+        assert len(r["case_evidence"])==32
+        objects=set();uses_app=False;uses_immutable=False
+        for seed,e in enumerate(r["case_evidence"]):
+            vals,actual=mod.fixture(image,va,raw,op,seed,binding)
+            assert vals==fixtures[va,seed],(hex(va),seed,"fixture")
+            assert json.loads(json.dumps(actual))==e,(hex(va),seed,"native evidence")
+            if e["bias"]+gs.GOT in e["reads"]:uses_app=True
+            if e["tls"]:objects.add("synthetic_TPIDR_EL0_guard_0x28")
+            for bind in e["bindings"]:
+                assert bind["kind"]=="defined_plt"
+                objects.add("defined_PLT:"+bind["symbol"])
+            if e.get("immutable"):uses_immutable=True
+        if uses_app:objects.add("synthetic_initialized_g_pApp")
+        if kind=="game" and op==7:objects.add("synthetic_valid_item_vector")
+        fp=(kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15))
+        result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=True,
+                       conditional_global=uses_app,conditional_objects=sorted(objects),
+                       game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
+                       fp_domain="bounded exact binary32 intermediates; FPCR 0" if fp else "")
+    assert len(result)==count
+    return result

@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `3bf00c6ee7d2adbae34be5f9bac8ae4b18d1d89699983ba026bc185e15f46fe6` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-10 07:49:55 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Eight exact game-state semantic roots / 256 cases passed on `a6951a7e31cb10f0e2b9b3347b6d3cd2261b59df`; integration pending. Projected 23,420 unique starts. Follow-up 31 short clock-dependent targets selected from catalog 109. |
+| Pending integration or verification | 32 exact game/clock-state semantic roots / 1,024 native/compiled comparisons passed; consolidated catalog verification pending. Projected 23,444 unique starts (48.72%), 13,645 semantics. No new machine lifts. |
 
 | Measure | Verified count |
 |---|---:|
@@ -38,6 +38,10 @@ Inspection run [48738497619](https://github.com/pandorasboy/something_not_intere
 
 Native game-state run [48740527942](https://github.com/pandorasboy/something_not_interesting/actions/runs/48740527942) and regression [48740527755](https://github.com/pandorasboy/something_not_interesting/actions/runs/48740527755) succeeded on `a6951a7e31cb10f0e2b9b3347b6d3cd2261b59df`. Artifact 16499210429 SHA-256 `0d5d509ad92c9e3fdc36cbbbb1c1df91831ca834b3cb0f1022e0a893b0673fcd`, evidence `03fb19b112c86f936851fe089307184eac60bbd1e804ce8296959b07c668e27d`, fixtures `7ce7be241de13cee1fa4d557dae484ca45d5f706d34843f44f4476fd301ce9f7`. ZIP independently rehashed and CRC checked. Eight new semantic-only starts, all 32 cases each, no rejection. Conditional initialized g_pApp and exact defined local PLT bindings; no allocation or arbitrary process state. Distance uses original vector length closure with explicit TLS guard. No machine credit. Pending consolidation.
 
+### Shared clock-state reconstruction
+
+Inspection [48741171201](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741171201) passed on `ca5ae0440f6ac312567337d0dddf84745abaebbb`: artifact 16498669451, ZIP SHA-256 `90ad89468aa4c0611d7e00500057c5caa2663c2508fcc7f337c6e4059c3ae77c`; 31 roots and seven first-level dependencies. Native run [48741768121](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741768121) and regression [48741767943](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741767943) passed on `3f419a93489ef8fd374ca8b092dc7c4f31ba684e`. Artifact 16499835362 SHA-256 `0d7c6d8ce5528cb3cab2463f528417d847726996c67c16b194a10c713b8d2909`; evidence `05c85140f52f56a0a2d167f428f4e127cd2821cbe064ea650e24f254e5ad236d`, fixtures `f96e99364fb1537a7ae4ff6b8c02206cb9bcfb3377556cd20bc26555d8b4325a`. Both ZIPs independently rehashed and CRC checked. 24 roots, 768 native/compiled comparisons, zero rejections. Seven inspected roots deferred, not credited. Conditional exact local calls and initialized singleton; two FancyFlute models use actual immutable binary32 1000. Both native artifacts pinned in a single catalog integration gate.
+
 ### Verified batch since catalog 86
 
 Six `CL_Vec2<T>::normalize(const CL_Vec2<T>&)` overloads at `0xa015d0`, `0xa01e2c`, `0xa02688`, `0xa02f04`, `0xa037b8`, and `0xa03ed0` were implemented in `05243e91bd644a536e5c7afb0785edc79d38d0e3`. [Run 48600983956](https://github.com/pandorasboy/something_not_interesting/actions/runs/48600983956) passed 192 exact-ELF native/compiled comparisons. Artifact `16430913883` ZIP SHA-256 `86c85ef4c1306ebb87f8a4a6de40cf441f83a2ba8db19eb459bda77abbed8eb3` was downloaded and rehashed by the catalog run. The 192 fixture cases and TSV digest also match a local strict run from the hash-checked inspection words.
@@ -56,7 +60,7 @@ Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actio
 
 | Priority | Target | Next action |
 |---|---|---|
-| Shared clock closure | Six verified avatar timing roots; 31 follow-up candidates | Read new clock-method evidence, select exact named timer, animation and packet-time semantics. Consolidate after native and C++ proof. |
+| Shared clock closure | 24 verified follow-up roots; seven inspected deferred | Consolidate both native batches; then examine remaining short GetTick/GetActiveTimingSystem callers and deferred dependencies. |
 | Game-specific methods | 21 of the original 29 remain unmodeled | Inspect full local dependencies and exact conditional paths; preserve 15 rejected matrix roots. |
 | Containers | Remaining deque fixtures | 24 correlated range roots and 21 deque semantics integrated. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
