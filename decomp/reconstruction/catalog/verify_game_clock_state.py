@@ -51,8 +51,19 @@ import particle_active as pact
 import particle_emission as pem
 import particle_vector as pvec
 import particle_constructor as pctor
+import particle_vector_copy as pvc
+import particle_settings_copy as psc
+import particle_emission_array as pea
 
 PINS={
+ "particle-vector-copy":(pvc,"ParticleVectorCopyModel::",2,
+    "b1d4480fed5041e2f2fa1a72f3fff71bbf1bd36d768c87142ede8e432ee824c9",
+    "f64f92e397f7154807eff146b135787655da17ab62b0f1b83342730f16e0c8bb",
+    "6ce22175eff0664350049c015444607ebf68a324fc31ae363e4e50a65790ba88"),
+ "particle-settings-copy":(psc,"ParticleSettingsCopyModel::",2,
+    "3ed8dfb8a67ccb0134c348b7aa2934ddf95878f971e1a513793cf541e96f9e2e",
+    "427e5ef1c9f5f3db07721d11daa1ce7e2df8eadd1cfca38cb5ded4416b442c80",
+    "829f8db8fccb50d3e704c76240847ce5b5c0ab29d9539d99b459c5708831551a"),
  "particle-vector":(pvec,"ParticleVectorModel::",3,
     "f9191a4fa493213d57d47932262f96a3c9c32a2355b8df61aa6206c45a7aed50",
     "3c60b649c818a77561568b9408b12f705aad3ed5b80c98a4668bef802245e6c9",
@@ -232,10 +243,12 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal","entity-list-reorder","mystical-state","mystical-update","particle-lifecycle","particle-follow","particle-follow-dispatch","particle-ownership","particle-destruction","particle-init","particle-v2-state","particle-active","particle-emission","particle-vector","particle-constructor")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal","entity-list-reorder","mystical-state","mystical-update","particle-lifecycle","particle-follow","particle-follow-dispatch","particle-ownership","particle-destruction","particle-init","particle-v2-state","particle-active","particle-emission","particle-vector","particle-constructor","particle-settings-copy")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
+    if kind=="particle-settings-copy":
+        assert report["copy_artifact"]==psc.COPY_EVIDENCE and report["assignment_artifact"]==psc.ASSIGN_EVIDENCE
     rejected={0xa635dc,0xa6361c,0x17601d8} if kind=="short-geometry" else set()
     assert len(report["rejected"])==len(rejected) and {r["va"] for r in report["rejected"]}==rejected
     if kind in ("renderer-state","renderer-extended"):assert report["previous_inspection_artifact"]==mod.PREVIOUS
@@ -245,7 +258,7 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     assert report["native_cases"]==count*cases and mod.CASES==cases
     evidence={r["va"]:r for r in report["models"]}
     assert len(report["models"])==len(evidence)==count and set(evidence)==set(mod.ROOTS)-rejected
-    verdict_stem={"renderer-cached-state":"renderer cached-state","short-fp":"short FP"}.get(kind,stem)
+    verdict_stem={"renderer-cached-state":"renderer cached-state","short-fp":"short FP","particle-vector-copy":"vector copy","particle-settings-copy":"settings/emitter"}.get(kind,stem)
     boundary_word="conditional " if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership","particle-destruction","particle-constructor") else ""
     assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==f"{count} independent {verdict_stem} models, {count*cases} {boundary_word}native/compiled comparisons"
     lines=pinned(batch/(stem+"-fixtures.txt"),fh).decode().splitlines()
@@ -306,11 +319,11 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 if bind["kind"]=="defined_plt":
                     objects.add("defined_PLT:"+bind["symbol"])
                 else:
-                    assert bind["kind"]=="import_plt" and kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership","particle-destruction","particle-constructor")
-                    allowed={"sin","sinf","cosf"} if kind=="renderer-math" else {"free"} if kind in ("world-list-removal","particle-ownership","particle-destruction") else {"malloc"} if kind=="particle-follow" else {"malloc","memset"} if kind=="particle-constructor" else {"malloc","free"}
+                    assert bind["kind"]=="import_plt" and kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership","particle-destruction","particle-constructor","particle-vector-copy","particle-settings-copy")
+                    allowed={"sin","sinf","cosf"} if kind=="renderer-math" else {"free"} if kind in ("world-list-removal","particle-ownership","particle-destruction") else {"malloc"} if kind in ("particle-follow","particle-vector-copy") else {"malloc","memcpy"} if kind=="particle-settings-copy" else {"malloc","memset"} if kind=="particle-constructor" else {"malloc","free"}
                     assert bind["symbol"] in allowed
                     callbacks.add("synthetic_"+bind["symbol"]+":exact_JUMP_SLOT:"+hex(bind["slot_va"]))
-            if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership","particle-destruction","particle-constructor"):
+            if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership","particle-destruction","particle-constructor","particle-vector-copy","particle-settings-copy"):
                 events=e["math_import_events" if kind=="renderer-math" else "heap_import_events"]
                 imports={b["branch_va"]:b for b in e["bindings"] if b["kind"]=="import_plt"}
                 assert {ev["plt"] for ev in events}==set(imports)
@@ -382,6 +395,20 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 else:
                     assert e["switch_proof"]==json.loads(json.dumps(pvec.table_proof(image)))
                     objects.add("exact_even_paintball_color_IDs_original_relative_table_no_logging")
+            if kind in ("particle-vector-copy","particle-settings-copy"):
+                assert e["selector"]==json.loads(json.dumps(po.selector_proof(image)))
+                if e["bias"]+po.GOT in e["reads"]:objects.add("synthetic_zero_or_nonzero_uninvoked_pthread_create_selector")
+                if kind=="particle-vector-copy":
+                    assert len(events)<=1 and all(ev["symbol"]=="malloc" and ev["argument"] in (16,32,48,64) for ev in events)
+                    objects.add("fresh_bounded_shared_pointer_vector_copy_nonterminal_retain")
+                else:
+                    assert events and events[0]["symbol"]=="memcpy" and events[0]["memory_size"]==85
+                    assert events[0]["site"]==(0xeb229c if op==0 else 0xe04194)
+                    assert events[0]["response"]==events[0]["argument"] and events[0]["source"]!=events[0]["argument"]
+                    assert all(ev["symbol"]=="malloc" and ev["argument"] in (16,32,48,64) for ev in events[1:])
+                    assert len(events)<=3 if op==0 else len(events)==1
+                    objects.add("exact_disjoint_85_byte_memcpy_contract")
+                    objects.add("fresh_bounded_settings_vectors" if op==0 else "initialized_in_capacity_emitter_vector_assign_nonterminal_release")
             if kind=="particle-constructor":
                 assert e["vtable"]==json.loads(json.dumps(pctor.vtable_proof(image)))
                 assert [ev["symbol"] for ev in events]==["memset","malloc","memset"]
@@ -579,7 +606,7 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         if kind=="mechanical-dove":
             objects.add("successful_fresh_32_byte_allocation_optional_old_pointer_relinquishment")
         fp=(kind=="particle-emission") or (kind=="particle-active" and op==0) or (kind=="particle-v2-state" and op==3) or (kind=="particle-init" and op==1) or (kind=="particle-lifecycle" and op!=0) or (kind in ("renderer-math","mechanical-dove","mystical-update")) or (kind=="renderer-guards" and op==1) or (kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
-        result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=kind not in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership","particle-destruction","particle-constructor"),
+        result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=kind not in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership","particle-destruction","particle-constructor","particle-vector-copy","particle-settings-copy"),
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
                        fp_domain=("bounded finite inputs; binary64 intermediates; FPCR 0" if (kind in ("short-geometry","short-geometry-retry") and op in (2,3)) or (kind=="renderer-math" and op in (0,1)) else "bounded finite binary32 inputs; FPCR 0") if fp else "")
@@ -587,5 +614,47 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             assert callbacks
             result[a]["callbacks"]=sorted(callbacks)
             result[a]["conditional_external_math" if kind=="renderer-math" else "conditional_list_free" if kind=="world-list-removal" or (kind=="entity-list-reorder" and op==4) else "conditional_list_reorder" if kind=="entity-list-reorder" else "conditional_particle_ownership" if kind in ("particle-ownership","particle-destruction") else "conditional_allocator"]=True
+        if kind in ("particle-vector-copy","particle-settings-copy"):
+            assert callbacks
+            result[a]["callbacks"]=sorted(callbacks)
+            result[a]["conditional_allocator"]=(kind=="particle-vector-copy" or op==0)
+            result[a]["conditional_memcpy"]=(kind=="particle-settings-copy")
     assert len(result)==count
     return result
+
+def verify_emission_array(data,text,symbols,batch,names,base,machine_rows,existing):
+    """Replay separate fixtures, extending the already counted emission root only."""
+    stem="particle-emission-array"
+    report=json.loads(pinned(batch/(stem+"-evidence.json"),"efa07fa3de84dc07d1bee0953e8422e86141b171574c217ca56dbf37474c9dd5"))
+    assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==pea.CATALOG
+    assert report["inspection_artifact"]==pea.INSPECTION and report["constructor_artifact"]==pea.CONSTRUCTOR
+    assert report["coverage_credit"]==0 and not report["rejected"] and len(report["models"])==1
+    assert report["native_cases"]==pea.CASES==160
+    assert pinned(batch/"compiled-native-result.txt","28e30081afaf0ed269a0a659881350da5edc9e61a82a8450e966a7a1d3754888").decode().strip()=="5 emission domain extensions, 160 native/compiled comparisons, zero new root credit"
+    lines=pinned(batch/(stem+"-fixtures.txt"),"c412238c336530fada4cc22606f70bcb1322f41640124b4d22e49e41035e8465").decode().splitlines()
+    assert lines[0]=="gt403-particle-emission-array-v1" and len(lines)==161
+    fixtures=[[int(x,16) for x in line.split()] for line in lines[1:]]
+    r=report["models"][0];va=r["va"];a=va+base;size=r["size"];name,op=pea.ROOTS[va]
+    assert va==0xf1f898 and a in existing and a not in machine_rows and names[a]==r["name"]
+    assert existing[a]["model"].startswith("ParticleEmissionModel::") and existing[a]["native_cases"]==32
+    assert r["native_cases"]==160 and r["model"]=="ParticleEmissionArrayModel::"+name
+    image=mc.Image(data);assert not image.textrel
+    binding=gs.global_binding(image);assert binding==report["global_binding"]
+    mc.IMAGE_SYMBOLS=(text,symbols);mc.STUBS=mc.df.exact_stubs(image,symbols)
+    starts=sorted(symbols);mc.NEXT_START=dict(zip(starts,starts[1:]))
+    assert {n for n,_ in symbols[va]}=={size} and text[3]<=va<va+size<=text[3]+text[5] and va+size<=mc.NEXT_START.get(va,va+size)
+    raw=image.file_bytes(va,size)
+    assert hashlib.sha256(raw).hexdigest()==r["body_sha256"]
+    assert [f"{w:08x}" for w, in struct.iter_unpack("<I",raw)]==r["words"]
+    assert len(r["case_evidence"])==160
+    for seed,e in enumerate(r["case_evidence"]):
+        vals,actual=pea.fixture(image,va,raw,op,seed,binding)
+        assert vals==fixtures[seed] and vals[:3]==[va,seed,pea.TYPES[seed//32]]
+        assert json.loads(json.dumps(actual))==e,(hex(va),seed,"array emission evidence")
+        assert e["trace"].count(pea.TARGETS[pea.TYPES[seed//32]])==e["switches"]==1+seed%3
+        assert len(e["selected"])==e["switches"] and all(b["kind"]=="defined_plt" for b in e["bindings"])
+    existing[a]["native_cases"]+=160
+    existing[a]["conditional_objects"]=sorted(set(existing[a]["conditional_objects"])|{
+        "five_additional_positive_count_emission_types_7_63_143_39_47",
+        "initialized_constructor_backed_128_byte_owned_arrays_no_duplicate_root_credit"})
+    return 160
