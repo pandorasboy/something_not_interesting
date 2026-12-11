@@ -1,0 +1,62 @@
+name: Independent exact direct forwarding reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/direct_forwarding.py'
+      - 'decomp/reconstruction/include/gt403/direct_forwarding.hpp'
+      - 'decomp/reconstruction/tests/direct_forwarding_native.cpp'
+      - '.github/workflows/reconstruction-direct-forwarding.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  direct-forwarding:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16452089847 41b8272e33820caf09d63f41c7cc6fda32705ed9da20ce4a03bda1dcfbbbea8a catalog
+
+
+      - name: Native differential and independent compiled model
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/direct_forwarding.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
+            --out "$RUNNER_TEMP/primitives"
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/direct_forwarding_native.cpp -o "$RUNNER_TEMP/primitive-native"
+          "$RUNNER_TEMP/primitive-native" "$RUNNER_TEMP/primitives/direct-forwarding-fixtures.txt" \
+            | tee "$RUNNER_TEMP/primitives/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-direct-forwarding
+          path: ${{ runner.temp }}/primitives/
+          if-no-files-found: ignore
+          retention-days: 30
