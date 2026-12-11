@@ -32,8 +32,13 @@ import renderer_clock_dependencies as rcd
 import renderer_virtual as rv
 import renderer_vectors_final as rvf
 import draconic_cached as drc
+import renderer_guards as rg
 
 PINS={
+ "renderer-guards":(rg,"RendererGuardsModel::",2,
+    "14976bd4e07c926f59a86d2de09aa965972db27076a166d79aaba431f381bf54",
+    "f1d3fb91937b5049064dd22e241fd00f2d311518d5878194736f661dbef09603",
+    "ca376f4747e6ba1b671e7b955ed26492283526bb6696d2c32b0fc3d034d4d16d"),
  "renderer-vectors-final":(rvf,"RendererVectorsFinalModel::",5,
     "4b43c1f5c8c945b3468f83ef09823230176d55cb3154f3142e60c9de31684a21",
     "e6e183d080a09f7a4f12be918ac84c9772975e5e11a671236ec2ff27dd140ac7",
@@ -338,7 +343,9 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         if kind=="draconic-cached":
             objects.add("existing_unique_signed_key_two_node_bucket_no_insertion")
             if op==0:objects.add("same_tick_only_no_animation_transition")
-        fp=(kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        if kind=="renderer-guards":
+            objects.add("bounded_signed_tree_missing_or_null_logic_no_dynamic_cast" if op==0 else "initialized_world_renderer_no_reset_inline_clothing")
+        fp=(kind=="renderer-guards" and op==1) or (kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=True,
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
