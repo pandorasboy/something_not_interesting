@@ -27,8 +27,13 @@ import drones_captures as dc
 import scrollbar_getters as sb
 import renderer_cached_state as rcs
 import short_fp as sf
+import scarf_cape as sc
 
 PINS={
+ "scarf-cape":(sc,"ScarfCapeModel::",4,
+    "5112bd61c5de674716660271e48c9d4c6392906a2872088be0a56d4c73a5ce37",
+    "6a434068e4c199ed13f7a57199d5dcc4aae3f4fb9a5308b9e8c3e276eae32222",
+    "234597caf7137b31019fb57aaf586a7e005ab9742add2e76df292f256a7f72cf"),
  "renderer-cached-state":(rcs,"RendererCachedStateModel::",6,
     "f556d0c22098c3150c1efa5a80f7279bc14da933addcf9412d1ef4dd5c9b1d39",
     "dbc2960df0d30cd16c570673e7056ad4f0341a4a31aafcf0182dc3cfabcb9162",
@@ -112,7 +117,7 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
@@ -177,7 +182,7 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 assert e["code_literal"]["classification"]=="exact_executed_root_literal"
                 assert e["code_literal"]["site"] in e["trace"] and e["code_literal"]["va"] not in e["trace"]
                 objects.add("exact_root_scoped_executable_literal:"+hex(e["code_literal"]["va"]))
-            if kind in ("renderer-extended","game-storage","renderer-family","renderer-wings"):
+            if kind in ("renderer-extended","game-storage","renderer-family","renderer-wings","scarf-cape"):
                 for static in e["static_descriptors"]:
                     assert static["classification"]=="synthetic_initialized_writable_descriptor"
                     assert static["va"] in mod.STATIC
@@ -272,7 +277,11 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             if op==0:objects.add("bounded_tree_and_selected_preallocated_frame_storage")
             if op==1:objects.add("finite_vector_length_and_four_initialized_frames")
             if op>=2:objects.add("existing_unique_key_two_node_hash_bucket_no_insertion")
-        fp=(kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        if kind=="scarf-cape":
+            objects.add("valid_disjoint_preallocated_vector_capacity")
+            if op in (0,2):objects.add("initialized_renderer_marker_flags_0_1_32_33_and_bounded_tree")
+            if op==2:objects.add("blocked_pauldron_branch_only")
+        fp=(kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=True,
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
