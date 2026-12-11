@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 118; catalog 120 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 120; catalog 121 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,31 +8,46 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `e7c64bfabe9a5b4b5e0f1a5240a66b052817d578` |
-| Catalog run | [48769731614](https://github.com/pandorasboy/something_not_interesting/actions/runs/48769731614), workflow run #118 |
-| Semantic regression | [48769731605](https://github.com/pandorasboy/something_not_interesting/actions/runs/48769731605), passed |
-| Catalog artifact | `16515872869`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `f46ccec37b5458bcef4280d93c9e819d330ac0862173ce4c2b724c054e0a1dee` (independently rehashed and CRC checked) |
-| Catalog artifact expiry | 2027-01-10 11:18:33 UTC |
+| Verified catalog/code commit | `a75eb2e46a9388dad26b030fcaff2d30ecd8d8e6` |
+| Catalog run | [48778371585](https://github.com/pandorasboy/something_not_interesting/actions/runs/48778371585), workflow run #120 |
+| Semantic regression | [48778371632](https://github.com/pandorasboy/something_not_interesting/actions/runs/48778371632), passed |
+| Catalog artifact | `16520293223`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `967dca44cabf5d9144257d1b289d1d693ef623a1c9ca43a4f46268bbf3bc7551` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-10 12:15:12 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 119 run 48777630922 (54 new independently verified roots) and catalog 120 run 48778371585 on `a75eb2e46a9388dad26b030fcaff2d30ecd8d8e6` (61 new roots including seven action models); check actual conclusions before starting another catalog. |
+| Pending integration or verification | Catalog 121 [48783003577](https://github.com/pandorasboy/something_not_interesting/actions/runs/48783003577) at `ba170aa603a586d6c19b43e2d690d4c9865ed4d9`, nine independent semantic roots pending aggregate; check completed artifact before promotion. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,498 (48.83%) |
-| Remaining defined dynamic starts | 24,622 |
-| Machine lifts | 17,036 |
-| Semantic models | 13,692 |
-| Other/non-library named semantic models | 7,613 |
-| Compiled native machine-oracle cases | 34,136 |
+| Modeled defined dynamic starts | 23,559 (48.96%) |
+| Remaining defined dynamic starts | 24,561 |
+| Machine lifts | 17,038 |
+| Semantic models | 13,751 |
+| Other/non-library named semantic models | 7,672 |
+| Compiled native machine-oracle cases | 34,150 |
 | Actual immutable-data-backed models | 219 |
-| Distinct bulk candidates / accepted / rejected | 1,940 / 1,778 / 162 |
-| Unmodeled dependency/type / complex CFG / small extension routes | 22,133 / 1,764 / 725 |
+| Distinct bulk candidates / accepted / rejected | 1,942 / 1,780 / 162 |
+| Unmodeled dependency/type / complex CFG / small extension routes | 22,085 / 1,764 / 712 |
 
-The catalog contains 57,572 native text entries and 23,509 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,570 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
-### Verified additions after catalog 118
+### Catalog 120 and nine-root follow-up
+
+Catalogs 119 (48777630922, artifact 16520460954, reported ZIP SHA-256 `d044b1311e6af4d90553588938024684188b24acddf8763db241594c6dc377ad`) and 120 (48778371585) succeeded. Catalog 120 ZIP independently rehashed and CRC checked, summary confirms 23,559 distinct modeled dynamic starts; 61 preceding verified roots now included. Catalog 120 semantic regression 48778371632 passed.
+
+| New independent batch | Code commit | Native run | Regression | Artifact | Roots / comparisons |
+|---|---|---:|---:|---:|---:|
+| Renderer timer and clothing | b6823ff6953305cd64a443151c35964a4f2775ee | 48781910420 | 48781910385 | 16520847558 | 7 / 224 |
+| DronesPunch captured particle callbacks | 1c52db8829c5c12cec3501e3b6c6dbc544b933b2 | 48782619773 | 48782619689 | 16521193174 | 2 / 64 |
+
+Both native runs and regressions passed; zero rejected roots; both ZIPs independently rehashed and CRC checked. Renderer ZIP SHA-256 `163e85b1213ec88afa23251b216847c36cc08795b10b937e0829d22d3bdf682d`; Drones ZIP SHA-256 `10bb1d431502516d21e8bd9595b9b22b3bc115aabdbca6701e6f0b2140f33341`. Exact evidence, fixture and compiled-result hashes pinned in catalog/verify_game_clock_state.py. New roots 0xff5a64, 0x113c624, 0x105f7c4, 0x1114b90, 0x1102d6c, 0x1088a8c, 0x105ffdc; 0x11ebdd8 and 0x11ebf00. The seven renderer models reuse 16518245139, with initialized flags, signed wraparound timers, bounded action/clothing branches, no new particle trigger, no linked avatar in STP and no new pulse in blaster. Drones models reuse 16517756256; exact writable non-relocated .bss table pointer 0x1f1c9b8, synthetic disjoint initialized capture storage and bounded table index 0..7, finite FP, no general std::function ABI or real runtime table value. All nine distinct roots were unmodeled in catalog 120; no machine-lift or dependency-only credit.
+
+Scrollbar receiver inspection at `86a4392c9fbcc08460a1c0e54a00c9c44d2778de`, run 48782417665 / regression 48782417524 succeeded. Artifact 16520492651, ZIP SHA-256 `a8450a3f5f8394dff7f59e5abbae8efd09f37753fd71907e10095b740d35b5d7`, evidence JSON `adb5559c0fd67420deef452d883fb3c1a6a622fa6371e237300c55248a59fb47`, independently rehashed and CRC checked. Contains 20 exact roots, 12 first-level dependencies and four concrete primary bindings; no inspection coverage credit. Prioritize 0xa296a8 and 0xa296e0: ScrollBar::Init stores factory return at +0x168; factory roots 0xa2971c and 0xa29bf8 call component constructors 0xa38378 and 0xaf5828 through defined PLT. Prove factory/constructor vptr association, slot-32 relocation and complete exact receiver read/trace set (BLR at root+0x20), test null receiver untouched output and both concrete component rectangles; no arbitrary virtual dispatch. Continue remaining 22 of the original 77 renderer roots and remaining short instruction extensions, prioritize shared dependencies. Reuse successful artifacts; do not rerun unchanged batches.
+
+Catalog integration commit `ba170aa603a586d6c19b43e2d690d4c9865ed4d9`, catalog 121 run 48783003577 / semantic regression 48783003409 were in progress at last observation. Projected aggregate **23,568 / 48,120 (48.98%)**, 17,038 machine lifts, 13,760 semantic models, 34,150 machine comparisons. Nine new semantic roots / 288 comparisons, independently verified; official aggregate stays catalog 120 until successful new ZIP is independently checked. No unrelated source or QoL changes.
+
+### Historical additions after catalog 118 (integrated in catalog 120)
 
 Catalog 118 [48769731614](https://github.com/pandorasboy/something_not_interesting/actions/runs/48769731614) and regression 48769731605 succeeded at `e7c64bfabe9a5b4b5e0f1a5240a66b052817d578`. Artifact 16515872869 (ZIP SHA-256 `f46ccec37b5458bcef4280d93c9e819d330ac0862173ce4c2b724c054e0a1dee`) independently rehashed and CRC checked. It includes the three preceding guarded renderer-child roots. Current session adds 61 distinct previously unmodeled defined dynamic starts: 59 semantic roots / 1,888 native/compiled cases and two machine roots / 14 full-state cases. All six successful native ZIPs independently rehashed and CRC checked; the 61 addresses are disjoint and none have a machine or semantic model in catalog 118. Dependency-only bodies receive no credit.
 
