@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `ed21acee7b09f79fac6179a76ba85496d1361f36836166068ab8da464aeac84d` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-10 08:22:15 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Three FP/virtual clock extension roots / 96 native/compiled comparisons verified; catalog integration pending. Memory-selector machine batch first run 48751766308 failed due adapter literal escaping; corrected 6f8f94f8d4ac67b4932e068b0e9d7c03c045d9c6, retry 48751834561 passed, one machine root / 60 cases. Catalog consolidation gates committed; projected 23,448 / 48,120 (48.73%), not yet verified. Catalog 111 run 48753035138 pending on 4c75899b911d350d52488be6a67052044cf0f61d. Follow-up inspection succeeded; ten additional clock-family roots verified on 267863e1bdde1a555c2ad082c2a5359eccecac57; native run 48753357344 and regression 48753357168 succeeded. Further consolidated projection 23,458 / 48,120 (48.75%); pending catalog promotion. |
+| Pending integration or verification | Three FP/virtual clock extension roots / 96 native/compiled comparisons verified; catalog integration pending. Memory-selector machine batch first run 48751766308 failed due adapter literal escaping; corrected 6f8f94f8d4ac67b4932e068b0e9d7c03c045d9c6, retry 48751834561 passed, one machine root / 60 cases. Catalog consolidation gates committed; projected 23,448 / 48,120 (48.73%), not yet verified. Catalog 111 run 48753035138 pending on 4c75899b911d350d52488be6a67052044cf0f61d. Follow-up inspection succeeded; ten additional clock-family roots verified on 267863e1bdde1a555c2ad082c2a5359eccecac57; native run 48753357344 and regression 48753357168 succeeded. Further consolidated projection 23,458 / 48,120 (48.75%); catalog 112 [48753627232](https://github.com/pandorasboy/something_not_interesting/actions/runs/48753627232) on `0ed15fb56c4488190ba1e8fd6f1b67fcc0bf8802` and regression 48753627230 in progress. |
 
 | Measure | Verified count |
 |---|---:|
@@ -72,7 +72,7 @@ Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actio
 
 | Priority | Target | Next action |
 |---|---|---|
-| Shared clock closure | 24 integrated follow-up roots; three verified pending promotion; four deferred | Check catalog 111 and the clock-family consolidation run; no duplicate replay workflow needed. Inspect remaining shared renderer closures and the four deferred dependencies. |
+| Shared clock closure | 24 integrated follow-up roots; three verified pending promotion; four deferred | Check catalog 111/112 (48753035138 / 48753627232); no duplicate replay workflow needed. Inspect remaining shared renderer closures and the four deferred dependencies. |
 | Game-specific methods | 21 of the original 29 remain unmodeled | Inspect full local dependencies and exact conditional paths; preserve 15 rejected matrix roots. |
 | Containers | Remaining deque fixtures | 24 correlated range roots and 21 deque semantics integrated. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
