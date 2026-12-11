@@ -94,7 +94,12 @@ int main(int argc,char** argv) {
     wallpaperSprite.id=198; wallpaperSprite.rgba[0]=42;
     crossVersion.sprites={treeSprite,wallpaperSprite};
     const auto v3=encode(crossVersion);
-    assert(v3[4]==3 && decode(v3,crossCopy) && crossCopy.hasSourceArt);
+    assert(v3[4]==4 && decode(v3,crossCopy) && crossCopy.hasSourceArt);
+    auto legacy=v3;
+    legacy[4]=3;
+    Layout old;
+    assert(decode(legacy,old) && old.legacySourceArt && !sourceSpriteUsable(old,101,true));
+    assert(old.cells[3].items==crossCopy.cells[3].items);
     assert(findSprite(crossCopy,198)->rgba[0]==42);
     assert(unavailableReferences(crossCopy,[](uint32_t id) {
         return id==2946 ? displayBlockType : id==103 ? seedType : -1;

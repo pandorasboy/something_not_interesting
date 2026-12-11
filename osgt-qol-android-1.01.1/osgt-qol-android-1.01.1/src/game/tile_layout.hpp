@@ -81,6 +81,7 @@ struct Layout {
     bool hasIdentities = false;
     std::vector<ItemIdentity> identities;
     bool hasSourceArt = false;
+    bool legacySourceArt = false;
     std::vector<Sprite> sprites;
 };
 
@@ -113,7 +114,7 @@ inline std::vector<uint8_t> encode(const Layout& layout) {
         (!layout.hasSourceArt && !layout.sprites.empty()))
         return {};
     const auto name = safeName(layout.name);
-    std::vector<uint8_t> bytes{'G','T','I','L',static_cast<uint8_t>(layout.hasSourceArt ? 3 : layout.hasIdentities ? 2 : 1),0};
+    std::vector<uint8_t> bytes{'G','T','I','L',static_cast<uint8_t>(layout.hasSourceArt ? (layout.legacySourceArt ? 3 : 4) : layout.hasIdentities ? 2 : 1),0};
     bytes.reserve(headerSize + name.size() + cellSize * layout.cells.size() + objectSize * layout.objects.size());
     auto put = [&](uint32_t value, int size) {
         for (int i=0; i<size; ++i) {
@@ -159,7 +160,7 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
     constexpr std::array<uint8_t,4> signature{{'G','T','I','L'}};
     if (bytes.size()<headerSize || bytes.size()>maxFile ||
         !std::equal(signature.begin(),signature.end(),bytes.begin()) ||
-        (bytes[4]<1 || bytes[4]>3) || bytes[5]!=0) return false;
+        (bytes[4]<1 || bytes[4]>4) || bytes[5]!=0) return false;
     size_t pos=6;
     auto get = [&](int size) {
         uint32_t value=0;
@@ -167,7 +168,8 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
         return value;
     };
     Layout result;
-    const bool hasSprites=result.hasSourceArt=bytes[4]==3;
+    const bool hasSprites=result.hasSourceArt=bytes[4]>=3;
+    result.legacySourceArt=bytes[4]==3;
     result.hasIdentities=bytes[4]>=2;
     result.width=get(2); result.height=get(2);
     const auto nameSize=get(2),objectCount=get(4);
@@ -253,6 +255,10 @@ inline bool isTree(const Layout& layout,const Cell& cell) {
     return isTree(cell) && (!identity || identity->type==seedType || cell.extraTag==4);
 }
 
+inline bool realItemName(const std::string& name) {
+    return !name.empty() && name.compare(0,9,"null_item")!=0;
+}
+
 inline bool compatibleIdentity(const Layout& layout,uint16_t id,uint16_t type,const std::string& name) {
     if (!layout.hasIdentities) return true;
     const auto* found=findIdentity(layout,id);
@@ -274,7 +280,7 @@ inline PlacementMarker placementMarker(const Cell& expected,const Cell& actual) 
 }
 
 inline bool sourceSpriteUsable(const Layout& layout,uint32_t id,bool tree) {
-    if (id>=errorEmpty) return false;
+    if (layout.legacySourceArt || id>=errorEmpty) return false;
     const auto* identity=findIdentity(layout,static_cast<uint16_t>(id));
     return identity && (identity->type==seedType)==tree &&
            findSprite(layout,id)!=layout.sprites.end();

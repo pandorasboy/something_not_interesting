@@ -1969,14 +1969,14 @@ class Buildomatica : public patch::BasePatch
         auto localItem=[&](uint32_t id) -> bool {
             if (!id || id>=tile_layout::errorEmpty || id>=info->m_itemInfo.size()) return false;
             const auto& item=info->m_itemInfo[id];
-            return item.m_itemID==id && !item.m_displayName.empty() &&
+            return item.m_itemID==id && tile_layout::realItemName(item.m_displayName) &&
                 tile_layout::compatibleIdentity(layout,id,item.m_type,item.m_displayName);
         };
-        auto itemAtlas=[&](uint32_t id) -> SurfaceAnim* {
+        auto itemAtlas=[&](uint32_t id,bool icon=false) -> SurfaceAnim* {
             if (!localItem(id)) return nullptr;
             const auto& item=info->m_itemInfo[id];
             if (item.m_fileName.empty()) return nullptr;
-            auto* atlas=real::MusicTileSheet(manager,static_cast<uint16_t>(id),false);
+            auto* atlas=real::MusicTileSheet(manager,static_cast<uint16_t>(id),icon);
             if (!readyAtlas(atlas)) return nullptr;
             // LoadTileSheetByID substitutes page 1 when the named texture is missing.
             // Its unrelated cells must never be interpreted as this item's frames.
@@ -1989,8 +1989,8 @@ class Buildomatica : public patch::BasePatch
                 info->m_itemInfo[id&~1u].m_fileName!="tiles_page1.rttex") return nullptr;
             return atlas;
         };
-        auto sprite=[&](uint32_t id,uint16_t visual,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip) {
-            auto* atlas=itemAtlas(id);
+        auto sprite=[&](uint32_t id,uint16_t visual,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip,bool icon=false) {
+            auto* atlas=itemAtlas(id,icon);
             if (!atlas) return false;
             const auto& item=info->m_itemInfo[id];
             int frameX=item.m_frameX,frameY=item.m_frameY;
@@ -2000,6 +2000,11 @@ class Buildomatica : public patch::BasePatch
                 frameY=visual/atlas->GetFramesX();
             }
             if (frameX>=atlas->GetFramesX() || frameY>=atlas->GetFramesY()) return false;
+            if (icon) {
+                if (atlas->GetFrameWidth()<=0.f || atlas->GetFrameHeight()<=0.f) return false;
+                scale.x*=32.f/atlas->GetFrameWidth();
+                scale.y*=32.f/atlas->GetFrameHeight();
+            }
             atlas->BlitScaledAnim(point.x,point.y,frameX,frameY,&scale,ALIGNMENT_UPPER_LEFT,
                                  color,0.f,CL_Vec2f(0.f,0.f),flip,false,real::g_globalBatcher);
             return true;
@@ -2085,7 +2090,10 @@ class Buildomatica : public patch::BasePatch
                     containerType==tile_layout::displayBlockType;
                 const bool box=tile_layout::displayBox(expected.foreground);
                 if (!shelf && !block && !box) continue;
-                const float size=block ? 1.f : .40f;
+                // Slot order is the wire order. Stock 4.03 draws the
+                // second wire slot on the left and the first on the right.
+                constexpr float shelfX[]{18.f,6.f,6.f,18.f}, shelfY[]{5.f,5.f,20.f,20.f};
+                const float size=block ? 1.f : shelf ? .35f : .40f;
                 CL_Vec2f scale(camera.m_vScale.x*size,camera.m_vScale.y*size);
                 for (size_t i=0;i<contents.size();++i) {
                     const auto id=contents[i];
@@ -2101,10 +2109,12 @@ class Buildomatica : public patch::BasePatch
                     }
                     CL_Vec2f point=screen;
                     if (!block) {
-                        const float dx=i%2?17.f:2.f,dy=i/2?17.f:2.f;
+                        const float dx=shelf?shelfX[i]:(i%2?17.f:2.f);
+                        const float dy=shelf?shelfY[i]:(i/2?17.f:2.f);
                         renderer->m_camera.WorldToScreen(&point,CL_Vec2f(x*32.f+dx,y*32.f+dy));
                     }
-                    if (!sprite(id,tile_layout::unsetVisual,point,scale,0xffffffaa,false))
+                    if (shelf && sourceSprite(id,point,scale,0xffffffaa,false)) continue;
+                    if (!sprite(id,tile_layout::unsetVisual,point,scale,0xffffffaa,false,shelf))
                         sourceSprite(id,point,scale,0xffffffaa,false);
                 }
             }

@@ -529,12 +529,15 @@ bool apply(size_t index,const World* world) {
         status="Invalid tile layout";
         return false;
     }
+    // Older portable pixels used the animation frame size as the catalog
+    // stride. They can contain neighboring item art. Keep the placements.
+    if(loaded.legacySourceArt)loaded.sprites.clear();
     const auto& items=real::GetApp()->GetItemInfoManager()->m_itemInfo;
     std::map<uint32_t,size_t> unavailable;
     const auto missing=tile_layout::unavailableReferences(loaded,[&items,&loaded](uint32_t id) -> int {
         if (id>=tile_layout::errorEmpty || id>=items.size()) return -1;
         const auto& item=items[id];
-        if (item.m_itemID!=id || item.m_displayName.empty() ||
+        if (item.m_itemID!=id || !tile_layout::realItemName(item.m_displayName) ||
             !tile_layout::compatibleIdentity(loaded,id,item.m_type,item.m_displayName)) return -1;
         return item.m_type;
     },[&unavailable](uint32_t id) { ++unavailable[id]; });
@@ -543,6 +546,8 @@ bool apply(size_t index,const World* world) {
     activeWorld=world;
     activeFile=files[index];
     status="Previewing "+activeFile;
+    if(layout.legacySourceArt)
+        real::LogToConsole("Re-export this preset with the updated tile exporter to use corrected portable artwork.");
     if(missing) {
         status+=" ("+music_preview::decimal(unavailable.size())+" IDs lack preview data)";
         real::LogToConsole("Tile layout %s: %u references across %u IDs lack compatible preview data.",
