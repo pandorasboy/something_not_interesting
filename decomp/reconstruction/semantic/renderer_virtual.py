@@ -7,7 +7,15 @@ import argparse,csv,hashlib,json,pathlib,struct,traceback,sys,math
 import game_state as gs
 import matrix_closure as mc
 import renderer_extended as rext
-from renderer_virtual_evidence import SPECS
+# The dispatch contract uses only these exact proven roots and sites;
+# do not import the disassembler-only inspection program in replay.
+SPECS={
+ "HatRenderObject2":(0x10df3bc,0x10df1d4,0x148,0x10df42c),
+ "TSEDRenderObject":(0x1106d5c,0x1106a20,0x2f0,0x1106d8c),
+ "SakurasRevengeRenderObject":(0x1161678,0x11615fc,0x2d0,0x116169c),
+ "RidingGorillaRenderObject":(0x1106858,0x11067c0,0x2f0,0x1106880),
+ "YingYangPendantRenderObject":(0x113bed4,0x113bdf0,0x2f0,0x113bf00),
+}
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"virtual"))
 from lift_virtual import primary_tables
