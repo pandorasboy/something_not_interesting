@@ -1,0 +1,69 @@
+name: Independent matrix and normalization reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/transform_models.py'
+      - 'decomp/reconstruction/include/gt403/transform_model.hpp'
+      - 'decomp/reconstruction/tests/transform_native.cpp'
+      - '.github/workflows/reconstruction-transforms.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transforms:
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: [matrix, normalize]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16496122380 9778d83efa4b54437668b82b6bc6d1b0446a5b169eba7ad9f11efa652974ae1b catalog
+          fetch 16494922046 76a8f80e797162704715bf7b718625a394c13b25d9f56306ac9f68a8a0cc7607 ordered
+          fetch 16494853273 a7aa5befc2dcd28005b76384339ea99fd5b48d7d3dfe43fe6ed66e85a2432bdb geometry
+          fetch 16495997427 652ea2b668c23b1bc7cfc0252cd6b5933f9d15bf8640a2bd48757361f2908787 bytes
+
+
+      - name: Native differential and independent compiled model
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/transform_models.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
+            --mode "${{ matrix.domain }}" --ordered "$RUNNER_TEMP/ordered" --geometry "$RUNNER_TEMP/geometry" --bytes "$RUNNER_TEMP/bytes" --out "$RUNNER_TEMP/primitives"
+          c++ -std=c++17 -O2 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/transform_native.cpp -o "$RUNNER_TEMP/primitive-native"
+          "$RUNNER_TEMP/primitive-native" "$RUNNER_TEMP/primitives/transform-fixtures.txt" \
+            | tee "$RUNNER_TEMP/primitives/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-transform-${{ matrix.domain }}
+          path: ${{ runner.temp }}/primitives/
+          if-no-files-found: ignore
+          retention-days: 30
