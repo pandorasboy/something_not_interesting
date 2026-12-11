@@ -37,8 +37,13 @@ import tile_lifecycle as tl
 import renderer_math as rm
 import mechanical_dove as md
 import world_list_removal as wl
+import entity_list_reorder as el
 
 PINS={
+ "entity-list-reorder":(el,"EntityListReorderModel::",5,
+    "e8ece89506d9421e8e757600e7a857eb1f6b5d9fbcd839ac8d62b8bc5220f537",
+    "395b0576afbbdef8d5e4a54641a6c955b45df7b21aedc999c4240a271be79bd6",
+    "64ea1e3c5a85c86318ca5a80aae331521a37454ef80bf7aaeea75050646e0c6d"),
  "world-list-removal":(wl,"WorldListRemovalModel::",13,
     "ab9e9403b7e59bda10b0b16265ccd151ed59dc4c123d7d86482f4dfc21bc9202",
     "664f742fce0839f801dbe840b28906d31d5d6062c1a75c11775ea3bc3b0a70a1",
@@ -162,7 +167,7 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal","entity-list-reorder")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
@@ -176,7 +181,7 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     evidence={r["va"]:r for r in report["models"]}
     assert len(report["models"])==len(evidence)==count and set(evidence)==set(mod.ROOTS)-rejected
     verdict_stem={"renderer-cached-state":"renderer cached-state","short-fp":"short FP"}.get(kind,stem)
-    boundary_word="conditional " if kind in ("renderer-math","mechanical-dove","world-list-removal") else ""
+    boundary_word="conditional " if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder") else ""
     assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==f"{count} independent {verdict_stem} models, {count*cases} {boundary_word}native/compiled comparisons"
     lines=pinned(batch/(stem+"-fixtures.txt"),fh).decode().splitlines()
     assert lines[0]==f"gt403-{stem}-v1" and len(lines)==1+count*cases
@@ -236,11 +241,11 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 if bind["kind"]=="defined_plt":
                     objects.add("defined_PLT:"+bind["symbol"])
                 else:
-                    assert bind["kind"]=="import_plt" and kind in ("renderer-math","mechanical-dove","world-list-removal")
+                    assert bind["kind"]=="import_plt" and kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder")
                     allowed={"sin","sinf","cosf"} if kind=="renderer-math" else {"free"} if kind=="world-list-removal" else {"malloc","free"}
                     assert bind["symbol"] in allowed
                     callbacks.add("synthetic_"+bind["symbol"]+":exact_JUMP_SLOT:"+hex(bind["slot_va"]))
-            if kind in ("renderer-math","mechanical-dove","world-list-removal"):
+            if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder"):
                 events=e["math_import_events" if kind=="renderer-math" else "heap_import_events"]
                 imports={b["branch_va"]:b for b in e["bindings"] if b["kind"]=="import_plt"}
                 assert {ev["plt"] for ev in events}==set(imports)
@@ -252,6 +257,19 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                     assert all(ev["response"] is None for ev in events)
                     objects.add("exact_nonexported_FDE_unlink_0x1785748")
                 else:assert e["fde_dependency"] is None
+            if kind=="entity-list-reorder":
+                expected=[]
+                if events:
+                    assert events[0]["symbol"]=="free" and events[0]["response"] is None
+                    expected.append(wl.fde_proof(image))
+                    objects.add("exact_nonexported_FDE_unlink_0x1785748")
+                    if len(events)==2:
+                        assert op<4 and events[1]["symbol"]=="malloc" and events[1]["argument"]==24
+                        expected.append(el.insert_proof(image))
+                        assert expected[-1]["body_sha256"]=="e2b6601fd06bae532b04d276a749cdbbe4bf517e00c301f30a76ca3515ebc55e"
+                        objects.add("exact_nonexported_FDE_insert_0x178572c")
+                    else:assert len(events)==1
+                assert e["fde_dependencies"]==expected
             if e.get("immutable") and not (kind=="short-fp" and op==0):uses_immutable=True
             if kind=="renderer-vectors-final":
                 for metadata in e["metadata"]:
@@ -394,18 +412,20 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         if kind=="renderer-math":
             objects.add("finite_scalar_import_argument_response_only")
             if op in (1,3):objects.add("initialized_renderer_marker_flags_0_1_32_33")
+        if kind=="entity-list-reorder":
+            objects.add("bounded_initialized_list_fresh_node_replacement_no_pointee_destruction" if op<4 else "bounded_initialized_list_remove_without_pointee_destruction")
         if kind=="world-list-removal":
             objects.add("bounded_initialized_circular_doubly_linked_list_ordered_free_no_post_release_access")
         if kind=="mechanical-dove":
             objects.add("successful_fresh_32_byte_allocation_optional_old_pointer_relinquishment")
         fp=(kind in ("renderer-math","mechanical-dove")) or (kind=="renderer-guards" and op==1) or (kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
-        result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=kind not in ("renderer-math","mechanical-dove","world-list-removal"),
+        result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=kind not in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder"),
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
                        fp_domain=("bounded finite inputs; binary64 intermediates; FPCR 0" if (kind in ("short-geometry","short-geometry-retry") and op in (2,3)) or (kind=="renderer-math" and op in (0,1)) else "bounded finite binary32 inputs; FPCR 0") if fp else "")
-        if kind in ("renderer-math","mechanical-dove","world-list-removal"):
+        if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder"):
             assert callbacks
             result[a]["callbacks"]=sorted(callbacks)
-            result[a]["conditional_external_math" if kind=="renderer-math" else "conditional_list_free" if kind=="world-list-removal" else "conditional_allocator"]=True
+            result[a]["conditional_external_math" if kind=="renderer-math" else "conditional_list_free" if kind=="world-list-removal" or (kind=="entity-list-reorder" and op==4) else "conditional_list_reorder" if kind=="entity-list-reorder" else "conditional_allocator"]=True
     assert len(result)==count
     return result
