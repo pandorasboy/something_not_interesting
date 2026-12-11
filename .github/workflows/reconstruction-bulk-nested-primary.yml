@@ -36,7 +36,7 @@ jobs:
             mkdir "$RUNNER_TEMP/$dest"
             unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
           }
-          fetch 16500551893 ed21acee7b09f79fac6179a76ba85496d1361f36836166068ab8da464aeac84d catalog
+          fetch 16505345628 a13eb6b4e4dd37e4042514fb8ee116826134830331e19b1c940d1d02ea34cedc catalog
           fetch 16507581458 3af635001c00d7e86401afe0b0a605b796218430dae974b52b8986aeaba7a74e inspection
       - name: Replay exact nested primary bindings
         run: |
