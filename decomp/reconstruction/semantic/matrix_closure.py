@@ -172,7 +172,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
 
 class AccessFailure(Exception):pass
 
-def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write,*,qargs=None,virtual_sites=None,virtual_tail_sites=None):
+def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write,*,qargs=None,virtual_sites=None,virtual_tail_sites=None,closure_overflow=None):
     bias=0x40000000+((seed&1)<<32);extra={};closure={};slots={};bindings={}
     # Only exact symbol extents and instruction-derived defined JUMP_SLOT
     # stubs may be added. A fresh complete replay follows each discovery.
@@ -223,7 +223,8 @@ def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,re
                 extra[at]=blob;continue
             if k!=21:raise
             target=at-bias
-            if target in closure or target==va or len(closure)>=16:raise
+            if target in closure or target==va:raise
+            if len(closure)>=16 and (not closure_overflow or target not in closure_overflow or len(closure)>=16+len(closure_overflow)):raise
             if target in STUBS:
                 r=STUBS[target]
                 if r["kind"]!="defined_plt":raise
@@ -239,6 +240,8 @@ def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,re
                 if target+length>NEXT_START.get(target,target+length):raise
                 off=text[4]+target-text[3];blob=image.data[off:off+length]
             else:raise
+            if closure_overflow and target in closure_overflow:
+                assert target in symbols and hashlib.sha256(blob).hexdigest()==closure_overflow[target]
             if any(target<v+len(blob2) and v<target+len(blob) for v,blob2 in {va:raw,**closure}.items()):raise
             closure[target]=blob
     raise AssertionError("exact closure discovery budget")

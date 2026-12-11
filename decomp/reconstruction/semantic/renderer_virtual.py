@@ -198,7 +198,7 @@ def fixture(image,root,raw,kind,seed,binding):
             wr(OTHER,0x1ed4,timer(yt2));particle=True
     elif kind==5:ret=tsed()
     elif kind==6:ret=ying()
-    u,trace,fpsr,reads,writes,immutable,tls,slots,proof=mc.checked_execute(image,root,raw,seed,[gs.OBJ],regions,read,read,write,write,qargs={},virtual_sites=virt,virtual_tail_sites=tail)
+    u,trace,fpsr,reads,writes,immutable,tls,slots,proof=mc.checked_execute(image,root,raw,seed,[gs.OBJ],regions,read,read,write,write,qargs={},virtual_sites=virt,virtual_tail_sites=tail,closure_overflow={0xb2cfa8:'f9e5ee6a332dbe0fbdfeaf0caa415896ae21b3192c33fd7c57dd7aa9639dd783'} if kind==4 else None)
     for at,blob in regions.items():assert bytes(u.mem_read(at,len(blob)))==expected[at],(hex(root),seed,at)
     assert immutable==sorted(imm.items())
     assert tls==list(range(0x28,0x30)) if kind<5 else not tls
