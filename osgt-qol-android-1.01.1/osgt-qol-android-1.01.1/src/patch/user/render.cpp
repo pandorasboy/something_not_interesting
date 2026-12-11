@@ -86,6 +86,9 @@ REGISTER_GAME_FUNCTION(MusicTileSheet, "_ZN16TileSheetManager16GetTileSheetByIDE
 // The native CL_Vec2f is passed indirectly because its copy constructor is nontrivial.
 REGISTER_GAME_FUNCTION(TileLayoutGuiItem, "_Z13RenderGUIItemP8ItemInfo7CL_Vec2IfEfj13eItemBoxColorij10eAlignment",
                        void, const ItemInfo*, const CL_Vec2f*, float, uint32_t, int, int, uint32_t, eAlignment);
+REGISTER_GAME_FUNCTION(TileArtLoad, "_ZN11SurfaceAnim18LoadFileFromMemoryEPhi", bool, SurfaceAnim*, uint8_t*, int);
+REGISTER_GAME_FUNCTION(TileArtDestroy, "_ZN11SurfaceAnimD1Ev", void, SurfaceAnim*);
+REGISTER_GAME_FUNCTION(TileArtSetSmoothing, "_ZN7Surface12SetSmoothingEb", void, SurfaceAnim*, bool);
 REGISTER_GAME_FUNCTION(TextManagerAddTextByTile,
                        "_ZN11TextManager13AddTextByTileEP4TileRKSsbbN8TextItem13eTimingMethodEb", TextObject*, void*,
                        Tile* pTile, std::string msg, bool bPushToFront, bool bOnlyAddIfTileBlank, int timing,
@@ -1390,6 +1393,9 @@ class Buildomatica : public patch::BasePatch
         RESOLVE_SYMBOL(MusicTileSheetManager);
         RESOLVE_SYMBOL(MusicTileSheet);
         RESOLVE_SYMBOL(TileLayoutGuiItem);
+        RESOLVE_SYMBOL(TileArtLoad);
+        RESOLVE_SYMBOL(TileArtDestroy);
+        RESOLVE_SYMBOL(TileArtSetSmoothing);
         RESOLVE_SYMBOL(TextManagerAddTextByTile);
         real::g_fireBatcher = (void*)dlsym(game.getGameHandle(), pattern::g_fireBatcher.c_str());
 
@@ -1875,8 +1881,53 @@ class Buildomatica : public patch::BasePatch
         real::DrawFilledRect(rect,0xffffff20u,0.f,&zero);
     }
 
+    static SurfaceAnim* TileArtAtlas()
+    {
+        constexpr size_t columns=16, side=columns*tile_layout::spriteEdge, header=124;
+        alignas(SurfaceAnim) static unsigned char storage[sizeof(SurfaceAnim)];
+        static SurfaceAnim* surface=nullptr;
+        static uint64_t generation=0;
+        if (generation==tiles_android::generation && (!surface || surface->m_texture!=0xffff)) return surface;
+        generation=tiles_android::generation;
+        if (surface) {
+            real::TileArtDestroy(surface);
+            surface=nullptr;
+        }
+        const auto& sprites=tiles_android::layout.sprites;
+        if (sprites.empty() || !real::TileArtLoad || !real::TileArtDestroy) return nullptr;
+
+        // Generate the native texture header ourselves. Imported files can
+        // supply bounded RGBA pixels only, never a native texture header.
+        std::vector<uint8_t> rttex(header+side*side*4);
+        std::memcpy(rttex.data(),"RTTXTR",6);
+        auto put=[&](size_t offset,uint32_t value) {
+            for (size_t i=0;i<4;++i) rttex[offset+i]=static_cast<uint8_t>(value>>(8*i));
+        };
+        put(8,side); put(12,side); put(16,0x1401); put(20,side); put(24,side);
+        put(28,1); put(32,1);
+        put(100,side); put(104,side); put(108,side*side*4);
+        for (size_t i=0;i<sprites.size();++i) {
+            constexpr size_t edge=tile_layout::spriteEdge;
+            const size_t x=i%columns*edge,y=i/columns*edge;
+            for (size_t row=0;row<edge;++row)
+                std::memcpy(rttex.data()+header+((side-1-y-row)*side+x)*4,
+                            sprites[i].rgba.data()+row*edge*4,edge*4);
+        }
+
+        surface=new(storage) SurfaceAnim;
+        if (!real::TileArtLoad(surface,rttex.data(),static_cast<int>(rttex.size()))) {
+            real::TileArtDestroy(surface);
+            surface=nullptr;
+            return nullptr;
+        }
+        surface->SetupAnim(columns,columns);
+        if (real::TileArtSetSmoothing) real::TileArtSetSmoothing(surface,false);
+        return surface;
+    }
+
     static void DrawTileLayout(WorldRenderer* renderer)
     {
+        auto* sourceAtlas=TileArtAtlas();
         if (!renderer || !tiles_android::activeWorld || renderer->m_pWorld!=tiles_android::activeWorld)
             return;
         const auto& layout=tiles_android::layout;
@@ -1903,24 +1954,37 @@ class Buildomatica : public patch::BasePatch
         };
         if (!manager || !real::MusicTileSheet) return;
         auto* emptyAtlas=real::MusicTileSheet(manager,0,false);
-        auto blitEmpty=[&](const CL_Vec2f& point,CL_Vec2f scale) {
-            // Item 0 (Blank) in the stock tiles_page1 atlas is the red EMPTY glyph.
-            if (readyAtlas(emptyAtlas) && emptyAtlas->GetFramesX()>16 && emptyAtlas->GetFramesY()>1)
-                emptyAtlas->BlitScaledAnim(point.x,point.y,16,1,&scale,ALIGNMENT_UPPER_LEFT,0xffffffddu,
-                    0.f,CL_Vec2f(0.f,0.f),false,false,real::g_globalBatcher);
+        auto sourceSprite=[&](uint32_t id,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip,bool tree=false) {
+            if (!readyAtlas(sourceAtlas)) return false;
+            const auto* identity=tile_layout::findIdentity(layout,id);
+            if (!identity || (identity->type==tile_layout::seedType)!=tree) return false;
+            const auto found=tile_layout::findSprite(layout,id);
+            if (found==layout.sprites.end()) return false;
+            const auto index=found-layout.sprites.begin();
+            sourceAtlas->BlitScaledAnim(point.x,point.y,index%16,index/16,&scale,ALIGNMENT_UPPER_LEFT,
+                                       color,0.f,CL_Vec2f(0.f,0.f),flip,false,real::g_globalBatcher);
+            return true;
+        };
+        auto localItem=[&](uint32_t id) -> bool {
+            if (!id || id>=tile_layout::errorEmpty || id>=info->m_itemInfo.size()) return false;
+            const auto& item=info->m_itemInfo[id];
+            return item.m_itemID==id && tile_layout::compatibleIdentity(layout,id,item.m_type,item.m_displayName);
         };
         auto itemAtlas=[&](uint32_t id) -> SurfaceAnim* {
-            if (!id || id>=tile_layout::errorEmpty || id>=info->m_itemInfo.size()) return nullptr;
+            if (!localItem(id)) return nullptr;
             const auto& item=info->m_itemInfo[id];
-            if (item.m_itemID!=id || item.m_fileName.empty()) return nullptr;
+            if (item.m_fileName.empty()) return nullptr;
             auto* atlas=real::MusicTileSheet(manager,static_cast<uint16_t>(id),false);
             if (!readyAtlas(atlas)) return nullptr;
             // LoadTileSheetByID substitutes page 1 when the named texture is missing.
             // Its unrelated cells must never be interpreted as this item's frames.
             if (atlas==emptyAtlas) {
                 const auto& file=info->m_itemInfo[id&~1u].m_fileName;
-                if (file!="tiles_page1.rttex") return nullptr;
+                if (file!="tiles_page1.rttex" ||
+                    (!item.m_frameX && !item.m_frameY && id!=198 && id!=199)) return nullptr;
             }
+            if (!atlas->m_textureLoaded.empty() && atlas->m_textureLoaded.find("tiles_page1.rttex")!=std::string::npos &&
+                info->m_itemInfo[id&~1u].m_fileName!="tiles_page1.rttex") return nullptr;
             return atlas;
         };
         auto sprite=[&](uint32_t id,uint16_t visual,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip) {
@@ -1978,59 +2042,61 @@ class Buildomatica : public patch::BasePatch
                 for(auto it=saved.first;it!=saved.second && slot<contents.size();++it)
                     contents[slot++]=it->item;
             }
-            const bool bg=tile_layout::backgroundMatches(expected,actual);
+            // A matching numeric ID can still be using the game's fallback
+            // atlas. Overlay the source sprite when the native art is missing.
+            const bool sourceBackground=tile_layout::findSprite(layout,expected.background)!=layout.sprites.end();
+            const bool sourceForeground=tile_layout::findSprite(layout,expected.foreground)!=layout.sprites.end();
+            const bool bg=tile_layout::backgroundMatches(expected,actual) &&
+                (!sourceBackground || itemAtlas(expected.background));
+            const bool validForeground=!sourceForeground || itemAtlas(expected.foreground);
+            fg=fg && validForeground;
             if(fg && bg)continue;
 
             CL_Vec2f screen;
             renderer->m_camera.WorldToScreen(&screen,CL_Vec2f(x*32.f,y*32.f));
-            bool removeMarker=false, missing=false;
-            if (!bg) {
-                removeMarker=!expected.background;
-                missing=expected.background &&
-                    !sprite(expected.background,expected.backgroundVisual,screen,camera.m_vScale,0xffffff65,false);
-            }
-            if (!fg) {
-                const bool drawn=expected.foreground && (tile_layout::isTree(expected)
-                    ? tree(expected.foreground,x,y)
-                    : sprite(expected.foreground,expected.visual,screen,camera.m_vScale,0xffffff88,
-                             (expected.flags&tile_layout::facingLeft)!=0));
-                removeMarker=removeMarker || !expected.foreground;
-                missing=missing || (expected.foreground && !drawn);
+            if (!bg && expected.background && expected.background!=tile_layout::errorEmpty &&
+                !sourceSprite(expected.background,screen,camera.m_vScale,0xffffff65,false))
+                sprite(expected.background,expected.backgroundVisual,screen,camera.m_vScale,0xffffff65,false);
+            if (!fg && expected.foreground && expected.foreground!=tile_layout::errorEmpty) {
+                if (tile_layout::isTree(expected)) {
+                    if (layout.hasSourceArt) sourceSprite(expected.foreground,screen,camera.m_vScale,0xffffff88,false,true);
+                    else tree(expected.foreground,x,y);
+                    continue;
+                }
+                const bool flip=(expected.flags&tile_layout::facingLeft)!=0;
+                if (expected.foreground!=actual.foreground || !validForeground ||
+                    tile_layout::isTree(actual) || ((expected.flags^actual.flags)&tile_layout::foregroundAppearance)) {
+                    if (!sourceSprite(expected.foreground,screen,camera.m_vScale,0xffffff88,flip))
+                        sprite(expected.foreground,expected.visual,screen,camera.m_vScale,0xffffff88,flip);
+                }
+
                 const bool shelf=expected.display==tile_layout::Display::Shelf;
                 const bool block=expected.display==tile_layout::Display::Block;
                 const bool box=tile_layout::displayBox(expected.foreground);
-                if (drawn && (shelf || block || box)) {
-                    // Stock 4.03 DrawTile uses the tile origin and full camera scale
-                    // for Display Block, and these anchors at 0.35x for a shelf.
-                    // The saved order keeps the first two shelf slots swapped.
-                    constexpr float shelfX[]{18.f,6.f,6.f,18.f}, shelfY[]{5.f,5.f,20.f,20.f};
-                    const float size=block ? 1.f : shelf ? .35f : .5f;
-                    CL_Vec2f scale(camera.m_vScale.x*size,camera.m_vScale.y*size);
-                    for (size_t i=0;i<contents.size();++i) {
-                        const auto id=contents[i];
-                        if (!id) continue;
-                        const float dx=shelf ? shelfX[i] : box ? (i%2)*16.f : 0.f;
-                        const float dy=shelf ? shelfY[i] : box ? (i/2)*16.f : 0.f;
-                        CL_Vec2f point;
-                        renderer->m_camera.WorldToScreen(&point,CL_Vec2f(x*32.f+dx,y*32.f+dy));
-                        if (real::TileLayoutGuiItem && itemAtlas(id)) {
-                            real::TileLayoutGuiItem(&info->m_itemInfo[id],&point,scale.x,0xffffffaa,
-                                                   block ? -1 : 0,-1,block ? 2u : 0u,ALIGNMENT_UPPER_LEFT);
-                        } else {
-                            blitEmpty(point,scale);
-                        }
+                if (!shelf && !block && !box) continue;
+                const float size=block ? 1.f : .40f;
+                CL_Vec2f scale(camera.m_vScale.x*size,camera.m_vScale.y*size);
+                for (size_t i=0;i<contents.size();++i) {
+                    const auto id=contents[i];
+                    if (!id || id==tile_layout::errorEmpty) continue;
+                    if (!box && expected.foreground==actual.foreground &&
+                        expected.display==actual.display && id==actual.items[i]) continue;
+                    if (block && real::TileLayoutGuiItem && localItem(id) &&
+                        readyAtlas(real::MusicTileSheet(manager,static_cast<uint16_t>(id),true))) {
+                        // Use the native Display Block path, including its icon atlas
+                        // and full camera scale, even when the base tile already matches.
+                        real::TileLayoutGuiItem(&info->m_itemInfo[id],&screen,scale.x,0xffffffaa,
+                                                -1,-1,2u,ALIGNMENT_UPPER_LEFT);
+                        continue;
                     }
+                    CL_Vec2f point=screen;
+                    if (!block) {
+                        const float dx=i%2?17.f:2.f,dy=i/2?17.f:2.f;
+                        renderer->m_camera.WorldToScreen(&point,CL_Vec2f(x*32.f+dx,y*32.f+dy));
+                    }
+                    if (!sprite(id,tile_layout::unsetVisual,point,scale,0xffffffaa,false))
+                        sourceSprite(id,point,scale,0xffffffaa,false);
                 }
-            }
-            if (missing) blitEmpty(screen,camera.m_vScale);
-            else if (removeMarker) {
-                Rectf corner;
-                corner.left=screen.x;
-                corner.top=screen.y;
-                corner.right=screen.x+10.f*camera.m_vScale.x;
-                corner.bottom=screen.y+10.f*camera.m_vScale.y;
-                CL_Vec2f zero(0.f,0.f);
-                real::DrawFilledRect(corner,0xffb45f99u,0.f,&zero);
             }
         }
         if(real::g_globalBatcher)real::RenderBatcherFlush(real::g_globalBatcher,0,-1);

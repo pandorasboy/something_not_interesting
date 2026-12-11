@@ -434,6 +434,7 @@ namespace tiles_android {
 std::vector<std::string> files;
 tile_layout::Layout layout;
 const World* activeWorld=nullptr;
+uint64_t generation=0;
 std::string status;
 
 tile_layout::Cell capture(const Tile& tile) {
@@ -443,7 +444,8 @@ tile_layout::Cell capture(const Tile& tile) {
     cell.flags=tile.m_flags;
     cell.visual=tile.m_visual;
     cell.backgroundVisual=tile.m_visualBG;
-    const auto* extra=static_cast<const unsigned char*>(tile.m_pTileExtra);
+    const auto* extra=(cell.flags & 1u) && cell.foreground ?
+        static_cast<const unsigned char*>(tile.m_pTileExtra) : nullptr;
     cell.extraTag=extra?extra[8]:0;
     const auto& items=real::GetApp()->GetItemInfoManager()->m_itemInfo;
     if(cell.foreground>=items.size() || items[cell.foreground].m_itemID!=cell.foreground) return cell;
@@ -532,11 +534,12 @@ bool apply(size_t index,const World* world) {
         return item.m_type;
     });
     layout=std::move(loaded);
+    ++generation;
     activeWorld=world;
     status="Previewing "+layout.name;
     if(missing) {
-        status="ERROR! (EMPTY): "+music_preview::decimal(missing);
-        real::LogToConsole("Tile layout %s has %u unavailable item references. The EMPTY sprite marks those items.",
+        status+=" ("+music_preview::decimal(missing)+" unavailable)";
+        real::LogToConsole("Tile layout %s skipped %u unavailable item references.",
                            layout.name.c_str(),static_cast<unsigned>(missing));
     }
     if(layout.width!=world->m_tiles.m_sizeX || layout.height!=world->m_tiles.m_sizeY)
@@ -589,6 +592,7 @@ void clear() {
     if(activeWorld) {
         activeWorld=nullptr;
         layout={};
+        ++generation;
         status.clear();
     }
 }

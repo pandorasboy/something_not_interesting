@@ -23,7 +23,11 @@ constexpr uint16_t errorEmpty = 0xffff;
 constexpr uint16_t backgroundAppearance = 0x0100;
 constexpr size_t maxIdentities = errorEmpty - 1;
 constexpr size_t identitySize = 8;
-constexpr size_t maxFile = maxFileV1 + 4 + maxIdentities * identitySize;
+constexpr size_t maxFileV2 = maxFileV1 + 4 + maxIdentities * identitySize;
+constexpr size_t spriteEdge = 32;
+constexpr size_t spriteBytes = spriteEdge * spriteEdge * 4;
+constexpr size_t maxSprites = 256;
+constexpr size_t maxFile = maxFileV2 + 2 + maxSprites * (2 + spriteBytes);
 constexpr uint16_t seedType = 19, displayBlockType = 61, displayShelfType = 83;
 
 
@@ -64,6 +68,11 @@ inline uint32_t itemNameHash(const std::string& name) {
     return hash;
 }
 
+struct Sprite {
+    uint16_t id;
+    std::array<uint8_t, spriteBytes> rgba;
+};
+
 struct Layout {
     std::string name;
     int width = 0, height = 0;
@@ -71,7 +80,15 @@ struct Layout {
     std::vector<DisplayObject> objects;
     bool hasIdentities = false;
     std::vector<ItemIdentity> identities;
+    bool hasSourceArt = false;
+    std::vector<Sprite> sprites;
 };
+
+inline const ItemIdentity* findIdentity(const Layout& layout,uint16_t id) {
+    const auto found=std::lower_bound(layout.identities.begin(),layout.identities.end(),id,
+        [](const ItemIdentity& item,uint16_t value) {return item.id<value;});
+    return found!=layout.identities.end() && found->id==id ? &*found : nullptr;
+}
 
 inline bool validSize(int w, int h) { return w > 0 && h > 0 && w <= 256 && h <= 256; }
 
@@ -92,8 +109,11 @@ inline std::vector<uint8_t> encode(const Layout& layout) {
         layout.objects.size()>maxObjects) return {};
     if (layout.identities.size() > maxIdentities || (!layout.hasIdentities && !layout.identities.empty()))
         return {};
+    if (layout.sprites.size() > maxSprites || (layout.hasSourceArt && !layout.hasIdentities) ||
+        (!layout.hasSourceArt && !layout.sprites.empty()))
+        return {};
     const auto name = safeName(layout.name);
-    std::vector<uint8_t> bytes{'G','T','I','L',static_cast<uint8_t>(layout.hasIdentities ? 2 : 1),0};
+    std::vector<uint8_t> bytes{'G','T','I','L',static_cast<uint8_t>(layout.hasSourceArt ? 3 : layout.hasIdentities ? 2 : 1),0};
     bytes.reserve(headerSize + name.size() + cellSize * layout.cells.size() + objectSize * layout.objects.size());
     auto put = [&](uint32_t value, int size) {
         for (int i=0; i<size; ++i) {
@@ -122,6 +142,16 @@ inline std::vector<uint8_t> encode(const Layout& layout) {
             previous=item.id;
         }
     }
+    if (layout.hasSourceArt) {
+        put(layout.sprites.size(),2);
+        uint16_t previous=0;
+        for (const auto& sprite : layout.sprites) {
+            if (sprite.id<=previous || !findIdentity(layout,sprite.id)) return {};
+            put(sprite.id,2);
+            bytes.insert(bytes.end(),sprite.rgba.begin(),sprite.rgba.end());
+            previous=sprite.id;
+        }
+    }
     return bytes;
 }
 
@@ -129,7 +159,7 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
     constexpr std::array<uint8_t,4> signature{{'G','T','I','L'}};
     if (bytes.size()<headerSize || bytes.size()>maxFile ||
         !std::equal(signature.begin(),signature.end(),bytes.begin()) ||
-        (bytes[4]!=1 && bytes[4]!=2) || bytes[5]!=0) return false;
+        (bytes[4]<1 || bytes[4]>3) || bytes[5]!=0) return false;
     size_t pos=6;
     auto get = [&](int size) {
         uint32_t value=0;
@@ -137,7 +167,8 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
         return value;
     };
     Layout result;
-    result.hasIdentities=bytes[4]==2;
+    const bool hasSprites=result.hasSourceArt=bytes[4]==3;
+    result.hasIdentities=bytes[4]>=2;
     result.width=get(2); result.height=get(2);
     const auto nameSize=get(2),objectCount=get(4);
     if (!validSize(result.width,result.height) || !nameSize || nameSize>maxName || objectCount>maxObjects)
@@ -173,7 +204,9 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
     std::sort(result.objects.begin(),result.objects.end());
     if (result.hasIdentities) {
         const auto identityCount=get(4);
-        if (identityCount>maxIdentities || bytes.size()!=pos+identityCount*identitySize) return false;
+        const auto identityEnd=pos+identityCount*identitySize;
+        if (identityCount>maxIdentities ||
+            (hasSprites ? bytes.size()<identityEnd+2 : bytes.size()!=identityEnd)) return false;
         result.identities.reserve(identityCount);
         uint16_t previous=0;
         for (uint32_t i=0; i<identityCount; ++i) {
@@ -184,8 +217,30 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
             previous=id;
         }
     }
+    if (hasSprites) {
+        const auto spriteCount=get(2);
+        if (spriteCount>maxSprites ||
+            bytes.size()!=pos+spriteCount*(2+spriteBytes)) return false;
+        result.sprites.reserve(spriteCount);
+        uint16_t previous=0;
+        for (uint32_t i=0; i<spriteCount; ++i) {
+            Sprite sprite;
+            sprite.id=get(2);
+            if (sprite.id<=previous || !findIdentity(result,sprite.id)) return false;
+            std::copy_n(bytes.data()+pos,spriteBytes,sprite.rgba.data());
+            pos+=spriteBytes;
+            previous=sprite.id;
+            result.sprites.push_back(std::move(sprite));
+        }
+    }
     layout=std::move(result);
     return true;
+}
+
+inline auto findSprite(const Layout& layout,uint32_t id) {
+    const auto found=std::lower_bound(layout.sprites.begin(),layout.sprites.end(),id,
+        [](const Sprite& sprite,uint32_t value) {return sprite.id<value;});
+    return found!=layout.sprites.end() && found->id==id ? found : layout.sprites.end();
 }
 
 inline bool isTree(const Cell& cell) {
@@ -195,26 +250,27 @@ inline bool isTree(const Cell& cell) {
 
 inline bool compatibleIdentity(const Layout& layout,uint16_t id,uint16_t type,const std::string& name) {
     if (!layout.hasIdentities) return true;
-    const auto found=std::lower_bound(layout.identities.begin(),layout.identities.end(),id,
-        [](const ItemIdentity& item,uint16_t value) {return item.id<value;});
-    return found!=layout.identities.end() && found->id==id && found->type==type &&
-           found->nameHash==itemNameHash(name);
+    const auto* found=findIdentity(layout,id);
+    return found && found->type==type && found->nameHash==itemNameHash(name);
 }
 
 template<class GetType>
 size_t maskUnavailable(Layout& layout, GetType getType) {
     size_t missing=0;
     auto replace=[&](auto& id) {
-        if (!id || (id<errorEmpty && getType(id)>=0)) return;
+        if (!id || (id<errorEmpty && (getType(id)>=0 || findSprite(layout,id)!=layout.sprites.end()))) return;
         id=errorEmpty;
         ++missing;
     };
     for (auto& cell:layout.cells) {
         const auto id=cell.foreground;
         const int type=id && id<errorEmpty ? getType(id) : -1;
-        if (id && (type<0 || (isTree(cell) && type!=seedType) ||
-                   (cell.display==Display::Block && type!=displayBlockType) ||
-                   (cell.display==Display::Shelf && type!=displayShelfType))) {
+        const bool hasArt=findSprite(layout,id)!=layout.sprites.end();
+        const auto* source=findIdentity(layout,id);
+        if (source && source->type!=seedType && cell.extraTag!=4) cell.flags&=~treeFlag;
+        const bool hasTreeArt=hasArt && source && source->type==seedType;
+        if (id && ((type<0 && !hasArt) ||
+                   (isTree(cell) && (layout.hasSourceArt ? !hasTreeArt : type!=seedType)))) {
             cell.foreground=errorEmpty;
             cell.flags&=~(treeFlag|foregroundAppearance);
             cell.visual=unsetVisual;
@@ -223,6 +279,12 @@ size_t maskUnavailable(Layout& layout, GetType getType) {
             cell.display=Display::None;
             ++missing;
         } else {
+            // Preserve the tile even if its display metadata cannot be used.
+            if ((cell.display==Display::Block && type!=displayBlockType) ||
+                (cell.display==Display::Shelf && type!=displayShelfType)) {
+                cell.display=Display::Unavailable;
+                cell.items={};
+            }
             for (auto& item:cell.items) replace(item);
         }
         replace(cell.background);

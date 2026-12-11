@@ -86,6 +86,33 @@ int main(int argc,char** argv) {
     assert(crossCopy.cells[3].items[0]==errorEmpty && crossCopy.cells[3].display==Display::Block);
     assert(crossCopy.cells[4].foreground==errorEmpty);
 
+    // Source art keeps the actual IDs of new tiles and trees, even
+    // when the destination catalog cannot resolve them.
+    crossVersion.hasSourceArt=true;
+    Sprite treeSprite{}, wallpaperSprite{};
+    treeSprite.id=101; treeSprite.rgba[3]=255;
+    wallpaperSprite.id=198; wallpaperSprite.rgba[0]=42;
+    crossVersion.sprites={treeSprite,wallpaperSprite};
+    const auto v3=encode(crossVersion);
+    assert(v3[4]==3 && decode(v3,crossCopy) && crossCopy.hasSourceArt);
+    assert(findSprite(crossCopy,198)->rgba[0]==42);
+    assert(maskUnavailable(crossCopy,[](uint32_t id) {
+        return id==2946 ? displayBlockType : id==103 ? seedType : -1;
+    })==4);
+    assert(isTree(crossCopy.cells[0]) && crossCopy.cells[0].foreground==101);
+    assert(crossCopy.cells[0].background==198);
+    assert(crossCopy.cells[1].foreground==errorEmpty && !isTree(crossCopy.cells[1]));
+    assert(crossCopy.cells[4].background==0 && crossCopy.cells[4].items[0]==0);
+    broken=v3;
+    broken[broken.size()-2-spriteBytes]=101;
+    broken[broken.size()-1-spriteBytes]=0;
+    assert(!decode(broken,crossCopy));
+    broken=v3;
+    broken.pop_back();
+    assert(!decode(broken,crossCopy));
+    crossVersion.sprites.clear();
+    assert(decode(encode(crossVersion),crossCopy) && crossCopy.hasSourceArt && crossCopy.sprites.empty());
+
     auto actual=copy.cells[0];
     assert(foregroundMatches(copy.cells[0],actual) && backgroundMatches(copy.cells[0],actual));
     actual.items[3]=23;

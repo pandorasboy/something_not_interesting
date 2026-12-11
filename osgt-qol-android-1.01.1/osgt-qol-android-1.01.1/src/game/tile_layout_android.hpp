@@ -8,6 +8,7 @@ namespace tiles_android {
 extern std::vector<std::string> files;
 extern tile_layout::Layout layout;
 extern const World* activeWorld;
+extern uint64_t generation;
 extern std::string status;
 tile_layout::Cell capture(const Tile& tile);
 bool displayObjects(const World& world,std::vector<tile_layout::DisplayObject>& objects);
