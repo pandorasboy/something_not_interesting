@@ -7,7 +7,7 @@
 namespace gt403::RendererCachedStateModel {
 using U=std::uint64_t;using W=std::uint32_t;
 using GameStateModel::from_bits;
-using Input=std::array<U,42>;
+using Input=std::array<U,45>;
 using Result=std::array<U,18>;
 // Explicit bounded initialized views, not a recovered object ABI.
 inline void ComidaCrusherUpdate(Result& r,const Input& x){
@@ -19,7 +19,7 @@ inline void ComidaCrusherUpdate(Result& r,const Input& x){
 }
 inline void SeafoamScarfUpdate(Result& r,const Input& x){
     if(from_bits(W(x[15]))==0&&from_bits(W(x[16]))==0){r[4]=11;r[5]=10;return;}
-    const U i=(x[0]/125)%4;
+    const U i=(x[0]/200)%4;
     r[4]=x[34+2*i];r[5]=x[35+2*i];
 }
 inline void ShadowCrownUpdate(Result& r,const Input& x,W tick){
@@ -34,12 +34,16 @@ inline void ZombieHorseUpdate(Result& r,const Input& x,W tick){
     else if(r[6]==0){r[7]=W(r[7]+(x[2]?0:x[23]));if(v>threshold)r[6]=1;}
     r[8]=tick;
 }
-inline U CachedStateLookup(){return 1;} // unique existing matching node in the explicit fixture contract
+inline U CachedStateLookup(const Input& x){
+    // Two-node initialized chain; keys are exact fixture addresses.
+    for(U i=0;i<2;++i)if(x[43+i]==x[42])return i+1;
+    throw std::invalid_argument("uncached state");
+}
 inline Result Evaluate(U kind,const Input& x){
     const W tick=x[2]?x[0]:x[1];
     Result r={x[10],x[11],x[6],x[12],x[13],x[14],x[20],x[21],x[22],0};
     for(unsigned i=0;i<8;++i)r[10+i]=x[26+i];
-    if(kind>=4){r[9]=CachedStateLookup();return r;}
+    if(kind>=4){r[9]=CachedStateLookup(x);return r;}
     if(!x[8]&&(kind==0||kind==2))return r;
     if(x[3]&1){if(!r[2])r[2]=x[4];if(r[2]&&r[2]<0x80000000u)r[0]=RendererStateModel::Frame(tick,x[7],r[2]);}
     if(x[3]&32)r[1]=RendererStateModel::Frame(tick,x[7],x[5]);
