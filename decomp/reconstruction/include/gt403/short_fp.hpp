@@ -30,10 +30,11 @@ inline W BxLog(W input,const std::array<W,9>& c){
     const float a1=std::fma(from_bits(c[3]),quartic,from_bits(c[5]));
     const float b0=std::fma(a0,quartic,from_bits(c[6]));
     const float b1=std::fma(a1,quartic,from_bits(c[7]));
-    const float d0=std::fma(b0,quartic,a0);
+    // s2 has already been overwritten by the half-square before MOV v4.s[0], v2.s[0].
+    const float half=(delta*0.5f)*delta;
+    const float d0=std::fma(b0,quartic,half);
     const float d1=std::fma(b1,quartic,from_bits(c[8]));
     const float poly=std::fma(square,d1,d0);
-    const float half=(delta*0.5f)*delta;
     const float remainder=std::fma(ratio,poly,delta-half);
     const int exponent=int((input>>23)&255)-(low?127:126);
     return to_bits(std::fma(static_cast<float>(exponent),from_bits(c[1]),remainder));
