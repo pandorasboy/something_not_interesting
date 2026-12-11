@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 104). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 105). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,29 +8,29 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `ee9d6e1ecdf2ce24e05ab751d17a1d83f44d69c3` |
-| Catalog run | [48640650037](https://github.com/pandorasboy/something_not_interesting/actions/runs/48640650037), workflow run #104 |
-| Semantic regression | [48640650036](https://github.com/pandorasboy/something_not_interesting/actions/runs/48640650036), 21/21 tests passed in Actions. |
-| Catalog artifact | `16452089847`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `41b8272e33820caf09d63f41c7cc6fda32705ed9da20ce4a03bda1dcfbbbea8a` (connector archive independently rehashed; workflow succeeded) |
-| Catalog artifact expiry | 2027-01-09 20:40:29 UTC |
+| Verified catalog/code commit | `05d24259549c5d2703c4bef4258425f3b8b71fb0` |
+| Catalog run | [48728730905](https://github.com/pandorasboy/something_not_interesting/actions/runs/48728730905), workflow run #105 |
+| Semantic regression | [48728730950](https://github.com/pandorasboy/something_not_interesting/actions/runs/48728730950), 21/21 tests passed in Actions. |
+| Catalog artifact | `16494002533`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `f97ae712b9ac2eeac856d84213fbed14b388d27515ad723b5c4ab601cce35d27` (connector archive independently rehashed; workflow succeeded) |
+| Catalog artifact expiry | 2027-01-10 06:38:41 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | 1,340 forwarding roots / 10,720 cases passed; catalog 105 run 48728730905 in progress. 2,124 single-call framed delegation roots / 16,992 cases passed (48729085662); next consolidated promotion pending. New exact signed-memory/release-store machine extension queued; no downstream callee or concurrency equivalence claimed. |
+| Pending integration or verification | Catalog 105 integrated 1,340 conditional forwarding roots. Next promotion: 2,124 framed delegates and two exact signed-memory machine lifts, four native/compiled machine cases; catalog pending. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 17,245 (35.84%) |
-| Remaining defined dynamic starts | 30,875 |
+| Modeled defined dynamic starts | 18,585 (38.62%) |
+| Remaining defined dynamic starts | 29,535 |
 | Machine lifts | 17,027 |
-| Semantic models | 7,444 |
-| Other/non-library named semantic models | 3,241 |
+| Semantic models | 8,784 |
+| Other/non-library named semantic models | 4,149 |
 | Compiled native machine-oracle cases | 34,048 |
 | Actual immutable-data-backed models | 218 |
 | Distinct bulk candidates / accepted / rejected | 1,930 / 1,769 / 161 |
 | Unmodeled dependency/type / complex CFG / small extension routes | 28,285 / 1,765 / 825 |
 
-The catalog contains 57,572 native text entries and 17,256 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 18,596 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
 ### Verified batch since catalog 86
 
@@ -56,7 +56,7 @@ Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actio
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
 | Durable inputs | Pinned baseline and historic artifacts | Keep private copies outside the tracked tree and verify hashes and expiry before reuse. |
 
-Direct Cloud CLI access to the artifact storage redirect returned HTTP 403. The GitHub connector downloaded the new catalog archive and the GitHub Actions runner independently rehashed the pinned baseline and the new native evidence. The catalog 104 ZIP was downloaded through the connector and independently SHA-256 rehashed; ZIP CRC passed.
+Direct Cloud CLI access to the artifact storage redirect returned HTTP 403. The GitHub connector downloaded the new catalog archive and the GitHub Actions runner independently rehashed the pinned baseline and the new native evidence. The catalog 105 ZIP was downloaded through the connector and independently SHA-256 rehashed; ZIP CRC passed.
 
 ## 3. Start in either environment
 
@@ -71,7 +71,7 @@ git switch decomp-4.03
 git pull --ff-only origin decomp-4.03
 git rev-parse HEAD
 gh auth status
-gh run view 48640650037 --repo pandorasboy/something_not_interesting
+gh run view 48728730905 --repo pandorasboy/something_not_interesting
 ```
 
 If the working tree has changes or a divergence, preserve them and reconcile rather than discarding or force-pulling. A local authorized ELF is optional for reading documentation and writing code, but required for local native verification. Set its path yourself; do not put the URL or credentials into the repository. Example POSIX shell setup (replace the path):
@@ -103,7 +103,7 @@ The canonical complete input map (artifact IDs, run IDs, output paths, tool vers
 | Leaf source / native fixtures | 48385690040 | 16325867956 |
 | Direct call source / native fixtures | 48389033359 | 16328670471 |
 | ELF data provenance | 48309832173 | 16287907113 |
-| Latest catalog (104) | 48640650037 | 16452089847 |
+| Latest catalog (105) | 48728730905 | 16494002533 |
 
 With an authenticated `gh` CLI and appropriate repository/artifact permissions, download the exact catalog archive (rather than using a previously mounted chat file):
 
@@ -111,8 +111,8 @@ With an authenticated `gh` CLI and appropriate repository/artifact permissions, 
 umask 077
 CACHE="$HOME/.cache/gt403-private"
 mkdir -p "$CACHE"
-gh api repos/pandorasboy/something_not_interesting/actions/artifacts/16452089847/zip > "$CACHE/catalog-104.zip"
-printf '%s  %s\n' '41b8272e33820caf09d63f41c7cc6fda32705ed9da20ce4a03bda1dcfbbbea8a' "$CACHE/catalog-104.zip" | sha256sum -c -
+gh api repos/pandorasboy/something_not_interesting/actions/artifacts/16494002533/zip > "$CACHE/catalog-104.zip"
+printf '%s  %s\n' 'f97ae712b9ac2eeac856d84213fbed14b388d27515ad723b5c4ab601cce35d27' "$CACHE/catalog-104.zip" | sha256sum -c -
 mkdir -p "$CACHE/catalog-104"
 unzip -q "$CACHE/catalog-104.zip" -d "$CACHE/catalog-104"
 ```

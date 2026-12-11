@@ -22,6 +22,7 @@ def evaluate(p,args,mem,reads):
     return (value+delta)&fw.MASK
 
 def verify(data,text,symbols,batch,kind,names,base,machine_rows):
+    if kind=='framed-delegation':return verify_framed(data,text,symbols,batch,names,base,machine_rows)
     count,fixture_sha,evidence_sha,label=PINS[kind]
     direct=kind=="direct-forwarding"
     report=json.loads(pinned(batch/(kind+"-evidence.json"),evidence_sha))
@@ -112,3 +113,59 @@ def verify(data,text,symbols,batch,kind,names,base,machine_rows):
     assert take(4 if direct else 2)==[0]*(4 if direct else 2)
     assert next(rows,None) is None
     return results
+
+def verify_framed(data,text,symbols,batch,names,base,machine_rows):
+    import framed_delegation as fd
+    count=2124
+    report=json.loads(pinned(batch/"framed-delegation-evidence.json","01334c55e161b3f7ded43c593b9b30b320a5ac352429be3552f6c193fd18a372"))
+    assert report["elf_sha256"]==fw.lift.SHA and report["source_catalog_artifact"]==fw.CATALOG
+    assert report["native_cases"]==count*8 and not report["rejected"]
+    assert (batch/"compiled-native-result.txt").read_text().strip()==f"{count*8} independent native/compiled framed delegation cases passed"
+    stubs=df.exact_stubs(Image(data),symbols)
+    evidence={r["va"]:r for r in report["models"]}
+    assert len(evidence)==len(report["models"])==count
+    starts=sorted(symbols);next_start=dict(zip(starts,starts[1:]))
+    specs={};result={}
+    for va,r in evidence.items():
+        a=va+base;size=r["size"]
+        assert a not in machine_rows and names[a]==r["name"] and r["native_cases"]==8
+        assert {n for n,_ in symbols[va]}=={size}
+        assert text[3]<=va<va+size<=text[3]+text[5] and va+size<=next_start.get(va,va+size)
+        off=text[4]+va-text[3];raw=data[off:off+size]
+        assert hashlib.sha256(raw).hexdigest()==r["body_sha256"]
+        words=[w for w, in struct.iter_unpack("<I",raw)]
+        assert r["words"]==[f"{w:08x}" for w in words]
+        spec=fd.classify(words)
+        assert spec is not None and json.loads(json.dumps(spec))==r["spec"]
+        binding=fd.binding(va,words,spec,symbols,stubs)
+        assert binding==r["binding"] and r["model"]=="FramedDelegationModel::"+binding["kind"]
+        specs[va]=(spec,binding)
+        result[a]=dict(model=r["model"],native_cases=8,fp_domain="",conditional_boundary=True,callbacks=[binding["symbol"]] if "symbol" in binding else binding["aliases"])
+    lines=pinned(batch/"framed-delegation-fixtures.txt","998f6efcf65a6e67b38c3dd4fa679909d00eab5c7770a34fc8c0decdf18b0944").decode().splitlines()
+    assert lines[0]=="gt403-framed-delegation-v1"
+    rows=iter(lines[1:]);seen=set()
+    def take(n=None):
+        values=[int(x,16) for x in next(rows).split()]
+        if n is not None:assert len(values)==n
+        return values
+    for _ in range(count):
+        va,mode,target,slot=take(4)
+        assert va in specs and va not in seen;seen.add(va)
+        spec,r=specs[va]
+        assert mode=={"defined_text":0,"defined_plt":1,"import_plt":2}[r["kind"]] and (target,slot)==(r["target_va"],r["slot_va"])
+        for b,s,d in spec["before"]+spec["after"]:assert take()==[b&fw.MASK,len(s),d&fw.MASK,*s]
+        for seed in range(8):
+            s,bias,callback,n=take(4)
+            assert s==seed and bias==0x40000000+((seed&1)<<32)
+            assert callback==(0x30000+(seed//2)*0x1000 if mode==2 else bias+target)
+            args,mem,changed=fd.seeds(spec,seed)
+            assert n==len(mem) and take(31)==args and take(19)==changed
+            assert [take(2) for _ in range(n)]==[list(p) for p in sorted(mem.items())]
+            root=bias+va
+            before=[fd.evaluate(p,args,mem,[0]*19,root) for p in spec["before"]]
+            if mode:before[16:18]=[bias+slot,callback]
+            after=[fd.evaluate(p,args,mem,changed,root) for p in spec["after"]]
+            assert take(31)==before and take(31)==after
+            assert after[19:]==args[19:]
+    assert seen==set(evidence) and take(4)==[0]*4 and next(rows,None) is None
+    return result

@@ -16,6 +16,7 @@ PINS={
  "expanded":(12,7,13,(16384,48,16384),"316af6f88e7b6a176cfdd90e7401f35b72dfaae2009f372f392d26343e989dd2","8fc6208a8594ddf7ea4d86905b06e2772b80d070ec183f45ce608b9a88cd4341"),
  "reachable":(82,46,82,(8192,32,8192),"d5403be53383a5e4197231d87317e149d1b3bc102bb3ef90eb159db9d5adca55","1cb6562da0e0a342706e247459b3a69084009e5d8f6bb14bb23972a005303ca4"),
  "recursive":(4,4,32,(8192,32,8192),"06a587d6f9cd6ff1192b74780798baaca206bb47209f4eb3b4e232a8a3a3d04e","514d7744a8139432192a17135c308245e159881196814a35ad28655a2621bab6"),
+ "memory":(3,2,2,(8192,32,8192),"995de13f351ec4c811ce1eb67c7ebf132d1bce58bdfdfdfb58865e5c9d305aee","e5e192912cb757ac9db19c86ae00fc549c0dbc2b73657e052c0d1ce7b651750b"),
 }
 SEM_PINS={
  "primitive":(48,16,"fdc18e4cfeed862ca682ee57733593133bc746a3e5487f02cb43ca52bddbd54b","cc0dcae096f6b106289b669ee7fc219367cd8b0b49471abb5a1896c3370a9999","primitive"),
@@ -31,6 +32,7 @@ def graph_verify(data,leaf,previous,batches):
     old=(fde.MAX_EXTENT,fde.DEPTH,fde.BUDGET)
     old_calls=(calls.MAX_EXTENT,calls.DEPTH,calls.BUDGET)
     original=calls.decode_extent
+    original_decode,original_emit=lift.decode,lift.emit_op
     output=[]
     try:
         ex.bounds(ex.OLD)
@@ -39,19 +41,27 @@ def graph_verify(data,leaf,previous,batches):
             if batch is None:continue
             considered_count,count,closure_count,bounds,fixture_sha,evidence_sha=PINS[kind]
             ex.bounds(bounds)
-            calls.decode_extent=cfg.decode if kind in ("reachable","recursive") else original
+            calls.decode_extent=cfg.decode if kind in ("reachable","recursive","memory") else original
             if kind=="recursive":
                 import recursive_graph_recovery as rec
                 prior,_,_,prior_report=fde.collect(data,leaf,previous)
                 available,_,uses_global,graph=rec.extend(data,prior)
+            elif kind=="memory":
+                import extended_memory as memext
+                prior,_,_,prior_report=fde.collect(data,leaf,previous)
+                memext.self_test();memext.install()
+                available,_,uses_global,graph=fde.collect(data,leaf,previous)
             else:
                 available,_,uses_global,graph=fde.collect(data,leaf,previous)
             report=json.loads((batch/"coverage.json").read_text())
-            assert report["elf_sha256"]==lift.SHA and report["source_catalog_artifact"]==ex.CATALOG
+            assert report["elf_sha256"]==lift.SHA and report["source_catalog_artifact"]==(16452089847 if kind=="memory" else ex.CATALOG)
             assert (report["source_leaf_artifact"],report["source_calls_artifact"])==(16325867956,16328670471)
             assert tuple(report["old_bounds"])==ex.OLD and tuple(report["new_bounds"])==bounds
             assert report["old_graph"]==prior_report and report["new_graph"]==graph
             assert (report["eligible"],report["considered"],report["lifted"],report["closure_functions"],report["native_cases_passed"],report["semantic_coverage_credit"])==(considered_count,considered_count,count,closure_count,2*count,0)
+            if kind=="memory":
+                assert report["structural_extension"]=="signed_immediate_loads_and_single_thread_release_stores"
+                assert report["excluded_forwarding_artifacts"]==[16491475274,16490649991,16492773403]
             if kind=="reachable":assert report["structural_extension"]=="complete_reachable_cfg_nonfinal_terminal"
             if kind=="recursive":assert report["structural_extension"]=="closed_recursive_components_bounded_nesting" and report["max_compiled_nesting"]==96 and report["roots_with_observed_recursive_reentry"]==0
             assert (batch/"native-cpp-result.txt").read_text().strip()==f"{2*count} direct native/compiled C++ fixture cases passed"
@@ -83,6 +93,8 @@ def graph_verify(data,leaf,previous,batches):
                 deps=calls.closure(v,closure);e=evidence[v]
                 assert e["profile"]==r["bulk_fixture_profile"] in ex.PROFILES
                 assert e["new_dependency_starts"]==sorted(set(deps)-prior.keys()) and v in e["new_dependency_starts"]
+                if kind=="memory":
+                    assert e["new_memory_words"]==sorted({w for t in deps for w in closure[t]["words"] if memext.decode(int(w,16)) is not None}) and e["new_memory_words"]
                 fdes=sorted(t for t in deps if closure[t]["kind"]=="eh_frame")
                 assert e["fde_dependencies"]==fdes
                 if fdes:fde_counts[v]=len(fdes)
@@ -152,6 +164,7 @@ def graph_verify(data,leaf,previous,batches):
                 read_counts={v:sum(x[1] for x in s.values()) for v,s in observed.items()}))
     finally:
         calls.decode_extent=original
+        lift.decode,lift.emit_op=original_decode,original_emit
         ex.bounds(old)
         calls.MAX_EXTENT,calls.DEPTH,calls.BUDGET=old_calls
     return output
