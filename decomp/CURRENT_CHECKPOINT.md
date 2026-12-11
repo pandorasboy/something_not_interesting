@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 137 verified; catalogs 138–139 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 139 verified; catalog 140 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,30 +8,46 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `463885859e7562198ac1d6ad8dee940b0db7a2cb` |
-| Catalog run | [48830337764](https://github.com/pandorasboy/something_not_interesting/actions/runs/48830337764), workflow run #137 |
-| Semantic regression | [48830337863](https://github.com/pandorasboy/something_not_interesting/actions/runs/48830337863), passed |
-| Catalog artifact | `16548351307`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `df84ca4f9f7b795e45fe5bbbd61697e372275bd109477a1b91c857e314cc2255` (independently rehashed and CRC checked) |
-| Catalog artifact expiry | 2027-01-10 17:06:22 UTC |
+| Verified catalog/code commit | `c85fe9c82df8de34b28cb6f59fcebab3d934ed83` |
+| Catalog run | [48835305842](https://github.com/pandorasboy/something_not_interesting/actions/runs/48835305842), workflow run #139 |
+| Semantic regression | [48835305844](https://github.com/pandorasboy/something_not_interesting/actions/runs/48835305844), passed |
+| Catalog artifact | `16553395138`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `a84332e8cdf1a31d50a1967b11ddf5d6b3c90d20137701a7c413a0a1ecaff5da` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-10 17:36:26 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 138 run 48834319941 and catalog 139 run 48835305842; latest integration `c85fe9c82df8de34b28cb6f59fcebab3d934ed83` (six new independently verified semantic roots). |
+| Pending integration or verification | Catalog 140 run 48839562548, integration `fecace9ade7a234b4b9fbbd0f11ab41a8a6faa03` (four further independently verified semantic roots). |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,665 (49.18%) |
-| Remaining defined dynamic starts | 24,455 |
+| Modeled defined dynamic starts | 23,671 (49.19%) |
+| Remaining defined dynamic starts | 24,449 |
 | Machine models (including terminal) | 17,058 (17,039 nonterminal, 19 terminal) |
-| Semantic models | 13,837 |
-| Other/non-library named semantic models | 7,755 |
+| Semantic models | 13,843 |
+| Other/non-library named semantic models | 7,761 |
 | Compiled native machine-oracle cases | 34,710 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 1,942 / 1,780 / 162 |
 
-The catalog contains 57,572 native text entries and 23,676 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,682 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
-### Catalog 137 and particle destruction / initialization follow-up
+### Catalog 139 and ParticleV2 state / emission inspection follow-up
+
+Catalogs 138 and 139 passed. Catalog 138 run 48834319941 at 0b099558ebfde5a036c17adf1829441ca8650655, artifact 16551942514 reported SHA-256 `b94ff0907ee61d849fe6d88645026b3b7268b3da6c13d0e0c4fdc8be063533bf`, superseded by 139. Catalog 139 run 48835305842 at c85fe9c82df8de34b28cb6f59fcebab3d934ed83, regression 48835305844 passed. Artifact 16553395138 ZIP SHA-256 `a84332e8cdf1a31d50a1967b11ddf5d6b3c90d20137701a7c413a0a1ecaff5da`, expires 2027-01-10 17:36:26 UTC. Independently downloaded/rehashed, CRC checked and distinct defined-start inventory counted: **23,671 / 48,120 (49.19%)**, 24,449 remaining, 17,058 machine (17,039 returning, 19 terminal), 13,843 semantic, 7,761 other named semantic, 34,710 compiled machine cases, 219 actual immutable-data-backed machine models, 23,682 unique modeled entries including outside denominator.
+
+| Independent batch | Code commit | Native/compiled run | Regression | Artifact | New roots / comparisons |
+|---|---|---|---|---|---|
+| ParticleV2 reset, initialization, pool selection and cross product | eb1ca65e5691f8943e46a530e15d9573d609a210 | 48839139632 | 48839139317 | 16553895017 | 4 semantic / 128 |
+
+Native and compiled comparisons and semantic regression passed. Independent archive SHA/CRC checks, 32 unique seeds per root, original instruction words against inspection and defined-start disjointness against catalog 139 all checked. **Four new bounded semantic models, 128 comparisons; no new machine lifts, no rejected roots, no dependency-only coverage.**
+
+- Exact ParticleV2 state/emission inspection commit 3664e81dd5af3b840d6f421b71ebba512d31437d, run 48838663737 and regression 48838663659 passed. Artifact 16552270995 ZIP SHA-256 `449dbd257c10079c4c4d8415fd69d236380ea87204a060e9137e5c1bcfcd3551`, evidence JSON `df47a2bf57bedef1092ff85870133430d2b276e3be14ea5033389b216cad79f6`. Eighteen roots and twenty-seven first-level local dependencies. Exact EmitParticle 0xf1f898 symbol extent **614364 bytes**, complete original body SHA `2159faae86abbee00d9837318f93c56a7aabf5599a248bd6abb4d95738b03a0f`, bounded first 1024 bytes SHA `56425f6ee25c4c0bb17ca78c26e87da76f2d52d3247bb5225b45907d0c2663b0`, entry assembly retained. No full emission body export or coverage claim. Entry calls GetWorldRenderer and reads signed emitter count +0x50, branches to 0xf98688 when count <1; positive count reaches loop 0xf22c64. Actual emission remains unverified.
+- ParticleV2 batch ZIP `00ecb1bc5869466193b0bb1dd09f0af86d82afcf3ae4c54be92381de17ee3994`, evidence `5075fb210e3cc60ba78c2eda57cd30171fad53a54d277b2525665ff4c253af74`, fixtures `d95db965d141dbc0251f9c7e916e89652d502b81df84cb6124d12baa0f9d4ad5`, verdict `da6d483e72804d98b03fe8a143553f35fd170f05b61025285e50b1a6ac2b554d`. Roots 0xfbb06c InitSettings (808 bytes SHA `b3689de1cf96a759f7b71a6e10bb49359dff9d0442b82589b895c434c30844c8`), 0xfbb420 InitV2 (36 bytes SHA `c63e017f881cff5d3dad122d9a896cfba45fd826f600e4cfe509986cbfff44cb`), 0xbad9d4 AddV2 (144 bytes SHA `cb68159ad854f272b16c21241d381437362343163bcbda6223717a189eaeadc2`), 0xfbc964 CrossProduct (104 bytes SHA `c5037d3a300907d0137afd126ca834976cbd52eb0eb23d24b884f90e1b780ac0`). Exact reset of settings fields and original immutable default at 0x180e018, two vectors at +0x1f8/+0x210 with up to three entries and surviving external strong owners, original atomic/nonatomic decrements selected by explicit synthetic uninvoked pthread_create slot. Vector end pointers reset to begin; capacity and backing bytes unchanged. Four-slot initialized pool AddV2, signed count <=0 rejection (12 cases), first inactive or minimum unsigned byte priority (20 actual selections, including tie behavior); original InitV2 tail to InitSettings, including original reset of initially stored +0x23c type and other overwritten fields. Full four-slot byte comparisons and strong count effects, finite two-dimensional cross product via original CL_Vec3<float>::cross and canary reads. No allocation, live disposal, arbitrary virtual dispatch, texture ownership transfer, emission or unrestricted runtime claim. Four raw owned texture pointers reset only in initialized-null domain.
+- Consolidation commit `fecace9ade7a234b4b9fbbd0f11ab41a8a6faa03`, catalog 140 run 48839562548, regression 48839562412 in progress at initial observation. Four models pinned for independent aggregate replay. Projected **23,675 / 48,120 (49.20%)**, 24,445 remaining, 17,058 machine, 13,847 semantic, 34,710 compiled machine cases. Keep 139 official until catalog 140 succeeds and its archive and distinct inventory are independently verified.
+
+Next actionable work: 0xfbb444 ParticleV2::Update (4092 bytes, full exact disassembly in 16552270995) is a substantial immediately tractable active-path root. Initialized concrete nonnull g_pApp +0x1ba true, raw signed delta +0x1e8 / actual constant 0x17e8fc4, bounded positive lifetime, empty two curve/animation vectors, no emitter-follow pointer +0x228, no special RNG/texture/animation branches. Model nontrivial age, optional linear velocity/angle/scale/alpha/color interpolation, position integration and expiry through already verified InitSettings. Preserve exact per-branch read/write sets and FP order. For emission 0xf1f898, extract exact bounded control-flow slices around loop entry 0xf22c64, jump table and common exit 0xf98688, prove actual selected table/type branch and original local dependencies before replay; the original frame is 0x7070 bytes, so ordinary 4KiB guarded stack harness cannot execute it. Scope any larger stack mapping to this exact body/hash, retaining uninitialized-stack checks. Do not grant full emission credit to count-zero bypass. Another immediate substantive root 0xbae778 LaunchPetParticleV2 uses original 32-slot selection, Init and target writes +0x54/+0x58; use proven Init types and require actual selected slot (saturated path writes relative to -1 index, inspect and do not model as safe no-op). 0xfb7408 GetPaintballColor has actual 15-entry immutable relative table 0x180d280, valid IDs 0xd96..0xda4; invalid branch logs, keep separate. Remaining world unregister signal effects and container ownership still open. No duplicate coverage or unrelated changes.
+
+### Historical catalog 137 and particle destruction / initialization follow-up
 
 Catalog 137 run 48830337764 at 463885859e7562198ac1d6ad8dee940b0db7a2cb and regression 48830337863 passed. Artifact 16548351307 ZIP SHA-256 `df84ca4f9f7b795e45fe5bbbd61697e372275bd109477a1b91c857e314cc2255`, expires 2027-01-10 17:06:22 UTC. Independently downloaded, rehashed, CRC checked and counted distinct defined-symbol inventory: **23,665 / 48,120 (49.18%)**, 24,455 remaining, 17,058 machine (17,039 returning, 19 terminal), 13,837 semantic, 7,755 other named semantic, 34,710 compiled machine cases, 219 actual immutable-data-backed machine models, 23,676 unique modeled entries including outside denominator. Catalog 137 supersedes 136.
 
