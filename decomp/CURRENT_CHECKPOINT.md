@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `3bf00c6ee7d2adbae34be5f9bac8ae4b18d1d89699983ba026bc185e15f46fe6` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-10 07:49:55 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | 32 exact game/clock-state semantic roots / 1,024 native/compiled comparisons passed; consolidated catalog verification pending. Projected 23,444 unique starts (48.72%), 13,645 semantics. No new machine lifts. |
+| Pending integration or verification | 32 exact game/clock-state semantic roots / 1,024 native/compiled comparisons passed; consolidated catalog [110 / 48742372258](https://github.com/pandorasboy/something_not_interesting/actions/runs/48742372258) on `d84973b6186a70a006cc5df03d5eb0159b0fac15` is in progress at last check. Regression 48742372221 passed. Projected 23,444 unique starts (48.72%), 13,645 semantics. No new machine lifts. |
 
 | Measure | Verified count |
 |---|---:|
@@ -41,6 +41,14 @@ Native game-state run [48740527942](https://github.com/pandorasboy/something_not
 ### Shared clock-state reconstruction
 
 Inspection [48741171201](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741171201) passed on `ca5ae0440f6ac312567337d0dddf84745abaebbb`: artifact 16498669451, ZIP SHA-256 `90ad89468aa4c0611d7e00500057c5caa2663c2508fcc7f337c6e4059c3ae77c`; 31 roots and seven first-level dependencies. Native run [48741768121](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741768121) and regression [48741767943](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741767943) passed on `3f419a93489ef8fd374ca8b092dc7c4f31ba684e`. Artifact 16499835362 SHA-256 `0d7c6d8ce5528cb3cab2463f528417d847726996c67c16b194a10c713b8d2909`; evidence `05c85140f52f56a0a2d167f428f4e127cd2821cbe064ea650e24f254e5ad236d`, fixtures `f96e99364fb1537a7ae4ff6b8c02206cb9bcfb3377556cd20bc26555d8b4325a`. Both ZIPs independently rehashed and CRC checked. 24 roots, 768 native/compiled comparisons, zero rejections. Seven inspected roots deferred, not credited. Conditional exact local calls and initialized singleton; two FancyFlute models use actual immutable binary32 1000. Both native artifacts pinned in a single catalog integration gate.
+
+### Consolidation and next targeted recovery
+
+The consolidated verifier and workflow are committed on `d84973b6186a70a006cc5df03d5eb0159b0fac15`; catalog run 48742372258 (#110) is in progress, host regression 48742372221 succeeded. The gate replays the 1,024 new native cases against the exact ELF and compares full pinned evidence, fixtures and compiled verdicts. Confirm the run's actual artifact, SHA/CRC, root counts and summary before adopting the new baseline. Do not rerun successful native workflows just to refresh their evidence.
+
+Seven inspected clock-state roots remain: `0xa30690` ProfileManagerComponent::OnUpdate (FormatFrameResults tail), `0xb87268` WorldObject::ClientInit (FP input ABI), `0x10434e4` AllYouCanEatBibRenderObject::Update (GetState), `0x11de0c8` OtherWingedAngelRenderObject::Update (UpdateSpriteOnStates), `0x102bfb4` RadiantDoomStaffRenderObject::Update (GenericAvatarRenderObject::Update / CheckPositionReset), `0x1089b30` IsTransforming and `0x1089bc4` TransformationTimeNorm (prove transformation implementation fields). Reuse artifact 16498669451 before any new inspection. Begin with the two transformation state roots and WorldObject; larger conditional dependencies require exact closure/branch proofs.
+
+Machine lifting next: catalog 109 automation inventory lists 734 small-extension candidates, of which 381 have exactly one indirect jump and 205 exactly one indirect call; 19 have one other encoding and extent <=16 bytes (mostly destructors and bx::debugBreak). Prioritize proven shared dispatch-target sets and the existing bulk machine rejection diagnostics, rather than assuming arbitrary targets or treating potential trap-only bodies as returning. Re-evaluate against catalog 110 once verified. No new machine-lift credit in this session.
 
 ### Verified batch since catalog 86
 
