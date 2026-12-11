@@ -82,12 +82,29 @@ public final class MusicFilesTest {
                 throw new AssertionError("Oversize ZIP accepted");
             } catch (IOException expected) { check(expected.getMessage().contains("size limit")); }
             check(root.list().length == 1 && library.list().length == 3);
+
+            byte[] tileLayout = new byte[] {'G','T','I','L'};
+            File layouts = new File(root, "tile-layouts");
+            MusicFiles.Validator validator = payload -> Arrays.equals(payload, tileLayout) ? null : "Invalid layout fixture";
+            check(MusicFiles.importTiles(new ByteArrayInputStream(tileLayout), "TRADE.gtiles", layouts, validator)
+                    .equals("TRADE.gtiles"));
+            check(MusicFiles.importTiles(new ByteArrayInputStream(tileLayout), "trade.GTILES", layouts, validator)
+                    .equals("trade (2).gtiles"));
+            try {
+                MusicFiles.importTiles(new ByteArrayInputStream(new byte[] {1}), "broken.gtiles", layouts, validator);
+                throw new AssertionError("Invalid layout accepted");
+            } catch (IOException expected) { check(expected.getMessage().equals("Invalid layout fixture")); }
+            try {
+                MusicFiles.importTiles(new ByteArrayInputStream(tileLayout), "song.gmsf", layouts, validator);
+                throw new AssertionError("Song extension accepted in the tile picker");
+            } catch (IOException expected) { check(expected.getMessage().contains(".gtiles")); }
+            check(layouts.list().length == 2 && library.list().length == 3);
         } finally {
             try (java.util.stream.Stream<Path> paths = Files.walk(dir)) {
                 for (Path path : (Iterable<Path>) paths.sorted(java.util.Comparator.reverseOrder())::iterator)
                     Files.delete(path);
             }
         }
-        System.out.println("Single-file and bounded ZIP import checks passed");
+        System.out.println("Single-file, bounded ZIP, and tile layout import checks passed");
     }
 }

@@ -1,6 +1,7 @@
 #include "music_preview_android.hpp"
 #include "music_library.hpp"
 #include "music_export.hpp"
+#include "tile_layout_android.hpp"
 #include <array>
 #include <android/log.h>
 #include <cmath>
@@ -27,6 +28,7 @@ bool preparing=false;
 namespace {
 constexpr const char* kHelper="com.osgtqol.music.MusicImportActivity";
 jstring JNICALL validateSong(JNIEnv*,jclass,jbyteArray);
+jstring JNICALL validateTiles(JNIEnv*,jclass,jbyteArray);
 std::mutex helperMutex;
 jclass helperClass=nullptr;
 struct Jni {
@@ -111,8 +113,11 @@ struct Jni {
         if(!ok()||!load)return nullptr;
         auto c=static_cast<jclass>(e->CallObjectMethod(loader,load,e->NewStringUTF(kHelper)));
         if(!ok()||!c)return nullptr;
-        const JNINativeMethod imports[]={{"validateSong","([B)Ljava/lang/String;",reinterpret_cast<void*>(&validateSong)}};
-        const auto registered=e->RegisterNatives(c,imports,1);
+        const JNINativeMethod imports[]={
+            {"validateSong","([B)Ljava/lang/String;",reinterpret_cast<void*>(&validateSong)},
+            {"validateTiles","([B)Ljava/lang/String;",reinterpret_cast<void*>(&validateTiles)}
+        };
+        const auto registered=e->RegisterNatives(c,imports,2);
         if(!ok()||registered!=JNI_OK)return nullptr;
         jmethodID install=e->GetStaticMethodID(c,"install","(Landroid/content/Context;)V");
         if(!ok()||!install)return nullptr;
@@ -122,7 +127,7 @@ struct Jni {
         return ok()?helperClass:nullptr;
     }
 };
-std::string folder() {
+std::string folder(const char* name="music-preview") {
     Jni j; jobject a=j.app(); if(!a) return {};
     jclass c=j.e->GetObjectClass(a);
     jmethodID m=j.e->GetMethodID(c,"getFilesDir","()Ljava/io/File;");
@@ -135,7 +140,7 @@ std::string folder() {
     if(!j.ok()||!path) return {};
     const char* p=j.e->GetStringUTFChars(path,nullptr); if(!p) {j.ok();return {};}
     std::string result(p); j.e->ReleaseStringUTFChars(path,p);
-    return result+"/music-preview";
+    return result+"/"+name;
 }
 double nowMs() {
     return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -230,6 +235,16 @@ jstring JNICALL validateSong(JNIEnv* env,jclass,jbyteArray bytes) {
     music_preview::Song song;
     std::string error;
     return music_preview::parse(data,song,error)?nullptr:env->NewStringUTF(error.c_str());
+}
+jstring JNICALL validateTiles(JNIEnv* env,jclass,jbyteArray bytes) {
+    const auto size=env->GetArrayLength(bytes);
+    if(size<static_cast<jsize>(tile_layout::headerSize) || size>static_cast<jsize>(tile_layout::maxFile))
+        return env->NewStringUTF("Invalid tile layout file size");
+    std::vector<uint8_t> data(static_cast<size_t>(size));
+    env->GetByteArrayRegion(bytes,0,size,reinterpret_cast<jbyte*>(data.data()));
+    if(env->ExceptionCheck())return nullptr;
+    tile_layout::Layout layout;
+    return tile_layout::decode(data,layout)?nullptr:env->NewStringUTF("Invalid or unsupported tile layout");
 }
 }
 void timingBegin(bool enabled,const void* renderer) {
@@ -412,5 +427,156 @@ void tick(const void* world) {
         emit(notes,due);
     });
     if(wasPlaying&&!preview.playing)status="Playback finished";
+}
+}
+
+namespace tiles_android {
+std::vector<std::string> files;
+tile_layout::Layout layout;
+const World* activeWorld=nullptr;
+std::string status;
+
+tile_layout::Cell capture(const Tile& tile) {
+    tile_layout::Cell cell;
+    cell.foreground=tile.m_itemID;
+    cell.background=tile.m_itemBGID;
+    cell.flags=tile.m_flags;
+    cell.visual=tile.m_visual;
+    cell.backgroundVisual=tile.m_visualBG;
+    const auto* extra=static_cast<const unsigned char*>(tile.m_pTileExtra);
+    cell.extraTag=extra?extra[8]:0;
+    const auto& items=real::GetApp()->GetItemInfoManager()->m_itemInfo;
+    if(cell.foreground>=items.size() || items[cell.foreground].m_itemID!=cell.foreground) return cell;
+    const auto type=items[cell.foreground].m_type;
+    if(type!=61 && type!=83) return cell;
+    // Exact 4.03 TileExtra::Init and Serialize use tag 23 for display
+    // blocks and tag 43 for shelves. Preserve the shelf's serialized order.
+    const uint8_t expectedTag=type==61?23:43;
+    if(cell.extraTag!=expectedTag) {
+        cell.display=tile_layout::Display::Unavailable;
+        return cell;
+    }
+    cell.display=type==61?tile_layout::Display::Block:tile_layout::Display::Shelf;
+    if(type==61) std::memcpy(&cell.items[0],extra+0xc,4);
+    else {
+        constexpr size_t fields[]={0x34,0xc,0x28,0x2c};
+        for(size_t i=0;i<4;++i) std::memcpy(&cell.items[i],extra+fields[i],4);
+    }
+    return cell;
+}
+
+bool displayObjects(const World& world,std::vector<tile_layout::DisplayObject>& objects) {
+    const auto& map=world.m_tiles;
+    // WorldObjectMap's center test adds eight pixels to both stored axes.
+    // Only objects inside the exact two native Display Box tile IDs qualify.
+    for(const auto& object:world.m_objects.m_objects) {
+        const auto x=object.m_vPos.x+8.f,y=object.m_vPos.y+8.f;
+        if(!std::isfinite(x) || !std::isfinite(y) || x<0 || y<0 ||
+           x>=map.m_sizeX*32.f || y>=map.m_sizeY*32.f)continue;
+        const auto index=static_cast<uint32_t>(y/32.f)*map.m_sizeX+static_cast<uint32_t>(x/32.f);
+        const auto id=static_cast<uint16_t>(object.m_itemID);
+        if(index>=map.m_tiles.size() || !tile_layout::displayBox(map.m_tiles[index].m_itemID) || !id || !object.m_count)continue;
+        if(objects.size()==tile_layout::maxObjects)return false;
+        objects.push_back({index,id,object.m_count});
+    }
+    std::sort(objects.begin(),objects.end());
+    return true;
+}
+
+bool refreshFiles() {
+    const auto dir=music_android::folder("tile-layouts");
+    if(dir.empty()) return false;
+    std::vector<std::string> found;
+    auto* handle=opendir(dir.c_str());
+    if(handle) {
+        while(auto* entry=readdir(handle)) {
+            const std::string name=entry->d_name;
+            if(name.size()<=7 || name.compare(name.size()-7,7,".gtiles")!=0)continue;
+            struct stat info{};
+            if(lstat(music_library::path(dir,name).c_str(),&info)==0 && S_ISREG(info.st_mode)) found.push_back(name);
+        }
+        closedir(handle);
+    }
+    std::sort(found.begin(),found.end());
+    if(found.size()>64)found.resize(64);
+    if(found==files)return false;
+    files=std::move(found);
+    return true;
+}
+
+bool apply(size_t index,const World* world) {
+    if(index>=files.size() || !world || !world->m_mapLoaded)return false;
+    const auto dir=music_android::folder("tile-layouts");
+    if(dir.empty())return false;
+    const auto path=music_library::path(dir,files[index]);
+    struct stat info{};
+    if(lstat(path.c_str(),&info)!=0 || !S_ISREG(info.st_mode) ||
+       info.st_size<static_cast<off_t>(tile_layout::headerSize) ||
+       info.st_size>static_cast<off_t>(tile_layout::maxFile)) {
+        status="Tile layout unavailable";
+        return false;
+    }
+    std::ifstream input(path,std::ios::binary);
+    std::vector<uint8_t> bytes(static_cast<size_t>(info.st_size));
+    tile_layout::Layout loaded;
+    if(!input.read(reinterpret_cast<char*>(bytes.data()),bytes.size()) || !tile_layout::decode(bytes,loaded)) {
+        status="Invalid tile layout";
+        return false;
+    }
+    layout=std::move(loaded);
+    activeWorld=world;
+    status="Previewing "+layout.name;
+    if(layout.width!=world->m_tiles.m_sizeX || layout.height!=world->m_tiles.m_sizeY)
+        real::LogToConsole("Tile preview uses the part of the layout that fits this world.");
+    return true;
+}
+
+bool openPicker() {
+    music_android::Jni j;
+    const auto app=j.app();
+    const auto helper=j.helper(app);
+    if(!helper)return false;
+    const auto open=j.e->GetStaticMethodID(helper,"openTilePicker","(Landroid/content/Context;)Z");
+    if(!j.ok() || !open)return false;
+    const bool queued=j.e->CallStaticBooleanMethod(helper,open,app);
+    return j.ok() && queued;
+}
+
+bool exportWorld(const World* world) {
+    const auto* map=music_android::sheetMap(world);
+    if(!map) {status="World layout unavailable";return false;}
+    tile_layout::Layout snapshot;
+    snapshot.name=tile_layout::safeName(world->m_name);
+    snapshot.width=map->m_sizeX;
+    snapshot.height=map->m_sizeY;
+    snapshot.cells.reserve(map->m_tiles.size());
+    for(const auto& tile:map->m_tiles) snapshot.cells.push_back(capture(tile));
+    if(!displayObjects(*world,snapshot.objects)) {status="Too many displayed stacks to export";return false;}
+    const auto bytes=tile_layout::encode(snapshot);
+    status="Could not queue export";
+    music_android::Jni j;
+    const auto app=j.app();
+    const auto helper=j.helper(app);
+    if(!helper || bytes.empty())return false;
+    const auto save=j.e->GetStaticMethodID(helper,"exportTiles","(Landroid/content/Context;Ljava/lang/String;[B)Z");
+    if(!j.ok() || !save)return false;
+    const auto name=j.e->NewStringUTF(snapshot.name.c_str());
+    if(!j.ok() || !name)return false;
+    const auto data=j.e->NewByteArray(static_cast<jsize>(bytes.size()));
+    if(!j.ok() || !data)return false;
+    j.e->SetByteArrayRegion(data,0,static_cast<jsize>(bytes.size()),reinterpret_cast<const jbyte*>(bytes.data()));
+    if(!j.ok())return false;
+    const bool queued=j.e->CallStaticBooleanMethod(helper,save,app,name,data);
+    if(!j.ok())return false;
+    status=queued?"Saving layout":"An export is already queued";
+    return queued;
+}
+
+void clear() {
+    if(activeWorld) {
+        activeWorld=nullptr;
+        layout={};
+        status.clear();
+    }
 }
 }

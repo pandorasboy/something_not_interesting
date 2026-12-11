@@ -1,4 +1,6 @@
 #include "game/music_preview_android.hpp"
+#include "game/tile_layout_android.hpp"
+#include <cmath>
 #include "game/game.hpp"
 #include "game/signatures.hpp"
 #include "game/struct/component.hpp"
@@ -1464,6 +1466,7 @@ class Buildomatica : public patch::BasePatch
     static void OnMapLoaded(void* this_, int64_t, int64_t, int64_t)
     {
         music_android::clear();
+        tiles_android::clear();
         if (!m_bModEnabled)
             return;
         // Reset our fake tilemap details
@@ -1868,9 +1871,104 @@ class Buildomatica : public patch::BasePatch
         real::DrawFilledRect(rect,0xffffff20u,0.f,&zero);
     }
 
+    static void DrawTileLayout(WorldRenderer* renderer)
+    {
+        if (!renderer || !tiles_android::activeWorld || renderer->m_pWorld!=tiles_android::activeWorld)
+            return;
+        const auto& layout=tiles_android::layout;
+        const auto& map=renderer->m_pWorld->m_tiles;
+        const auto& camera=renderer->m_camera;
+        const auto pos=camera.m_vCamWorldPosUpperLeft;
+        const auto view=camera.m_vWorldSizeViewableInScreen;
+        if(!std::isfinite(pos.x) || !std::isfinite(pos.y) ||
+           !std::isfinite(view.x) || !std::isfinite(view.y) ||
+           !tile_layout::validSize(map.m_sizeX,map.m_sizeY) ||
+           map.m_tiles.size()!=static_cast<size_t>(map.m_sizeX)*map.m_sizeY) return;
+        const int width=std::min(map.m_sizeX,layout.width),height=std::min(map.m_sizeY,layout.height);
+        auto bound=[](float value,int limit) {return static_cast<int>(std::max(0.f,std::min(value,static_cast<float>(limit))));};
+        const int left=bound(std::floor(pos.x/32.f),width);
+        const int right=bound(std::ceil((pos.x+view.x)/32.f),width);
+        const int top=bound(std::floor(pos.y/32.f),height);
+        const int bottom=bound(std::ceil((pos.y+view.y)/32.f),height);
+        const auto* info=real::GetApp()->GetItemInfoManager();
+        auto* manager=real::MusicTileSheetManager?real::MusicTileSheetManager():nullptr;
+        if(!info)return;
+        auto sprite=[&](uint32_t id,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip) {
+            if(!manager || !real::MusicTileSheet || id>65535 || id>=info->m_itemInfo.size())return false;
+            const auto& item=info->m_itemInfo[id];
+            if(item.m_itemID!=id)return false;
+            auto* atlas=real::MusicTileSheet(manager,static_cast<uint16_t>(id),false);
+            if(!atlas || item.m_frameX>=atlas->GetFramesX() || item.m_frameY>=atlas->GetFramesY())return false;
+            atlas->BlitScaledAnim(point.x,point.y,item.m_frameX,item.m_frameY,&scale,ALIGNMENT_UPPER_LEFT,
+                                 color,0.f,CL_Vec2f(0.f,0.f),flip,false,real::g_globalBatcher);
+            return true;
+        };
+        std::vector<tile_layout::DisplayObject> actualObjects;
+        bool collectedObjects=false,completeObjects=false;
+        for(int y=top;y<bottom;++y) for(int x=left;x<right;++x) {
+            const auto layoutIndex=static_cast<uint32_t>(y)*layout.width+x;
+            const auto worldIndex=static_cast<uint32_t>(y)*map.m_sizeX+x;
+            const auto& expected=layout.cells[layoutIndex];
+            const auto actual=tiles_android::capture(map.m_tiles[worldIndex]);
+            bool fg=tile_layout::foregroundMatches(expected,actual);
+            auto contents=expected.items;
+            if(tile_layout::displayBox(expected.foreground)) {
+                if(!collectedObjects) {
+                    completeObjects=tiles_android::displayObjects(*renderer->m_pWorld,actualObjects);
+                    collectedObjects=true;
+                }
+                const auto saved=tile_layout::objectsAt(layout.objects,layoutIndex);
+                const auto live=completeObjects?tile_layout::objectsAt(actualObjects,worldIndex):
+                    std::make_pair(actualObjects.cend(),actualObjects.cend());
+                fg=fg && completeObjects && std::equal(saved.first,saved.second,live.first,live.second,
+                    [](const tile_layout::DisplayObject& a,const tile_layout::DisplayObject& b) {
+                        return a.item==b.item && a.count==b.count;
+                    });
+                size_t slot=0;
+                for(auto it=saved.first;it!=saved.second && slot<contents.size();++it)
+                    contents[slot++]=it->item;
+            }
+            const bool bg=tile_layout::backgroundMatches(expected,actual);
+            if(fg && bg)continue;
+
+            CL_Vec2f screen;
+            renderer->m_camera.WorldToScreen(&screen,CL_Vec2f(x*32.f,y*32.f));
+            bool marker=false;
+            if(!bg)marker=!expected.background || !sprite(expected.background,screen,camera.m_vScale,0xffffff65,false);
+            if(!fg) {
+                marker=(!expected.foreground ||
+                    !sprite(expected.foreground,screen,camera.m_vScale,0xffffff88,
+                            (expected.flags&tile_layout::facingLeft)!=0)) || marker;
+                const bool shelf=expected.display==tile_layout::Display::Shelf || tile_layout::displayBox(expected.foreground);
+                if(shelf || expected.display==tile_layout::Display::Block) {
+                    const CL_Vec2f scale(camera.m_vScale.x*.40f,camera.m_vScale.y*.40f);
+                    for(size_t i=0;i<contents.size();++i) {
+                        if(!contents[i])continue;
+                        CL_Vec2f point;
+                        const float dx=shelf?(i%2?17.f:2.f):10.f;
+                        const float dy=shelf?(i/2?17.f:2.f):10.f;
+                        renderer->m_camera.WorldToScreen(&point,CL_Vec2f(x*32.f+dx,y*32.f+dy));
+                        if(!sprite(contents[i],point,scale,0xffffffaa,false))marker=true;
+                    }
+                }
+            }
+            if(marker) {
+                Rectf corner;
+                corner.left=screen.x;
+                corner.top=screen.y;
+                corner.right=screen.x+10.f*camera.m_vScale.x;
+                corner.bottom=screen.y+10.f*camera.m_vScale.y;
+                CL_Vec2f zero(0.f,0.f);
+                real::DrawFilledRect(corner,0xffb45f99u,0.f,&zero);
+            }
+        }
+        if(real::g_globalBatcher)real::RenderBatcherFlush(real::g_globalBatcher,0,-1);
+    }
+
     static void WorldRendererOnRender(void* this__, CL_Vec2f*)
     {
         DrawMusicPlayhead(static_cast<WorldRenderer*>(this__));
+        DrawTileLayout(static_cast<WorldRenderer*>(this__));
         // TODO: highlight for backgrounds as well on mismatch.
         WorldRenderer* this_ = (WorldRenderer*)this__;
         if (!m_bModEnabled)

@@ -1,0 +1,19 @@
+#pragma once
+#include "tile_layout.hpp"
+
+class World;
+struct Tile;
+
+namespace tiles_android {
+extern std::vector<std::string> files;
+extern tile_layout::Layout layout;
+extern const World* activeWorld;
+extern std::string status;
+tile_layout::Cell capture(const Tile& tile);
+bool displayObjects(const World& world,std::vector<tile_layout::DisplayObject>& objects);
+bool openPicker();
+bool exportWorld(const World* world);
+bool refreshFiles();
+bool apply(size_t index,const World* world);
+void clear();
+}

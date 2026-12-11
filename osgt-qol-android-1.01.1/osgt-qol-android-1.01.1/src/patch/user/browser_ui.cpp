@@ -1,6 +1,7 @@
 #include "browser_ui.hpp"
 #ifdef __ANDROID__
 #include "game/music_preview_android.hpp"
+#include "game/tile_layout_android.hpp"
 #endif
 #include "browser_touch_layout.hpp"
 #include "browser_device_ppi.hpp"
@@ -375,6 +376,13 @@ Entity* localPreviewDialog=nullptr;
 bool wardrobeDialog=false;
 bool punchEffectsDialog=false;
 bool musicDialog=false;
+#ifdef __ANDROID__
+bool tilesDialog=false;
+const World* tilesRequestWorld=nullptr;
+const World* tilesPanelWorld=nullptr;
+size_t tilesPage=0;
+std::chrono::steady_clock::time_point nextTilesRefresh;
+#endif
 #ifdef __ANDROID__
 const void* musicRequestWorld=nullptr;
 enum class MusicForm { Library, Bpm, Delete, Tile };
@@ -1381,9 +1389,13 @@ bool localCommandReady() {
 }
 #ifdef __ANDROID__
 void layoutMusicPanel(Entity* dialog);
+void layoutTilesPanel(Entity* dialog);
 #endif
-void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bool effects=false,bool music=false) {
+void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bool effects=false,bool music=false,bool tiles=false) {
     musicDialog=music;
+#ifdef __ANDROID__
+    tilesDialog=tiles;
+#endif
     wardrobeDialog=items;
     punchEffectsDialog=effects;
     localPreviewTransition=true;
@@ -1394,7 +1406,8 @@ void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bo
     if (localPreviewDialog && items)
         wardrobeDialogWorld=real::GetApp()->GetGameLogic()->m_pWorld;
 #ifdef __ANDROID__
-    if (localPreviewDialog && music) {
+    if (localPreviewDialog && tiles) layoutTilesPanel(localPreviewDialog);
+    else if (localPreviewDialog && music) {
         // Native BPM editor uses the original dialog and scroll. Its text
         // field and all sibling background/focus entities stay together.
         if(musicHasForm())set(localPreviewDialog,"color",Variant(kPickerPanelColor));
@@ -1414,6 +1427,10 @@ void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bo
         if (localPreviewDialog==removed) {
             localPreviewDialog=nullptr;
             musicDialog=false;
+#ifdef __ANDROID__
+            tilesDialog=false;
+            tilesPanelWorld=nullptr;
+#endif
             if (wardrobeRequest.id!=kShowWardrobePage) {
                 wardrobeDialogWorld=nullptr;
                 for (auto& slot:wardrobeCatalog) slot.clear();
@@ -1819,6 +1836,128 @@ void updateMusic() {
     refreshMusicButtons();
 }
 
+constexpr size_t kTilesPageSize=5;
+size_t tilesPages() {
+    return std::max<size_t>(1,(tiles_android::files.size()+kTilesPageSize-1)/kTilesPageSize);
+}
+
+void layoutTilesPanel(Entity* dialog) {
+    const float W=width(),H=height(),pad=H*.012f,gap=H*.006f,row=H*kMusicRowFraction;
+    const float panelW=std::min(W*.5f-pad,std::max(W*.36f,H*.59f));
+    const float inner=panelW-2*pad,half=(inner-gap)*.5f;
+    tilesPage=std::min(tilesPage,tilesPages()-1);
+    const size_t start=tilesPage*kTilesPageSize;
+    const size_t count=std::min(kTilesPageSize,tiles_android::files.size()-start);
+    const size_t rows=4+std::max<size_t>(1,count)+(tilesPages()>1?1:0);
+    const float panelH=2*pad+rows*row+(rows-1)*gap;
+    Entity* panel=pickerPanel(dialog,W-pad-panelW,H*.095f,panelW,panelH);
+    if(!panel)return;
+    const float font=n.enforceFont(1,1.f,21.f);
+    auto button=[&](const std::string& id,const std::string& label,float x,float y,float w) {
+        if(auto* cell=n.rect(panel,CL_Vec2f(x,y),CL_Vec2f(w,row),0,0)) {
+            pickerButton(cell,id,label,0,0,w,row,false,ButtonSize::Cell,font);
+            const auto old=musicScale;
+            musicScale=font;
+            musicCellText(cell,id,id=="button_cancel"?label:"`o"+label+"`o");
+            musicScale=old;
+        }
+    };
+    auto label=[&](const std::string& text,float y) {
+        if(auto* node=real::CreateTextLabelEntity(panel,"QolTilesLabel",pad,y,"")) {
+            const auto old=musicScale;
+            musicScale=font;
+            musicFit(node,"`o"+text,inner);
+            musicScale=old;
+        }
+    };
+    const float right=pad+half+gap;
+    float y=pad;
+    label("Tile Layouts",y);
+    button("button_cancel","Close",right,y,half);
+    y+=row+gap;
+    button("_button_qol_tiles_import","Import",pad,y,half);
+    button("_button_qol_tiles_export","Export .GTILES",right,y,half);
+    y+=row+gap;
+    button("_button_qol_tiles_clear","Hide preview",pad,y,inner);
+    y+=row+gap;
+    label(tiles_android::status.empty()?"Select a layout to preview":tiles_android::status,y);
+    y+=row+gap;
+    if(tilesPages()>1) {
+        const auto page=music_preview::decimal(tilesPage+1)+"/"+music_preview::decimal(tilesPages());
+        button("_button_qol_tiles_previous","< "+page,pad,y,half);
+        button("_button_qol_tiles_next",page+" >",right,y,half);
+        y+=row+gap;
+    }
+    if(!count)label("No saved layouts",y);
+    for(size_t i=start;i<start+count;++i) {
+        const auto& file=tiles_android::files[i];
+        auto name=safeMusicText(file.substr(0,file.size()-7));
+        if(name.size()>26)name=name.substr(0,23)+"...";
+        button("_button_qol_tiles_apply_"+music_preview::decimal(i),name,pad,y,inner);
+        y+=row+gap;
+    }
+}
+
+void redrawTilesPanel(const World* current) {
+    if(auto* scroll=find("scroll_child",localPreviewDialog)) {
+        tilesRequestWorld=current;
+        killDialog(scroll,false,false);
+    }
+}
+
+void selectTilesButton(const std::string& name) {
+    const auto* current=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
+    if(!current || current!=tilesPanelWorld)return;
+    if(name=="qol_tiles_import") {
+        if(tiles_android::openPicker())return;
+        tiles_android::status="Could not open the document picker";
+    } else if(name=="qol_tiles_export") {
+        tiles_android::exportWorld(current);
+    } else if(name=="qol_tiles_clear") {
+        tiles_android::clear();
+        tiles_android::status="Preview hidden";
+    } else if(name=="qol_tiles_previous" || name=="qol_tiles_next") {
+        const auto pages=tilesPages();
+        tilesPage=(tilesPage+(name=="qol_tiles_previous"?pages-1:1))%pages;
+    } else {
+        const std::string prefix="qol_tiles_apply_";
+        if(name.compare(0,prefix.size(),prefix)!=0)return;
+        std::istringstream input(name.substr(prefix.size()));
+        size_t index;
+        char trailing;
+        if(!(input>>index) || (input>>trailing) || index>=tiles_android::files.size())return;
+        tiles_android::apply(index,current);
+    }
+    redrawTilesPanel(current);
+}
+
+void updateTiles() {
+    const auto* current=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
+    if(tiles_android::activeWorld && tiles_android::activeWorld!=current) tiles_android::clear();
+    if(tilesDialog && tilesPanelWorld==current && current && localPickerOpen()) {
+        const auto now=std::chrono::steady_clock::now();
+        if(now>=nextTilesRefresh) {
+            nextTilesRefresh=now+std::chrono::seconds(1);
+            if(tiles_android::refreshFiles()) {
+                if(tiles_android::status=="Saving layout")tiles_android::status="Layout saved";
+                redrawTilesPanel(current);
+                return;
+            }
+        }
+    }
+    if(!tilesRequestWorld)return;
+    if(tilesRequestWorld!=current) {tilesRequestWorld=nullptr;return;}
+    if(!localCommandReady() || menuOpen() || editor || localPreviewDialog)return;
+    tilesRequestWorld=nullptr;
+    auto* parent=find("GUI");
+    if(!parent)return;
+    tiles_android::refreshFiles();
+    weatherForm=0;
+    openLocalPreviewDialog(parent,"set_default_color|`o\nadd_spacer|small|\nend_dialog|qol_local_tiles|||\n",
+                           false,false,false,true);
+    if(localPreviewDialog)tilesPanelWorld=current;
+}
+
 #endif
 
 void selectDialogButton(VariantList* args) {
@@ -1849,6 +1988,7 @@ void selectDialogButton(VariantList* args) {
     }
 #ifdef __ANDROID__
     if (musicDialog) { selectMusicButton(name); return; }
+    if (tilesDialog) { selectTilesButton(name); return; }
 #endif
     if (punchEffectsDialog) {
         if (name=="qol_effects_reset") requestWardrobe(kResetPunchEffect);
@@ -2122,6 +2262,8 @@ void showMenus(bool skipLog,bool skipItems,bool enableDrag,bool enableControls) 
 void setConnecting(bool active) {
 #ifdef __ANDROID__
     musicRequestWorld=nullptr;
+    tilesRequestWorld=nullptr;
+    tiles_android::clear();
     musicForm=MusicForm::Library;
     pendingSongDelete.clear();
     musicTile=-1;
@@ -2570,6 +2712,11 @@ void sendPacket(int type,const std::string& message,void* peer) {
             (message.size()==end || (message.size()==end+1 && message[end]=='\n'));
     };
 #ifdef __ANDROID__
+    if (matchesChatCommand("/tiles")) {
+        tilesRequestWorld=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
+        if(!tilesRequestWorld)real::LogToConsole("Enter a world to use /tiles.");
+        return;
+    }
     if (matchesChatCommand("/music")) {
         musicForm=MusicForm::Library;
         musicRequestWorld=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
@@ -2709,14 +2856,17 @@ void levelTouch(void* component,const CL_Vec2f& worldPoint,bool firstPress) {
     bool passThrough=false;
     bool sidePicker=wardrobeDialog;
 #ifdef __ANDROID__
-    sidePicker=sidePicker||(musicDialog&&!musicHasForm());
+    sidePicker=sidePicker||(musicDialog&&!musicHasForm())||tilesDialog;
+    const bool rightPicker=musicDialog||tilesDialog;
+#else
+    const bool rightPicker=musicDialog;
 #endif
     if (sidePicker && localPickerOpen() && !n.nativeUI()) {
         // OnTouchStart and OnOverMove write the screen point used by the
         // native tap and hold handlers before converting it to world space.
         float screenX;
         std::memcpy(&screenX,static_cast<const unsigned char*>(component)+0xbc,sizeof(screenX));
-        const float panelLeft=musicDialog ? box(localPreviewDialog).l : width()*.5f;
+        const float panelLeft=rightPicker ? box(localPreviewDialog).l : width()*.5f;
         passThrough=screenX>=0.f && screenX<panelLeft;
     }
     const bool previous=dispatchingPickerWorldTouch;
@@ -3136,6 +3286,7 @@ void appUpdate(App* app) {
     updateWardrobe();
 #ifdef __ANDROID__
     updateMusic();
+    updateTiles();
 #endif
     restoreRememberedPreviews();
 }

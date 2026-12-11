@@ -31,6 +31,7 @@ public final class MusicImportActivity extends Fragment {
     private static final Executor IMPORTS=Executors.newSingleThreadExecutor();
     private static final AtomicBoolean EXPORTING=new AtomicBoolean();
     private static native String validateSong(byte[] bytes);
+    private static native String validateTiles(byte[] bytes);
     private static volatile WeakReference<Activity> active=new WeakReference<Activity>(null);
     private static boolean installed;
     private static final String TAG="osgtqol.music.picker";
@@ -71,7 +72,34 @@ public final class MusicImportActivity extends Fragment {
         });
         return true;
     }
-    public static boolean openPicker(Context context) {
+    public static boolean exportTiles(Context context, String world, byte[] bytes) {
+        if (!EXPORTING.compareAndSet(false, true)) return false;
+        Context app = context.getApplicationContext();
+        IMPORTS.execute(() -> {
+            String message;
+            try {
+                String name = world + "-" + System.currentTimeMillis() + ".gtiles";
+                message = "Exported " + MusicExport.save(app, name, "application/octet-stream", bytes);
+                try {
+                    MusicFiles.store(new File(app.getFilesDir(), "tile-layouts"), world + ".gtiles", bytes, ".gtiles", "World");
+                } catch (IOException | RuntimeException error) {
+                    message += "\nLibrary copy failed: " + error.getMessage();
+                }
+            } catch (IOException | RuntimeException error) {
+                message = "Tile export failed: " + error.getMessage();
+            } finally {
+                EXPORTING.set(false);
+            }
+            final String report = message;
+            new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(app,report,Toast.LENGTH_LONG).show());
+        });
+        return true;
+    }
+
+    public static boolean openPicker(Context context) { return openDocument(false); }
+    public static boolean openTilePicker(Context context) { return openDocument(true); }
+
+    private static boolean openDocument(boolean tiles) {
         final Activity a=active.get();
         if(a==null||a.isFinishing())return false;
         a.runOnUiThread(new Runnable() {
@@ -83,7 +111,11 @@ public final class MusicImportActivity extends Fragment {
                         Toast.makeText(a,"Close the current Android dialog before importing",Toast.LENGTH_LONG).show();
                         return;
                     }
-                    fm.beginTransaction().add(new MusicImportActivity(),TAG).commitAllowingStateLoss();
+                    MusicImportActivity fragment = new MusicImportActivity();
+                    Bundle args = new Bundle();
+                    args.putBoolean("tiles", tiles);
+                    fragment.setArguments(args);
+                    fm.beginTransaction().add(fragment,TAG).commitAllowingStateLoss();
                     fm.executePendingTransactions();
                 } catch(RuntimeException e) {Toast.makeText(a,"Document picker unavailable",Toast.LENGTH_LONG).show();}
             }
@@ -122,23 +154,31 @@ public final class MusicImportActivity extends Fragment {
         if(host==null)return;
         final Context context=host.getApplicationContext();
         final Uri uri=data.getData();
+        final boolean tiles=getArguments()!=null && getArguments().getBoolean("tiles");
         IMPORTS.execute(() -> {
             List<String> results;
             try(InputStream in=context.getContentResolver().openInputStream(uri)) {
-                results=MusicFiles.importFile(in,fileName(context,uri),
-                        new File(context.getFilesDir(),"music-preview"),context.getCacheDir(),
-                        MusicImportActivity::validateSong);
+                if (tiles) {
+                    String name = MusicFiles.importTiles(in, fileName(context,uri),
+                            new File(context.getFilesDir(),"tile-layouts"), MusicImportActivity::validateTiles);
+                    results=Collections.singletonList("Imported " + name);
+                } else {
+                    results=MusicFiles.importFile(in,fileName(context,uri),
+                            new File(context.getFilesDir(),"music-preview"),context.getCacheDir(),
+                            MusicImportActivity::validateSong);
+                }
             } catch(IOException|RuntimeException e) {
                 results=Collections.singletonList("Import failed: "+e.getMessage());
             }
             final String report=android.text.TextUtils.join("\n",results);
             host.runOnUiThread(() -> {
                 if(host.isFinishing()||host.isDestroyed()) {
-                    Toast.makeText(context,"Music import finished. Open /music to see saved songs.",
+                    Toast.makeText(context,tiles ? "Tile import finished. Open /tiles to see layouts."
+                                                 : "Music import finished. Open /music to see saved songs.",
                             Toast.LENGTH_LONG).show();
                     return;
                 }
-                new AlertDialog.Builder(host).setTitle("Music import").setMessage(report)
+                new AlertDialog.Builder(host).setTitle(tiles ? "Tile import" : "Music import").setMessage(report)
                         .setPositiveButton(android.R.string.ok,null).show();
             });
         });

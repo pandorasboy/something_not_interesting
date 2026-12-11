@@ -15,8 +15,11 @@ import java.io.OutputStream;
 
 final class MusicExport {
     static String save(Context context, String world, byte[] bytes) throws IOException {
-        String name = world + "-" + System.currentTimeMillis() + ".gmsf";
-        if (Build.VERSION.SDK_INT >= 29) return saveToDownloads(context.getContentResolver(), name, bytes);
+        return save(context, world + "-" + System.currentTimeMillis() + ".gmsf", "application/x-gmsf", bytes);
+    }
+
+    static String save(Context context, String name, String mime, byte[] bytes) throws IOException {
+        if (Build.VERSION.SDK_INT >= 29) return saveToDownloads(context.getContentResolver(), name, mime, bytes);
 
         File directory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
         if (directory == null || (!directory.isDirectory() && !directory.mkdirs()))
@@ -36,10 +39,10 @@ final class MusicExport {
         }
     }
 
-    private static String saveToDownloads(ContentResolver resolver, String name, byte[] bytes) throws IOException {
+    private static String saveToDownloads(ContentResolver resolver, String name, String mime, byte[] bytes) throws IOException {
         ContentValues info = new ContentValues();
         info.put(MediaStore.Downloads.DISPLAY_NAME, name);
-        info.put(MediaStore.Downloads.MIME_TYPE, "application/x-gmsf");
+        info.put(MediaStore.Downloads.MIME_TYPE, mime);
         info.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/");
         info.put(MediaStore.Downloads.IS_PENDING, 1);
         Uri downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);

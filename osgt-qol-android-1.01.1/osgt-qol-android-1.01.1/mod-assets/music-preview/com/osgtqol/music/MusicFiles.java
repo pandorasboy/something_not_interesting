@@ -123,27 +123,42 @@ final class MusicFiles {
         }
     }
 
+    static String importTiles(InputStream in, String name, File directory, Validator validator) throws IOException {
+        if (in == null || !hasExtension(name, ".gtiles")) throw new IOException("Select a .gtiles file");
+        ByteArrayOutputStream data = new ByteArrayOutputStream();
+        copy(in, data, 16 + 64 + 28 * 256 * 256 + 8 * 16384);
+        byte[] bytes = data.toByteArray();
+        String error = validator.error(bytes);
+        if (error != null) throw new IOException(error);
+        return store(directory, name, bytes, ".gtiles", "World");
+    }
+
     // All picker imports share one writer. A reader sees either the complete song or no file.
     private static synchronized String store(File directory, String name, byte[] bytes) throws IOException {
-        if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Cannot create music folder");
-        String[] existing = directory.list((dir, file) -> hasExtension(file, ".gmsf"));
-        if (existing == null) throw new IOException("Cannot read music folder");
-        if (existing.length >= MAX_SONGS) throw new IOException("Song library is full (64 files)");
+        return store(directory, name, bytes, ".GMSF", "Song");
+    }
+
+    static synchronized String store(File directory, String name, byte[] bytes, String extension,
+                                     String fallback) throws IOException {
+        if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Cannot create import folder");
+        String[] existing = directory.list((dir, file) -> hasExtension(file, extension.toLowerCase(Locale.ROOT)));
+        if (existing == null) throw new IOException("Cannot read import folder");
+        if (existing.length >= MAX_SONGS) throw new IOException("Library is full (64 files)");
         Set<String> reserved = new HashSet<>();
         for (String file : existing) reserved.add(file.toLowerCase(Locale.ROOT));
-        String stem = name.substring(0, name.length() - 5).replaceAll("[^A-Za-z0-9._ -]", "_");
+        String stem = name.substring(0, name.length() - extension.length()).replaceAll("[^A-Za-z0-9._ -]", "_");
         stem = stem.substring(0, Math.min(80, stem.length())).trim();
-        if (stem.isEmpty()) stem = "Song";
-        String dest = stem + ".GMSF";
+        if (stem.isEmpty()) stem = fallback;
+        String dest = stem + extension;
         for (int i = 2; reserved.contains(dest.toLowerCase(Locale.ROOT)); ++i)
-            dest = stem + " (" + i + ").GMSF";
+            dest = stem + " (" + i + ")" + extension;
         File tmp = File.createTempFile("import-", ".part", directory);
         try {
             try (FileOutputStream out = new FileOutputStream(tmp)) {
                 out.write(bytes);
                 out.getFD().sync();
             }
-            if (!tmp.renameTo(new File(directory, dest))) throw new IOException("Cannot save song");
+            if (!tmp.renameTo(new File(directory, dest))) throw new IOException("Cannot save file");
             return dest;
         } finally {
             tmp.delete();
