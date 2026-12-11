@@ -30,11 +30,24 @@ with elf_path.open("rb") as original:
         "_ZN13WorldRenderer11AdvanceSongEv": 0xd699e4,
         "_ZN13WorldRenderer17CalculateSongEndsEv": 0xd6c064,
         "_ZN18GameLogicComponent16PlaySoundAsMusicESsf": 0xbdeab8,
+        "_ZN3App16GetSmartFileNameESs": 0xb33238,
         "_Z19GetTileSheetManagerv": 0xb33ca4,
         "_ZN16TileSheetManager16GetTileSheetByIDEtb": 0xd62c00,
         "_ZN19LevelTouchComponent29HandleTouchAtWorldCoordinatesE7CL_Vec2IfEb": 0xbf78e8,
     }.items():
         assert symbols[name] == address, name
+    def instruction(address):
+        for segment in elf.iter_segments():
+            base = segment["p_vaddr"]
+            if segment["p_type"] == "PT_LOAD" and base <= address < base + segment["p_filesz"]:
+                original.seek(segment["p_offset"] + address - base)
+                return struct.unpack("<I", original.read(4))[0]
+        raise AssertionError(f"Missing instruction at {address:#x}")
+
+    # Stock PlaySoundAsMusic calls the App resolver before the audio backend.
+    assert instruction(0xBDEBE8) == 0x97F5E272
+    # The resolver branches to FileExists on its ordinary path.
+    assert instruction(0xB33570) == 0x97F912C0
     for segment in elf.iter_segments():
         base = segment["p_vaddr"]
         if segment["p_type"] == "PT_LOAD" and base <= START < base + segment["p_filesz"]:

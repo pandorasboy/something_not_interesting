@@ -78,6 +78,6 @@ earlier exporters could crop unrelated cells from an atlas.
 V5 stores each tile's relative foreground and background selectors. On a
 matching texture and frame grid, 4.03 resolves supported selectors from the
 item's catalog origin and storage mode. Other cases use the item's base
-32px cell or portable artwork when available. Music sheets remain in the
+frame on the loaded atlas or portable artwork when available. Music sheets remain in the
 saved background layer, including sheets under foreground blocks. Special
 native effects and tile-specific state can differ in the preview.

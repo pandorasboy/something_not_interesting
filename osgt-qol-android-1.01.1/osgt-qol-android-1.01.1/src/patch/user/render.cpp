@@ -1,3 +1,4 @@
+#include <android/log.h>
 #include "game/music_preview_android.hpp"
 #include "game/tile_layout_android.hpp"
 #include <cmath>
@@ -131,9 +132,8 @@ tile_layout::NativeAtlas tiles_android::nativeAtlas(uint16_t id,const ItemInfo& 
     // Ask the same resource manager for the item's declared texture when
     // the ID-based loader had to substitute its global fallback. Do not
     // borrow that fallback's frames for another item.
-    const ItemInfo* textureItem=&backing;
+    const bool nativeGrid=atlas!=nullptr;
     if (!atlas && real::TileArtResourceManager && real::TileArtSmartFileName && real::TileArtResourceSurface) {
-        textureItem=&item;
         const auto filename=tile_layout::catalogTextureName(item.m_fileName);
         if (!filename.empty()) {
             if (auto* resources=real::TileArtResourceManager()) {
@@ -144,14 +144,15 @@ tile_layout::NativeAtlas tiles_android::nativeAtlas(uint16_t id,const ItemInfo& 
     }
     if (!tileArtTextureReady(atlas)) return {};
     if (output) *output=atlas;
+    if (!nativeGrid) return {};
 
     const int columns=atlas->GetFramesX(),rows=atlas->GetFramesY();
     const float width=atlas->GetFrameWidth(),height=atlas->GetFrameHeight();
     if (columns<=0 || columns>65535 || rows<=0 || rows>65535 ||
         !std::isfinite(width) || width<1.f || width>65535.f ||
         !std::isfinite(height) || height<1.f || height>65535.f) return {};
-    const auto hash=tile_layout::itemNameHash(atlas->m_textureLoaded,tile_layout::itemNameHash(textureItem->m_fileName));
-    return {hash,textureItem->m_checksumOfFile,static_cast<uint16_t>(columns),static_cast<uint16_t>(rows),
+    const auto hash=tile_layout::itemNameHash(atlas->m_textureLoaded,tile_layout::itemNameHash(backing.m_fileName));
+    return {hash,backing.m_checksumOfFile,static_cast<uint16_t>(columns),static_cast<uint16_t>(rows),
             static_cast<uint16_t>(width),static_cast<uint16_t>(height)};
 }
 
@@ -2029,7 +2030,8 @@ class Buildomatica : public patch::BasePatch
         auto reportMissingArt=[&](uint32_t id) {
             if (missingArt.size()>=32 || std::find(missingArt.begin(),missingArt.end(),id)!=missingArt.end()) return;
             missingArt.push_back(id);
-            real::LogToConsole("Tile preview has no drawable texture for item ID %u.",static_cast<unsigned>(id));
+            __android_log_print(ANDROID_LOG_INFO,"OSGTTiles","No drawable preview for item ID %u",
+                                static_cast<unsigned>(id));
         };
         auto sourceSprite=[&](uint32_t id,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip,bool tree=false) {
             if (!readyAtlas(sourceAtlas)) return false;
@@ -2066,22 +2068,35 @@ class Buildomatica : public patch::BasePatch
             else current=tiles_android::nativeAtlas(id,item,&atlas);
             if (!tileArtTextureReady(atlas)) return false;
             const auto frameX=item.m_frameX,frameY=item.m_frameY;
-            const auto* source=layout.nativeVisuals?tile_layout::findIdentity(layout,id):nullptr;
-            if (source && !icon) {
-                const auto frame=tile_layout::nativeVariantFrame(frameX,frameY,item.m_imageStorage,
-                                                                 visual,source->atlas,current);
-                if (frame!=tile_layout::invalidNativeFrame) {
+            if (!icon) {
+                uint32_t frame=tile_layout::invalidNativeFrame;
+                if (const auto* source=layout.nativeVisuals?tile_layout::findIdentity(layout,id):nullptr)
+                    frame=tile_layout::nativeVariantFrame(frameX,frameY,item.m_imageStorage,
+                                                         visual,source->atlas,current);
+                if (current.valid()) {
+                    // 4.03 SetupAnimBySize divides the texture width for
+                    // both axis counts. Check against the actual pixel height.
+                    auto pixelGrid=current;
+                    pixelGrid.rows=std::min(65535,atlas->GetHeight()/current.frameHeight);
+                    if (frame==tile_layout::invalidNativeFrame || frame/current.columns>=pixelGrid.rows)
+                        frame=tile_layout::nativeBaseFrame(frameX,frameY,pixelGrid);
+                    if (frame==tile_layout::invalidNativeFrame) return false;
                     atlas->BlitScaledAnim(point.x,point.y,frame%current.columns,frame/current.columns,
                         &scale,ALIGNMENT_UPPER_LEFT,color,0.f,CL_Vec2f(0.f,0.f),flip,false,real::g_globalBatcher);
                     return true;
                 }
             }
-            if (!real::TileArtBlitSection || !tile_layout::catalogCellFits(frameX,frameY,atlas->GetWidth(),atlas->GetHeight()))
+            // Direct resource loads may have no animation grid. Recover the
+            // cell size used by 4.03 LoadTileSheetByID without mutating the atlas.
+            static_assert(__builtin_offsetof(ItemInfo,m_flags2)==0x44,"4.03 item image flags");
+            const bool largeCell=!icon && (id==8306 || id==5020);
+            const int cellWidth=largeCell || (!icon && (item.m_flags2&0x10000)) ? 64 : 32;
+            const int cellHeight=largeCell?64:32;
+            if (!real::TileArtBlitSection ||
+                !tile_layout::catalogCellFits(frameX,frameY,atlas->GetWidth(),atlas->GetHeight(),cellWidth,cellHeight))
                 return false;
-            // Catalog coordinates identify pixels in a 32px grid, even
-            // when the runtime configures larger animation frames.
-            const float x=frameX*32.f,y=frameY*32.f;
-            const Rectf section(x,y,x+32.f,y+32.f);
+            const float x=frameX*cellWidth,y=frameY*cellHeight;
+            const Rectf section(x,y,x+cellWidth,y+cellHeight);
             real::TileArtBlitSection(atlas,point.x,point.y,&section,&scale,ALIGNMENT_UPPER_LEFT,
                                    color,flip,false,real::g_globalBatcher);
             return true;

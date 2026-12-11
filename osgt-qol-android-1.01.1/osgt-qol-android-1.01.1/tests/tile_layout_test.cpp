@@ -203,6 +203,12 @@ int main(int argc,char** argv) {
     const NativeAtlas wide{100,200,8,16,64,32};
     const NativeAtlas updated{100,201,16,16,32,32};
     const NativeAtlas replaced{101,200,16,16,32,32};
+    assert(nativeBaseFrame(4,8,regular)==132);
+    assert(nativeBaseFrame(4,8,wide)==68);
+    assert(nativeBaseFrame(7,15,wide)==127);
+    assert(nativeBaseFrame(8,15,wide)==invalidNativeFrame);
+    assert(nativeBaseFrame(4,8,{})==invalidNativeFrame);
+    assert(catalogCellFits(7,15,512,512,64,32) && !catalogCellFits(8,15,512,512,64,32));
     assert(nativeVariantFrame(4,8,2,0,regular,regular)==132);
     assert(nativeVariantFrame(4,8,2,37,regular,regular)==201);
     assert(nativeVariantFrame(4,8,5,37,regular,regular)==201);

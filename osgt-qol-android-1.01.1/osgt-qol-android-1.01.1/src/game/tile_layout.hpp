@@ -83,6 +83,11 @@ struct ItemIdentity {
 
 constexpr uint32_t invalidNativeFrame = 0xffffffffu;
 
+inline uint32_t nativeBaseFrame(uint8_t x,uint8_t y,const NativeAtlas& atlas) {
+    if (!atlas.valid() || x>=atlas.columns || y>=atlas.rows) return invalidNativeFrame;
+    return static_cast<uint32_t>(y)*atlas.columns+x;
+}
+
 inline uint32_t nativeVariantFrame(uint8_t baseX,uint8_t baseY,uint32_t storage,
                                    uint16_t variant,const NativeAtlas& source,
                                    const NativeAtlas& live) {
@@ -120,8 +125,8 @@ inline bool useCapturedTileFrame(uint16_t type,uint8_t extraTag,int effect) {
     return !extraTag && !effect && type!=userDoor && type!=mainDoor && type!=checkpoint;
 }
 
-inline bool catalogCellFits(uint8_t x,uint8_t y,int width,int height) {
-    return (static_cast<int>(x)+1)*32<=width && (static_cast<int>(y)+1)*32<=height;
+inline bool catalogCellFits(uint8_t x,uint8_t y,int width,int height,int cellWidth=32,int cellHeight=32) {
+    return (static_cast<int>(x)+1)*cellWidth<=width && (static_cast<int>(y)+1)*cellHeight<=height;
 }
 
 inline uint32_t paintTint(uint16_t flags,uint8_t alpha) {
