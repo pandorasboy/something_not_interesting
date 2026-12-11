@@ -1,0 +1,60 @@
+name: Exact entity list reorder and non-destructive removal
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/entity_list_reorder.py'
+      - 'decomp/reconstruction/include/gt403/entity_list_reorder.hpp'
+      - 'decomp/reconstruction/tests/entity_list_reorder_native.cpp'
+      - '.github/workflows/reconstruction-entity-list-reorder.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  entity-list-reorder:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16537976223 23e93c2469ef6987567eb354092a9b7c151f5ecd6d60cd334c35048e351e501a catalog
+          fetch 16538236683 6cfb16573f76cbc5fce1a405c06347cb9ca56af09e7e4ff6213ed3c3bf5dbafc inspection
+
+
+      - name: Replay exact native local closures and compile named models
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/entity_list_reorder.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --inspection "$RUNNER_TEMP/inspection" --out "$RUNNER_TEMP/entity-list-reorder"
+          c++ -std=c++17 -O2 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/entity_list_reorder_native.cpp -o "$RUNNER_TEMP/entity-list-reorder-native"
+          "$RUNNER_TEMP/entity-list-reorder-native" "$RUNNER_TEMP/entity-list-reorder/entity-list-reorder-fixtures.txt" | tee "$RUNNER_TEMP/entity-list-reorder/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-entity-list-reorder
+          path: ${{ runner.temp }}/entity-list-reorder/
+          if-no-files-found: ignore
+          retention-days: 30
