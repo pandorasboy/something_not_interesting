@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `9778d83efa4b54437668b82b6bc6d1b0446a5b169eba7ad9f11efa652974ae1b` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-10 07:05:34 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 107 pending. New original-body matrix and vector normalization models implemented, with independent compiled comparisons and guarded input domains; native results pending. |
+| Pending integration or verification | Catalog 107 pending. New original-body matrix and vector normalization models implemented, with independent compiled comparisons and guarded input domains; first normalization run passed 27 roots / 864 comparisons. Matrix run rejected 18 unresolved accesses; 21 normalization return-storage variants rejected. Retrying exact register-return conventions and original immutable/TLS guard reads with strict evidence; no matrix credit yet. |
 
 | Measure | Verified count |
 |---|---:|
