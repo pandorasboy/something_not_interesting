@@ -1,0 +1,60 @@
+name: Exact scarf and cape shared vector reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/scarf_cape.py'
+      - 'decomp/reconstruction/include/gt403/scarf_cape.hpp'
+      - 'decomp/reconstruction/tests/scarf_cape_native.cpp'
+      - '.github/workflows/reconstruction-scarf-cape.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scarf-cape:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16524919937 2b5abed12fac1c5a11865607ce55614a7d57baaeecb40ceac833984d980802e5 catalog
+          fetch 16518245139 0bd64d32527c35726eaae48d2feb5a8165e5355987eb447f6b0f7099a8a6eeba inspection
+
+
+      - name: Replay exact native local closures and compile named models
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/scarf_cape.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --inspection "$RUNNER_TEMP/inspection" --out "$RUNNER_TEMP/scarf-cape"
+          c++ -std=c++17 -O2 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/scarf_cape_native.cpp -o "$RUNNER_TEMP/scarf-cape-native"
+          "$RUNNER_TEMP/scarf-cape-native" "$RUNNER_TEMP/scarf-cape/scarf-cape-fixtures.txt" | tee "$RUNNER_TEMP/scarf-cape/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-scarf-cape
+          path: ${{ runner.temp }}/scarf-cape/
+          if-no-files-found: ignore
+          retention-days: 30
