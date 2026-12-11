@@ -21,8 +21,13 @@ import renderer_family as rf
 import short_geometry as sg
 import short_geometry_retry as sgr
 import renderer_wings as rw
+import renderer_actions as ra
 
 PINS={
+ "renderer-actions":(ra,"RendererActionsModel::",7,
+    "09ac1113ca4eeb510b5abc2c6c9cd5c66c6f85368c9b9d8c354ab8a351ac107e",
+    "a81cddb975debf489cd49ea66153f9e24fc68e10918e9c71b5b877fe03c5b14b",
+    "cc48bfb3b95d1bd033edfa2e9a6cc677167c4edfeaee40511f1f628d5f2d8501"),
  "renderer-family":(rf,"RendererFamilyModel::",24,
     "73a01854359da23d717ee46dac1cbc214448c434fd97bf9d295107e04c17ef5f",
     "62845426e3c1fc9bca47b4a3478e49b70d9baa8e03c5fa9730fac2862f0a4b4d",
@@ -137,6 +142,12 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                     assert static["classification"]=="synthetic_initialized_writable_descriptor"
                     assert static["va"] in mod.STATIC
                     objects.add("synthetic_initialized_writable_descriptor:"+hex(static["va"]))
+            if kind=="renderer-actions":
+                for metadata in e["pointer_addresses"]:
+                    assert op==4 and metadata["classification"]=="writable_image_address_only" and metadata["va"] in mod.STATIC
+                    rec=rext.static_provenance(image,metadata["va"]);rec["classification"]="writable_image_address_only"
+                    assert json.loads(json.dumps(rec))==metadata
+                    objects.add("writable_image_address_only:"+hex(metadata["va"]))
             if kind in ("short-geometry","short-geometry-retry"):
                 for metadata in e["metadata"]:
                     if metadata["classification"]=="synthetic_initialized_writable_scalar_binding":
@@ -201,7 +212,10 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             if op==6:objects.add("valid_bounded_sentinel_list")
             if op==8:objects.add("valid_nonoverlapping_strided_matrix_storage")
             if op==9:objects.add("valid_bounded_pixel_rows_pitch")
-        fp=(kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        if kind=="renderer-actions":
+            objects.add("initialized_renderer_marker_flags_0_1_32_33")
+            if op in (5,6):objects.add("pre_dance_trigger_idle_timer_at_most_5000_ms")
+        fp=(kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=True,
                        conditional_global=uses_app,conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
