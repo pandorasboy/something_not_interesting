@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 115). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 116). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,29 +8,29 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f` |
-| Catalog run | [48761440792](https://github.com/pandorasboy/something_not_interesting/actions/runs/48761440792), workflow run #115 |
-| Semantic regression | [48761440791](https://github.com/pandorasboy/something_not_interesting/actions/runs/48761440791), passed. |
-| Catalog artifact | `16511039399`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `d68683b7ae35682a34d1b02416b11ea096541b3b66441254923f842c52460808` (connector archive independently rehashed; workflow succeeded) |
-| Catalog artifact expiry | 2027-01-10 10:24:07 UTC |
+| Verified catalog/code commit | `5eea94a1b5853561d9fb6bd36c2094e2e905729b` |
+| Catalog run | [48762669480](https://github.com/pandorasboy/something_not_interesting/actions/runs/48762669480), workflow run #116 |
+| Semantic regression | [48762669557](https://github.com/pandorasboy/something_not_interesting/actions/runs/48762669557), passed. |
+| Catalog artifact | `16511664231`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `9307625f59f4058ddfb744fbb3d023bf5b91c38c369e8c95520905703d7b2fee` (connector archive independently rehashed; workflow succeeded) |
+| Catalog artifact expiry | 2027-01-10 10:33:15 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 115 integrated 13 renderer and three nested-primary roots. Catalog 116 run 48762669480 pending (ten verified game mutation/storage roots / 320 comparisons), regression 48762669557 passed. Eleven additional independently verified semantic roots / 352 comparisons (respawn and JSON index), newly pinned for consolidation. Projected 23,495 / 48,120 (48.83%), 17,033 machine, 13,692 semantic models; aggregate promotion pending. |
+| Pending integration or verification | Catalog 116 verified and integrates ten game mutation/storage roots / 320 cases. Eleven independently verified respawn and JSON index roots / 352 cases pending promotion in catalog 117 [48764827623](https://github.com/pandorasboy/something_not_interesting/actions/runs/48764827623) on `c335816bbbdbc2c9bc70b1ce00394dadfba08c48`; regression 48764827663 in progress. Projected 23,495 / 48,120 (48.83%), 17,033 machine, 13,692 semantic models. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,474 (48.78%) |
-| Remaining defined dynamic starts | 24,646 |
+| Modeled defined dynamic starts | 23,484 (48.80%) |
+| Remaining defined dynamic starts | 24,636 |
 | Machine lifts | 17,033 |
-| Semantic models | 13,671 |
-| Other/non-library named semantic models | 7,593 |
+| Semantic models | 13,681 |
+| Other/non-library named semantic models | 7,602 |
 | Compiled native machine-oracle cases | 34,118 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 1,937 / 1,775 / 162 |
-| Unmodeled dependency/type / complex CFG / small extension routes | see catalog 115 automation-summary.json (route counts not independently copied here) |
+| Unmodeled dependency/type / complex CFG / small extension routes | 22,141 / 1,765 / 730 |
 
-The catalog contains 57,572 native text entries and 23,485 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,495 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
 ### Latest exact game-method evidence and reconstruction
 
@@ -71,7 +71,7 @@ Consolidation pins both new artifacts, independently replays all 320 native fixt
 
 ### Callback-free respawn and initialized JSON index
 
-Catalog 115 succeeded on cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f, artifact 16511039399 ZIP SHA-256 `d68683b7ae35682a34d1b02416b11ea096541b3b66441254923f842c52460808`, independently rehashed and CRC checked. 23,474/48,120, 23,485 total entries, 17,033 machine, 13,671 semantic, 7,593 other named, 34,118 compiled machine cases. Catalog 114 export error superseded. Catalog 116 pending, regression passed.
+Catalog 115 succeeded on cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f, artifact 16511039399 ZIP SHA-256 `d68683b7ae35682a34d1b02416b11ea096541b3b66441254923f842c52460808`, independently rehashed and CRC checked. 23,474/48,120, 23,485 total entries, 17,033 machine, 13,671 semantic, 7,593 other named, 34,118 compiled machine cases. Catalog 114 export error superseded. Catalog 116 succeeded on 5eea94a1b5853561d9fb6bd36c2094e2e905729b; artifact 16511664231 SHA-256 `9307625f59f4058ddfb744fbb3d023bf5b91c38c369e8c95520905703d7b2fee`, independently rehashed/CRC checked. 23,484/48,120, 23,495 total entries, 17,033 machine, 13,681 semantic, 7,602 other named. Host regression 48762669557 passed. Catalog 117 pending for eleven new roots.
 
 Game-respawn run 48763788647 and regression 48763788417 passed on a69e711977802d0633956611adf5a1527799333d. Artifact 16512100514 SHA-256 `62dd4d31c2bab1a0914b91ad78b2a0c5f34ec86baccf091e61f142eb6ad3f0f4`, independently rehashed/CRC checked; evidence `062a990e62a740683d27c2f86f63df2bb0cdfe34106472c9cd74bd33da21f377`, fixtures `9786a2c7611882672835c1b3b4f58f82642485ebf7f525f2a917fc61e3d930d1`, compiled verdict `50e5b9bd4d4e072dffbcda9960db6c3361935ff494605faacb543711aea9227f`. Five named roots 0xe26324, 0xe27974, 0xb58ed0, 0xdd6d18, 0xd987dc; 160 comparisons, no rejects. Conditional no linked avatar, empty particles and nonpositive effect IDs; exact cached matching single-node punch and initialized guard; original timer relocation identity proven with bounded synthetic initialized writable values. No live process or complete method equivalence claim.
 
