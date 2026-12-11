@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 128 verified; catalogs 129/130 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 130 verified; catalog 131 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,30 +8,48 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `f6a5d68c4213c63a2a3364a2a73c5747e8184e4c` |
-| Catalog run | [48801679005](https://github.com/pandorasboy/something_not_interesting/actions/runs/48801679005), workflow run #128 |
-| Semantic regression | [48801679333](https://github.com/pandorasboy/something_not_interesting/actions/runs/48801679333), passed |
-| Catalog artifact | `16532881567`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `91a582c0802a9c4f9250fb52a0393352bae16e2773e652cb6e33f8f7acb97aca` (independently rehashed and CRC checked) |
-| Catalog artifact expiry | 2027-01-10 14:38:03 UTC |
+| Verified catalog/code commit | `12fab2690abb6ff328a909b4c9fba7f2d794dfa9` |
+| Catalog run | [48804370398](https://github.com/pandorasboy/something_not_interesting/actions/runs/48804370398), workflow run #130 |
+| Semantic regression | [48804370407](https://github.com/pandorasboy/something_not_interesting/actions/runs/48804370407), passed |
+| Catalog artifact | `16534313824`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `fd96a0763b6600757e12119a8843b8bdcac43f8c24b04735325b5e24a75cd8b1` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-10 14:50:18 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 129 run 48803483469 and catalog 130 run 48804370398 (four additional independently verified roots); integration commit `12fab2690abb6ff328a909b4c9fba7f2d794dfa9`. |
+| Pending integration or verification | Catalog 131 run 48810792033, integration `ac5a4b00d5e591bccb5e75d9b36b21e6f580e304` (five independently verified conditional semantic roots). |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,621 (49.09%) |
-| Remaining defined dynamic starts | 24,499 |
+| Modeled defined dynamic starts | 23,625 (49.10%) |
+| Remaining defined dynamic starts | 24,495 |
 | Machine models (including terminal) | 17,058 (17,039 nonterminal, 19 terminal) |
-| Semantic models | 13,793 |
-| Other/non-library named semantic models | 7,712 |
+| Semantic models | 13,797 |
+| Other/non-library named semantic models | 7,716 |
 | Compiled native machine-oracle cases | 34,710 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 1,942 / 1,780 / 162 |
 
-The catalog contains 57,572 native text entries and 23,632 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,636 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
-### Catalog 128 and renderer guards/tile lifecycle follow-up
+### Catalog 130 and conditional renderer math/allocator follow-up
+
+Catalogs 129 and 130 passed. Catalog 130 run 48804370398, commit 12fab2690abb6ff328a909b4c9fba7f2d794dfa9, semantic regression 48804370407 passed. Artifact 16534313824, ZIP SHA-256 `fd96a0763b6600757e12119a8843b8bdcac43f8c24b04735325b5e24a75cd8b1`, expires 2027-01-10 14:50:18 UTC. Independently downloaded/rehashed, CRC checked and summary plus distinct defined-start inventory reconciled: **23,625 / 48,120 (49.10%)**, 24,495 remaining, 17,058 machine models (17,039 nonterminal, 19 terminal), 13,797 semantic models, 7,716 other named semantic models, 34,710 compiled machine cases, 219 actual immutable-data-backed machine models, 23,636 total unique modeled entries including outside denominator. Catalog 129 run 48803483469 artifact 16532087971 reported SHA-256 `ba9a7d8dbdf74f7d42a66416210ef326a14e3a1e8e361232dfe84bfc5782fd80`, superseded by 130.
+
+| Independent batch | Code commit | Native run | Regression | Artifact | New roots / comparisons |
+|---|---|---|---|---|---|
+| Conditional renderer scalar math | 5edbaf478b17ac97f56618d5932e8efe05c237f2 | 48809342522 | 48809342507 | 16536300564 | 4 semantic / 128 |
+| MechanicalDove successful allocation | cb6932e823219ab2af3e1215cf04c5b4ed82fcd0 | 48810327612 | 48810328067 | 16535348606 | 1 semantic / 32 |
+
+Both native and compiled tests and regressions passed. Both archives independently rehashed and CRC checked; original words/body hashes matched the pinned inspection, fixture seed uniqueness and defined-start disjointness against catalog 130 confirmed. **Five new independent conditional semantic models, 160 comparisons.** No new machine lifts or closure-only coverage. Synthetic scalar or allocation boundaries are explicitly recorded, not native execution of external libraries. Regressions for prior exact closure/virtual/vector tests after matrix changes: 48809040487, 48809040401, 48809040564, 48810327473, 48810327479, 48810328035 all passed.
+
+- Math ZIP `22b7bbbf93fe5735a002dee30062bb69c4357385e3075470fd915a3047c72d4e`, evidence `075b39286d419e1dccd19a813e1e777470334cc59120a32ea3235309d3e8ad98`, fixtures `266c940136415c9665328c0d0f7727616cc7ea329e7eb8b1c84681df80850169`, compiled verdict `07eaeb2d17db4b2ff51cdcb153b6753c8bfb95103ac49db36dcd4c1ffe0c9216`. Roots 0xff4e1c SinGamePulseByMSWithShift (32 calls), 0x10130e4 StateCape Update (29 calls, 3 empty vector bypasses), 0xfcf720 CalculateTransform (128 scalar calls), 0x111c8b4 TurtleBlimp Update (108 scalar calls, 5 null receivers). Actual readonly double pi and scalar conversion/angle/timer constants; exact sin/cosf/sinf import JUMP_SLOT relocation identities and per-site argument/return response, all original local closure words, stack/register checks and full memory effects. Conditional Q0-only responses to original scalar imports; arbitrary bounded response samples are not asserted to be actual libm results. Scope: initialized renderer marker, positive period, finite FPCR 0, no external Android libm implementation claim. First run 48809040580 (artifact 16535806693, ZIP `5e36bab7306774d2cd3c8b1c3fb064456b5a94212a61ef5afb6275e06f1d120f`) rejected the pulse and StateCape roots because GetGameTick does not read the renderer clock-selection flag; two native roots passed but no compiled batch credit. Fixed exact BaseApp::GetGameTick body 0xa6d268 (b941d400/d65f03c0, raw +0x1d4), separate raw vs selected clock input; corrected all four passed.
+- Ownership inspection commit 81c8309a62439fda4ca082403bcfa2661dd6279c, run 48809571208 / regression 48809571125 passed, artifact 16535955940 ZIP `ac9a23dad3c61701c9750f52455508fbfe948a4dcaeb73e32d1b9a43c750ca09`, JSON `018664ea5e9047f67e58211034bb63509b576aab834ef781736c17cbdd8951b4`. Independently rehashed/CRC checked. Fourteen exact roots and 80 first-level local dependencies; zero inspection coverage. Original operator new 0x1778ac4 body SHA `d1512dc07be66a997533440ae37b6f8f0726dae7f641aa244f65f7433ff32c9a`, malloc import call site 0x1778adc via 0x954260; operator delete 0x1776dc8 body SHA `3a2e81e9d9dc3fbd523458c96e4230c579e483b49f13fdcc0abaaaaca0bcffab`, free import tail via 0x94dac0. Existing delete forwarding model not new. Exact MysticalBow cached state template and tile/world dependencies now extracted.
+- MechanicalDove ZIP `f0872530aaa3bc608eff62861e36fcd530936d46b90d089f3a03d98bc9c7f7ca`, evidence `b20a1a49da8efc198400653442efde717b96c6453c41af0d460dfd65d4fb877b`, fixtures `8821ff34f96e7aff50683130fe4fe23c277d9f8252c308c20edd3bc10483cd9b`, compiled verdict `63892eb267b365fc59e7bf64dee0fd706cf6027c4d60d770ad95d87055028ab2`. 0x11da328 MechanicalDoveWings Update, all 32 cases successful malloc(32), 16 cases old non-null buffer free, 16 null old pointer; original new/delete and PLT instructions execute. Explicit synthetic fresh disjoint storage, no read/write of relinquished old block, exact immutable frame vectors at 0x180f440/0x1810720 and 0x1826840/0x1826850, ground selected clock and air finite signed float-to-int frame. Exact allocation/deallocation arguments, return site, descriptor replacement and no extra ownership credit; no allocator internals, failure/new-handler/destruction/concurrency claim. Scoped heap boundary requires root and exact malloc/free call-site and body identity. Historical default checked_execute behavior unchanged.
+- Consolidation commit `ac5a4b00d5e591bccb5e75d9b36b21e6f580e304`, catalog 131 run 48810792033, semantic regression 48810791940 passed. Catalog in progress at latest observation. Replays both pinned batches and records explicit distinct conditional_external_scalar_math and conditional_allocator_boundary classifications and exact synthetic callback labels. Projected **23,630 / 48,120 (49.11%)**, 24,490 remaining, 17,058 machine models, 13,802 semantic, 34,710 compiled machine cases. Keep catalog 130 official until completed later artifact is independently downloaded/checked.
+
+Next actionable work: only MysticalBow Update 0x117bc70 remains of the original 77 renderer-family roots. Ownership inspection 16535955940 shows UpdatePunchArms 0x117bc9c and AddArrowParticle 0x117bfcc share AvROStateStorage::Get<MysticalBow::State> 0x117d6bc. Existing-key path still invokes defined __dynamic_cast 0x1776dd0 (PLT 0x99b970), exact RTTI pointers from GOT 0x1dfd168 and 0x1dfeb20, then nonzero shared control block refcount increment/decrement gated by relocation at 0x1dfad80. Prove exact concrete RTTI and vtable chain and original cast success path; no arbitrary synthetic cast, no insertion or emission. Hand/arrow geometry uses 0x117d59c / 0x117d430 and 0x10e3d10 CalulateHandPosV2, inspect exact closure (including math boundaries) before modeling. Do not add trivial null-only root credit. Separately prioritize 71 callers of 0x1785748 (20-byte unnamed list unlink helper; not defined dynamic start). Establish exact FDE extent via existing bulk FDE verifier, not guessed bytes, and bounded doubly-linked sentinel-list unlink with original operator delete/free tail. The 13 world removal roots in 16535955940 include 0xb83be4, 0xb84368, 0xb84410, 0xb844b8, 0xb84560, 0xb84608, 0xb846b0, 0xb84758, 0xb84904, 0xb849b0, 0xb8573c, 0xb857cc, 0xb8585c; first-match vs all-match removal and optional null tile guards differ. Exact list mutation, freed-node identities and ordered callbacks, no allocation/concurrent live list semantics. Tile::UnregisterIfNeeded nonnull world always marks dirty/increments counter and ultimately invokes boost signal, even when no matching item; cannot credit a fabricated no-op world path. Preserve bounded contracts and prior verified inputs. No unrelated source/QoL changes.
+
+### Historical catalog 128 and renderer guards/tile lifecycle follow-up
 
 Catalogs 126 and 127 both succeeded. Catalog 127 artifact 16529411726 (run 48797968563, commit 819cbdd91eda4552c1e2d231fe7338bd60dd5e30, regression 48797968513 passed) independently rehashed and CRC checked, SHA-256 `8d06396d9e128e1415058e7e967113a9a4df56b5bc526a82c07d093f3e92144c`: 23,614 distinct modeled starts, 17,058 machine models including 19 terminal, 13,786 semantic models, 34,710 machine comparisons. Catalog 128 run 48801679005 at `f6a5d68c4213c63a2a3364a2a73c5747e8184e4c`, regression 48801679333 passed, artifact 16532881567 ZIP SHA-256 `91a582c0802a9c4f9250fb52a0393352bae16e2773e652cb6e33f8f7acb97aca` (expires 2027-01-10 14:38:03 UTC), independently downloaded, rehashed, CRC checked, summary and distinct defined-start inventory checked. **23,621 / 48,120 (49.09%)**, 24,499 remaining; 17,058 machine models (17,039 nonterminal, 19 terminal), 13,793 semantic models, 7,712 other named semantic models, 34,710 compiled machine-oracle cases, 23,632 total unique modeled entries including outside denominator.
 
