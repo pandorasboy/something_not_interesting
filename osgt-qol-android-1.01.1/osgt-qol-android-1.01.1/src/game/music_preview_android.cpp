@@ -524,15 +524,19 @@ bool apply(size_t index,const World* world) {
         return false;
     }
     const auto& items=real::GetApp()->GetItemInfoManager()->m_itemInfo;
-    const auto missing=tile_layout::maskUnavailable(loaded,[&items](uint32_t id) {
-        return id<items.size() && items[id].m_itemID==id && !items[id].m_displayName.empty();
+    const auto missing=tile_layout::maskUnavailable(loaded,[&items,&loaded](uint32_t id) -> int {
+        if (id>=items.size()) return -1;
+        const auto& item=items[id];
+        if (item.m_itemID!=id || item.m_displayName.empty() ||
+            !tile_layout::compatibleIdentity(loaded,id,item.m_type,item.m_displayName)) return -1;
+        return item.m_type;
     });
     layout=std::move(loaded);
     activeWorld=world;
     status="Previewing "+layout.name;
     if(missing) {
         status="ERROR! (EMPTY): "+music_preview::decimal(missing);
-        real::LogToConsole("Tile layout %s has %u unavailable item references. Red markers show ERROR! (EMPTY).",
+        real::LogToConsole("Tile layout %s has %u unavailable item references. The EMPTY sprite marks those items.",
                            layout.name.c_str(),static_cast<unsigned>(missing));
     }
     if(layout.width!=world->m_tiles.m_sizeX || layout.height!=world->m_tiles.m_sizeY)

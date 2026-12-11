@@ -126,7 +126,7 @@ final class MusicFiles {
     static String importTiles(InputStream in, String name, File directory, Validator validator) throws IOException {
         if (in == null || !hasExtension(name, ".gtiles")) throw new IOException("Select a .gtiles file");
         ByteArrayOutputStream data = new ByteArrayOutputStream();
-        copy(in, data, 16 + 64 + 28 * 256 * 256 + 8 * 16384);
+        copy(in, data, 16 + 64 + 28 * 256 * 256 + 8 * 16384 + 4 + 8 * 65534);
         byte[] bytes = data.toByteArray();
         String error = validator.error(bytes);
         if (error != null) throw new IOException(error);

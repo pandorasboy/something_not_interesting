@@ -4,7 +4,7 @@ This repository contains the modified native source and build inputs. Unchanged 
 
 ## Installation
 
-1. Download the [4.03 tile-layout build](../../raw/android-4.03-tiles/libosgtqol.so) or build it locally.
+1. Download the [4.03 tile-layout build](../../raw/android-4.03-tiles-compat/libosgtqol.so) or build it locally.
 2. Select the original Growtopia 4.03 ARM64 APK and libosgtqol.so in [GrowSlopPatcher](https://github.com/cernodile/GrowSlopPatcher), patch, then install the resulting APK.
 
 There is only one deliverable, libosgtqol.so. The Android document-picker helper is compiled to DEX at build time and embedded in the ELF; it is loaded by the native library at runtime. No extra APK files, manifest changes, additional native libraries or custom patcher are required.
@@ -24,12 +24,13 @@ quantities inside Display Boxes and Transmatter Fields. Other tile-specific
 configuration is represented by its extra type only.
 
 Matching layers stay in the stock renderer. The preview draws differing layers
-over the live blocks, with amber markers for missing assets or tiles expected to
-be empty. Red markers and **ERROR! (EMPTY)** identify item IDs missing from the
-4.03 catalog. Trees use the native two-layer tree atlas at mature size. Other
-tiles use saved atlas frames when available, with base sprite and icon fallbacks.
-Some animated and special block appearances differ from the placed tile. Export and
-preview use the local map without requesting settings or editing the world.
+over the live blocks. Amber markers indicate positions that should be empty.
+The stock red **EMPTY** sprite identifies unavailable items and trees. Re-export
+5.62 layouts with the updated exporter so 4.03 can detect item IDs whose names or
+types differ between clients. Supported trees use the two-layer atlas at mature
+size. The preview uses 4.03's stock item drawing for Display Blocks and shelves.
+Some animated and special blocks may look different from placed tiles. Export
+and preview use the local map without requesting settings or editing the world.
 
 For generated designs and image palettes, see [the format and JSON generator](docs/gtiles.md).
 

@@ -14,13 +14,18 @@ constexpr size_t cellSize = 28;
 constexpr size_t maxName = 64;
 constexpr size_t maxObjects = 16384;
 constexpr size_t objectSize = 8;
-constexpr size_t maxFile = headerSize + maxName + cellSize * 256 * 256 + maxObjects * objectSize;
+constexpr size_t maxFileV1 = headerSize + maxName + cellSize * 256 * 256 + maxObjects * objectSize;
 constexpr uint16_t facingLeft = 0x20;
 constexpr uint16_t treeFlag = 0x10;
 constexpr uint16_t foregroundAppearance = 0xe060;
 constexpr uint16_t unsetVisual = 0xffff;
 constexpr uint16_t errorEmpty = 0xffff;
 constexpr uint16_t backgroundAppearance = 0x0100;
+constexpr size_t maxIdentities = errorEmpty - 1;
+constexpr size_t identitySize = 8;
+constexpr size_t maxFile = maxFileV1 + 4 + maxIdentities * identitySize;
+constexpr uint16_t seedType = 19, displayBlockType = 61, displayShelfType = 83;
+
 
 enum class Display : uint8_t { None, Block, Shelf, Unavailable };
 
@@ -48,11 +53,24 @@ inline auto objectsAt(const std::vector<DisplayObject>& objects,uint32_t cell) {
                           std::lower_bound(objects.begin(),objects.end(),DisplayObject{cell+1,0,0}));
 }
 
+struct ItemIdentity {
+    uint16_t id, type;
+    uint32_t nameHash;
+};
+
+inline uint32_t itemNameHash(const std::string& name) {
+    uint32_t hash = 2166136261u;
+    for (unsigned char c : name) hash = (hash ^ c) * 16777619u;
+    return hash;
+}
+
 struct Layout {
     std::string name;
     int width = 0, height = 0;
     std::vector<Cell> cells;
     std::vector<DisplayObject> objects;
+    bool hasIdentities = false;
+    std::vector<ItemIdentity> identities;
 };
 
 inline bool validSize(int w, int h) { return w > 0 && h > 0 && w <= 256 && h <= 256; }
@@ -72,8 +90,10 @@ inline std::vector<uint8_t> encode(const Layout& layout) {
     if (!validSize(layout.width, layout.height) ||
         layout.cells.size() != static_cast<size_t>(layout.width) * layout.height ||
         layout.objects.size()>maxObjects) return {};
+    if (layout.identities.size() > maxIdentities || (!layout.hasIdentities && !layout.identities.empty()))
+        return {};
     const auto name = safeName(layout.name);
-    std::vector<uint8_t> bytes{'G','T','I','L',1,0};
+    std::vector<uint8_t> bytes{'G','T','I','L',static_cast<uint8_t>(layout.hasIdentities ? 2 : 1),0};
     bytes.reserve(headerSize + name.size() + cellSize * layout.cells.size() + objectSize * layout.objects.size());
     auto put = [&](uint32_t value, int size) {
         for (int i=0; i<size; ++i) {
@@ -93,12 +113,23 @@ inline std::vector<uint8_t> encode(const Layout& layout) {
     for (const auto& object:layout.objects) {
         put(object.cell,4); put(object.item,2); put(object.count,2);
     }
+    if (layout.hasIdentities) {
+        put(layout.identities.size(),4);
+        uint16_t previous=0;
+        for (const auto& item : layout.identities) {
+            if (item.id<=previous || item.id==errorEmpty) return {};
+            put(item.id,2); put(item.type,2); put(item.nameHash,4);
+            previous=item.id;
+        }
+    }
     return bytes;
 }
 
 inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
-    constexpr std::array<uint8_t,6> signature{{'G','T','I','L',1,0}};
-    if (bytes.size() < headerSize || !std::equal(signature.begin(),signature.end(),bytes.begin())) return false;
+    constexpr std::array<uint8_t,4> signature{{'G','T','I','L'}};
+    if (bytes.size()<headerSize || bytes.size()>maxFile ||
+        !std::equal(signature.begin(),signature.end(),bytes.begin()) ||
+        (bytes[4]!=1 && bytes[4]!=2) || bytes[5]!=0) return false;
     size_t pos=6;
     auto get = [&](int size) {
         uint32_t value=0;
@@ -106,12 +137,14 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
         return value;
     };
     Layout result;
+    result.hasIdentities=bytes[4]==2;
     result.width=get(2); result.height=get(2);
     const auto nameSize=get(2),objectCount=get(4);
     if (!validSize(result.width,result.height) || !nameSize || nameSize>maxName || objectCount>maxObjects)
         return false;
     const auto count=static_cast<size_t>(result.width)*result.height;
-    if (bytes.size()!=headerSize+nameSize+count*cellSize+objectCount*objectSize) return false;
+    const auto fileSizeV1=headerSize+nameSize+count*cellSize+objectCount*objectSize;
+    if (result.hasIdentities ? bytes.size()<fileSizeV1+4 : bytes.size()!=fileSizeV1) return false;
     result.name.assign(bytes.begin()+pos,bytes.begin()+pos+nameSize);
     if (!std::all_of(result.name.begin(),result.name.end(),nameCharacter)) return false;
     pos+=nameSize;
@@ -138,34 +171,64 @@ inline bool decode(const std::vector<uint8_t>& bytes, Layout& layout) {
         result.objects.push_back({index,item,quantity});
     }
     std::sort(result.objects.begin(),result.objects.end());
+    if (result.hasIdentities) {
+        const auto identityCount=get(4);
+        if (identityCount>maxIdentities || bytes.size()!=pos+identityCount*identitySize) return false;
+        result.identities.reserve(identityCount);
+        uint16_t previous=0;
+        for (uint32_t i=0; i<identityCount; ++i) {
+            const auto id=static_cast<uint16_t>(get(2)),type=static_cast<uint16_t>(get(2));
+            const auto hash=get(4);
+            if (id<=previous || id==errorEmpty) return false;
+            result.identities.push_back({id,type,hash});
+            previous=id;
+        }
+    }
     layout=std::move(result);
     return true;
 }
 
-template<class HasItem>
-size_t maskUnavailable(Layout& layout, HasItem hasItem) {
+inline bool isTree(const Cell& cell) {
+    return cell.foreground && cell.foreground != errorEmpty &&
+           (cell.extraTag==4 || (cell.flags&treeFlag));
+}
+
+inline bool compatibleIdentity(const Layout& layout,uint16_t id,uint16_t type,const std::string& name) {
+    if (!layout.hasIdentities) return true;
+    const auto found=std::lower_bound(layout.identities.begin(),layout.identities.end(),id,
+        [](const ItemIdentity& item,uint16_t value) {return item.id<value;});
+    return found!=layout.identities.end() && found->id==id && found->type==type &&
+           found->nameHash==itemNameHash(name);
+}
+
+template<class GetType>
+size_t maskUnavailable(Layout& layout, GetType getType) {
     size_t missing=0;
     auto replace=[&](auto& id) {
-        if(!id || hasItem(id))return false;
+        if (!id || (id<errorEmpty && getType(id)>=0)) return;
         id=errorEmpty;
         ++missing;
-        return true;
     };
-    for(auto& cell:layout.cells) {
-        if(replace(cell.foreground)) {
+    for (auto& cell:layout.cells) {
+        const auto id=cell.foreground;
+        const int type=id && id<errorEmpty ? getType(id) : -1;
+        if (id && (type<0 || (isTree(cell) && type!=seedType) ||
+                   (cell.display==Display::Block && type!=displayBlockType) ||
+                   (cell.display==Display::Shelf && type!=displayShelfType))) {
+            cell.foreground=errorEmpty;
+            cell.flags&=~(treeFlag|foregroundAppearance);
+            cell.visual=unsetVisual;
+            cell.extraTag=0;
             cell.items={};
             cell.display=Display::None;
+            ++missing;
         } else {
-            for(auto& item:cell.items)replace(item);
+            for (auto& item:cell.items) replace(item);
         }
         replace(cell.background);
     }
-    for(auto& object:layout.objects)replace(object.item);
+    for (auto& object:layout.objects) replace(object.item);
     return missing;
-}
-
-inline bool isTree(const Cell& cell) {
-    return cell.foreground && (cell.extraTag==4 || (cell.flags&treeFlag));
 }
 
 inline bool foregroundMatches(const Cell& expected,const Cell& actual) {
