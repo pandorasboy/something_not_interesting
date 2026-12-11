@@ -1,7 +1,12 @@
 #pragma once
 #include "forwarding_contract.hpp"
 namespace gt403::DirectForwardingModel {
-using namespace gt403::ForwardingContractModel;
+using gt403::ForwardingContractModel::Word;
+using gt403::ForwardingContractModel::Registers;
+using gt403::ForwardingContractModel::Memory;
+using gt403::ForwardingContractModel::Path;
+using gt403::ForwardingContractModel::Result;
+using gt403::ForwardingContractModel::evaluate;
 enum class Binding {defined_text,defined_plt,import_plt};
 struct Contract {Binding binding;Word target_va,slot_va;std::array<Path,29> outputs;};
 template<class Callback> Result delegate(const Contract& c,const Registers& incoming,const Memory& fields,Word bias,Word import_address,Callback&& callback){
