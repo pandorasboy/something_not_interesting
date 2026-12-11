@@ -1,0 +1,62 @@
+name: Exact settings copy and emitter assignment
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/particle_settings_copy.py'
+      - 'decomp/reconstruction/include/gt403/particle_settings_copy.hpp'
+      - 'decomp/reconstruction/tests/particle_settings_copy_native.cpp'
+      - '.github/workflows/reconstruction-particle-settings-copy.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  particle-settings-copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16558243864 b15955a79ddae2a22cb0a10a6ef8fea5ddae818b25bd58d26a187e00373b9240 catalog
+          fetch 16552270995 449dbd257c10079c4c4d8415fd69d236380ea87204a060e9137e5c1bcfcd3551 inspection
+          fetch 16557628872 af76f50202c2fa10fde361f540997dcee0c23bce38c8702debfebf041d925d08 copy
+          fetch 16557214555 0a80b4d834b3a9874544249bc0b4bed8846f2eb694e7871139f1078433162722 assign
+
+
+      - name: Replay exact native local closures and compile named models
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/particle_settings_copy.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --inspection "$RUNNER_TEMP/inspection" --copy "$RUNNER_TEMP/copy" --assign "$RUNNER_TEMP/assign" --out "$RUNNER_TEMP/particle-settings-copy"
+          c++ -std=c++17 -O2 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/particle_settings_copy_native.cpp -o "$RUNNER_TEMP/particle-settings-copy-native"
+          "$RUNNER_TEMP/particle-settings-copy-native" "$RUNNER_TEMP/particle-settings-copy/particle-settings-copy-fixtures.txt" | tee "$RUNNER_TEMP/particle-settings-copy/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-particle-settings-copy
+          path: ${{ runner.temp }}/particle-settings-copy/
+          if-no-files-found: ignore
+          retention-days: 30

@@ -206,6 +206,21 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
                 assert set(range(actual,actual+memory_size))<=allowed_write and not set(range(actual,actual+memory_size))&freed_bytes
                 writes.update(range(actual,actual+memory_size))
                 uc.mem_write(actual,bytes(memory_size))
+            elif record["symbol"]=="memcpy":
+                # Root-specific disjoint 85-byte copies; no general libc model.
+                specs={0xeb2248:(0xeb229c,0x18,"29031a481698768ea47a0c91cb2c7afbfa292ee360f40a1b90f9c1c256f239d5"),
+                       0xe04074:(0xe04194,0xb8,"852e6e867f70ab5de59670f70b18fa42fb70de22fde7ed4944d66254573cbec7")}
+                assert va in specs and owner==va and plt==0x98b4f0
+                call,off,digest=specs[va]
+                assert site==call and return_site==site+4 and hashlib.sha256(raw).hexdigest()==digest
+                source=uc.reg_read(ac.UC_ARM64_REG_X1);memory_size=85
+                assert actual==uc.reg_read(ac.UC_ARM64_REG_X19)+off and source==uc.reg_read(ac.UC_ARM64_REG_X20)+off
+                assert uc.reg_read(ac.UC_ARM64_REG_X2)==memory_size and response==actual
+                rs=set(range(source,source+memory_size));ws=set(range(actual,actual+memory_size))
+                assert not rs&ws and rs<=allowed_read and ws<=allowed_write and not (rs|ws)&freed_bytes
+                assert all(len([p for p,b in regions.items() if p<=v and v+memory_size<=p+len(b)])==1 for v in (source,actual))
+                reads.update(rs);writes.update(ws)
+                uc.mem_write(actual,bytes(uc.mem_read(source,memory_size)))
             if response is not None:
                 uc.reg_write(ac.UC_ARM64_REG_X0,response)
             if record["symbol"]=="free":
@@ -214,6 +229,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
             heap_events.append(dict(owner=owner,site=site,plt=plt,return_site=return_site,
                 argument=actual,response=response,synthetic_return=ep,symbol=record["symbol"]))
             if memory_size is not None:heap_events[-1]["memory_size"]=memory_size
+            if record["symbol"]=="memcpy":heap_events[-1]["source"]=source
         elif at not in code or size!=4:
             bad.append((21,at,size,at));uc.emu_stop();return
         trace.append(at-bias)
