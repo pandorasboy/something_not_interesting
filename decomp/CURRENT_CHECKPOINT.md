@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `8829872622195c2b9eacfc37e3373cf6d2e871e11fa2d10cd23059c2bfd3572a` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-10 07:20:06 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 107 passed. 54 new transform models / 1,728 native/compiled comparisons passed; integrated into next catalog run. Twelve matrix candidates rejected (ten unresolved exact callee targets; two 4x4 transpose discrepancies). TLS guard dependency explicitly recorded for six matrix models. |
+| Pending integration or verification | Catalog 107 passed. 54 new transform models / 1,728 native/compiled comparisons passed; integrated into next catalog run. Twelve matrix candidates rejected (ten unresolved exact callee targets; two 4x4 transpose discrepancies). TLS guard dependency explicitly recorded for six matrix models. New exact local matrix closure and native last-cell transpose variants implemented; pending CI. |
 
 | Measure | Verified count |
 |---|---:|

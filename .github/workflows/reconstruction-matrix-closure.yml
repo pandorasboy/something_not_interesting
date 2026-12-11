@@ -1,0 +1,68 @@
+name: Exact native matrix closure reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/matrix_closure.py'
+      - 'decomp/reconstruction/include/gt403/matrix_closure.hpp'
+      - 'decomp/reconstruction/tests/matrix_closure_native.cpp'
+      - '.github/workflows/reconstruction-matrix-closure.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transforms:
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: [matrix]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16496750360 8829872622195c2b9eacfc37e3373cf6d2e871e11fa2d10cd23059c2bfd3572a catalog
+          fetch 16496586277 4c9685a55145b8fa524c17451318acc0c6f910e4cd6ad1f1b86c63585b053e39 matrix
+          fetch 16495599171 b0d3254d14b16761a17944c5b1e9ecb8df44e247372b1ae14a02b734db8a455a normalize
+
+
+      - name: Native differential and independent compiled model
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/matrix_closure.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" \
+            --mode "${{ matrix.domain }}" --matrix "$RUNNER_TEMP/matrix" --normalize "$RUNNER_TEMP/normalize" --out "$RUNNER_TEMP/primitives"
+          c++ -std=c++17 -O2 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include \
+            decomp/reconstruction/tests/matrix_closure_native.cpp -o "$RUNNER_TEMP/primitive-native"
+          "$RUNNER_TEMP/primitive-native" "$RUNNER_TEMP/primitives/matrix-closure-fixtures.txt" \
+            | tee "$RUNNER_TEMP/primitives/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-matrix-closure-${{ matrix.domain }}
+          path: ${{ runner.temp }}/primitives/
+          if-no-files-found: ignore
+          retention-days: 30
