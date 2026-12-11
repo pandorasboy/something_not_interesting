@@ -25,8 +25,18 @@ import renderer_actions as ra
 import renderer_timers as rt
 import drones_captures as dc
 import scrollbar_getters as sb
+import renderer_cached_state as rcs
+import short_fp as sf
 
 PINS={
+ "renderer-cached-state":(rcs,"RendererCachedStateModel::",6,
+    "f556d0c22098c3150c1efa5a80f7279bc14da933addcf9412d1ef4dd5c9b1d39",
+    "dbc2960df0d30cd16c570673e7056ad4f0341a4a31aafcf0182dc3cfabcb9162",
+    "4c62653a7a55794921cc2c8386bb57474ccdfdfc92a0b2165a15872a60ec1cde"),
+ "short-fp":(sf,"ShortFpModel::",2,
+    "08d5e4c516c5abe57eb3b0aef76d0c6d9fd0e469ac1fc8121cf43cb2c8ef0295",
+    "6d71e7bd35182b003639478e657bc53488cd0023a86722484a8c9d7b4e929439",
+    "74eb5f166c19456101842974c20e6409b78f19e30ee0d27f6efcbf61d127004e"),
  "scrollbar-getters":(sb,"ScrollbarGetterModel::",2,
     "0569f1fed17328a3f757e741122534998f90a9c0c27c27a2dfeafc464c7f3691",
     "3b8797a8e5dd50a6e3baf3a4c3b4f2032031ed4d1f2b376922e93fa54310c9e6",
@@ -102,7 +112,7 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
@@ -111,16 +121,18 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     if kind in ("renderer-state","renderer-extended"):assert report["previous_inspection_artifact"]==mod.PREVIOUS
     if kind in ("game-storage","game-respawn"):assert report["clock_inspection_artifact"]==mod.CLOCK
     if kind in ("game-respawn","json-index"):assert report["previous_inspection_artifact"]==mod.PREVIOUS
-    assert report["native_cases"]==count*mod.CASES and mod.CASES==32
+    cases=64 if kind=="short-fp" else 32
+    assert report["native_cases"]==count*cases and mod.CASES==cases
     evidence={r["va"]:r for r in report["models"]}
     assert len(report["models"])==len(evidence)==count and set(evidence)==set(mod.ROOTS)-rejected
-    assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==f"{count} independent {stem} models, {count*32} native/compiled comparisons"
+    verdict_stem={"renderer-cached-state":"renderer cached-state","short-fp":"short FP"}.get(kind,stem)
+    assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==f"{count} independent {verdict_stem} models, {count*cases} native/compiled comparisons"
     lines=pinned(batch/(stem+"-fixtures.txt"),fh).decode().splitlines()
-    assert lines[0]==f"gt403-{stem}-v1" and len(lines)==1+count*32
+    assert lines[0]==f"gt403-{stem}-v1" and len(lines)==1+count*cases
     fixtures={}
     for line in lines[1:]:
         vals=[int(x,16) for x in line.split()];va,seed=vals[:2]
-        assert va in evidence and 0<=seed<32 and (va,seed) not in fixtures
+        assert va in evidence and 0<=seed<cases and (va,seed) not in fixtures
         fixtures[va,seed]=vals
     image=mc.Image(data);assert not image.textrel
     if kind=="scrollbar-getters":
@@ -139,13 +151,13 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     result={}
     for va,r in evidence.items():
         a=va+base;name,op=mod.ROOTS[va];size=r["size"]
-        assert a not in machine_rows and names[a]==r["name"] and r["native_cases"]==32
+        assert a not in machine_rows and names[a]==r["name"] and r["native_cases"]==cases
         assert r["model"]==prefix+name and {n for n,_ in symbols[va]}=={size}
         assert text[3]<=va<va+size<=text[3]+text[5] and va+size<=mc.NEXT_START.get(va,va+size)
         raw=image.file_bytes(va,size)
         assert hashlib.sha256(raw).hexdigest()==r["body_sha256"]
         assert [f"{w:08x}" for w, in struct.iter_unpack("<I",raw)]==r["words"]
-        assert len(r["case_evidence"])==32
+        assert len(r["case_evidence"])==cases
         objects=set();uses_app=False;uses_immutable=False
         for seed,e in enumerate(r["case_evidence"]):
             vals,actual=mod.fixture(image,va,raw,op,seed,binding)
@@ -160,7 +172,11 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             for bind in e["bindings"]:
                 assert bind["kind"]=="defined_plt"
                 objects.add("defined_PLT:"+bind["symbol"])
-            if e.get("immutable"):uses_immutable=True
+            if e.get("immutable") and not (kind=="short-fp" and op==0):uses_immutable=True
+            if kind=="short-fp" and op==0:
+                assert e["code_literal"]["classification"]=="exact_executed_root_literal"
+                assert e["code_literal"]["site"] in e["trace"] and e["code_literal"]["va"] not in e["trace"]
+                objects.add("exact_root_scoped_executable_literal:"+hex(e["code_literal"]["va"]))
             if kind in ("renderer-extended","game-storage","renderer-family","renderer-wings"):
                 for static in e["static_descriptors"]:
                     assert static["classification"]=="synthetic_initialized_writable_descriptor"
@@ -251,8 +267,13 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         if kind=="renderer-timers":
             objects.add("initialized_renderer_marker_flags_0_1_32_33")
             objects.add("bounded_renderer_timer_clothing_or_particle_free_branch")
-        fp=(kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
-        result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=True,
+        if kind=="renderer-cached-state":
+            if op<4:objects.add("initialized_renderer_marker_flags_0_1_32_33")
+            if op==0:objects.add("bounded_tree_and_selected_preallocated_frame_storage")
+            if op==1:objects.add("finite_vector_length_and_four_initialized_frames")
+            if op>=2:objects.add("existing_unique_key_two_node_hash_bucket_no_insertion")
+        fp=(kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=True,
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
                        fp_domain=("bounded finite inputs; binary64 intermediates; FPCR 0" if kind in ("short-geometry","short-geometry-retry") and op in (2,3) else "bounded finite binary32 inputs; FPCR 0") if fp else "")
