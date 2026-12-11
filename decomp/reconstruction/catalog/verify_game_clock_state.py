@@ -17,8 +17,28 @@ import game_mutations as gm
 import game_storage as gst
 import game_respawn as gr
 import json_index as ji
+import renderer_family as rf
+import short_geometry as sg
+import short_geometry_retry as sgr
+import renderer_wings as rw
 
 PINS={
+ "renderer-family":(rf,"RendererFamilyModel::",24,
+    "73a01854359da23d717ee46dac1cbc214448c434fd97bf9d295107e04c17ef5f",
+    "62845426e3c1fc9bca47b4a3478e49b70d9baa8e03c5fa9730fac2862f0a4b4d",
+    "173684057c230c80896f5a4c3046a56747c0fb8898f85365b19c1c52f46969e1"),
+ "short-geometry":(sg,"ShortGeometryModel::",8,
+    "7d4eb63f77ea7d07042f97fd2554e3ff6dd645165f13982dbd627f4887c9816e",
+    "ba53f867e9f5d2cf6709aee53ff9c803764aaf0a6ba51ea81d9e9e7b86a3a9bc",
+    "8ce867788f70e7a30c82937d59402b94698f297916867c70c4493bc2849f2583"),
+ "short-geometry-retry":(sgr,"ShortGeometryModel::",3,
+    "c8f250f490e9f1a300938ffcddaf78c467d09a308b5dfb904fb7a2b7d3b02508",
+    "1a29071fffe55b7bf6abc083cd169687b4d7088c6c0e571044a435468d13378b",
+    "6fa5e6e47a6f69803e540eb9aa4602aad8b68ff2e84e19afad9e64352968efb1"),
+ "renderer-wings":(rw,"RendererWingsModel::",17,
+    "913a15bad06ebb6c37a402b396cc5dde3e1a7c8cd239af6ace033bc0eb56cf6f",
+    "8182f5711b946acde1ee19ec3c480b1bad9d25a787f2ad17e1431ae0c708fc7c",
+    "60f28b1ab38b10c8baacfb6b13d402a0f648b801927df5b5f8dfad6b47afcdac"),
  "game-respawn":(gr,"GameRespawnModel::",5,
     "062a990e62a740683d27c2f86f63df2bb0cdfe34106472c9cd74bd33da21f377",
     "9786a2c7611882672835c1b3b4f58f82642485ebf7f525f2a917fc61e3d930d1",
@@ -62,16 +82,18 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith("renderer-") or kind in ("game-mutations","game-storage","game-respawn","json-index") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry")) or kind in ("game-mutations","game-storage","game-respawn","json-index") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
-    assert report["inspection_artifact"]==mod.INSPECTION and not report["rejected"]
-    if kind.startswith("renderer-"):assert report["previous_inspection_artifact"]==mod.PREVIOUS
+    assert report["inspection_artifact"]==mod.INSPECTION
+    rejected={0xa635dc,0xa6361c,0x17601d8} if kind=="short-geometry" else set()
+    assert len(report["rejected"])==len(rejected) and {r["va"] for r in report["rejected"]}==rejected
+    if kind in ("renderer-state","renderer-extended"):assert report["previous_inspection_artifact"]==mod.PREVIOUS
     if kind in ("game-storage","game-respawn"):assert report["clock_inspection_artifact"]==mod.CLOCK
     if kind in ("game-respawn","json-index"):assert report["previous_inspection_artifact"]==mod.PREVIOUS
     assert report["native_cases"]==count*mod.CASES and mod.CASES==32
     evidence={r["va"]:r for r in report["models"]}
-    assert len(report["models"])==len(evidence)==count and set(evidence)==set(mod.ROOTS)
+    assert len(report["models"])==len(evidence)==count and set(evidence)==set(mod.ROOTS)-rejected
     assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==f"{count} independent {stem} models, {count*32} native/compiled comparisons"
     lines=pinned(batch/(stem+"-fixtures.txt"),fh).decode().splitlines()
     assert lines[0]==f"gt403-{stem}-v1" and len(lines)==1+count*32
@@ -110,11 +132,20 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 assert bind["kind"]=="defined_plt"
                 objects.add("defined_PLT:"+bind["symbol"])
             if e.get("immutable"):uses_immutable=True
-            if kind in ("renderer-extended","game-storage"):
+            if kind in ("renderer-extended","game-storage","renderer-family","renderer-wings"):
                 for static in e["static_descriptors"]:
                     assert static["classification"]=="synthetic_initialized_writable_descriptor"
                     assert static["va"] in mod.STATIC
                     objects.add("synthetic_initialized_writable_descriptor:"+hex(static["va"]))
+            if kind in ("short-geometry","short-geometry-retry"):
+                for metadata in e["metadata"]:
+                    if metadata["classification"]=="synthetic_initialized_writable_scalar_binding":
+                        assert op in (4,5,10) and metadata==mod.data_binding(image,metadata["got_va"],8 if op==10 else 4)
+                        objects.add("synthetic_initialized_writable_scalar_binding:"+metadata["symbol"]["name"])
+                    else:
+                        assert op==7 and metadata["classification"]=="synthetic_initialized_writable_coordinates"
+                        assert json.loads(json.dumps(mod.static_proof(image,metadata["va"],metadata["size"])))==metadata
+                        objects.add("synthetic_initialized_writable_coordinates:"+hex(metadata["va"]))
             if kind=="game-respawn":
                 for metadata in e["metadata"]:
                     if op in (2,3):
@@ -158,10 +189,22 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         if kind=="json-index":
             if op in (2,4):objects.add("valid_bounded_array_storage")
             if op in (3,5):objects.add("empty_object_tree_only")
-        fp=(kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        if kind in ("renderer-family","renderer-wings"):
+            objects.add("initialized_renderer_marker_flags_0_1_32_33")
+            if kind=="renderer-family":
+                if op==4:objects.add("initialized_renderer_byte_0x125")
+                if op==15:objects.add("bounded_selected_frame_storage")
+                if op==16:objects.add("no_linked_avatar")
+            else:objects.add("valid_disjoint_preallocated_vector_capacity")
+        if kind in ("short-geometry","short-geometry-retry"):
+            if op<4:objects.add("disjoint_mat3_mat4_upper_left_storage")
+            if op==6:objects.add("valid_bounded_sentinel_list")
+            if op==8:objects.add("valid_nonoverlapping_strided_matrix_storage")
+            if op==9:objects.add("valid_bounded_pixel_rows_pitch")
+        fp=(kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=True,
                        conditional_global=uses_app,conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
-                       fp_domain="bounded exact binary32 intermediates; FPCR 0" if fp else "")
+                       fp_domain=("bounded finite inputs; binary64 intermediates; FPCR 0" if kind in ("short-geometry","short-geometry-retry") and op in (2,3) else "bounded finite binary32 inputs; FPCR 0") if fp else "")
     assert len(result)==count
     return result
