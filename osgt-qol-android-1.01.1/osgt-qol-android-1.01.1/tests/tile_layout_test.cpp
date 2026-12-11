@@ -40,6 +40,10 @@ int main(int argc,char** argv) {
     auto planted=copy.cells[0];
     planted.flags|=treeFlag;
     assert(!foregroundMatches(planted,copy.cells[0]));
+    auto nativeTree=planted;
+    nativeTree.flags&=~treeFlag;
+    nativeTree.extraTag=4;
+    assert(isTree(nativeTree) && foregroundMatches(planted,nativeTree));
 
     auto actual=copy.cells[0];
     assert(foregroundMatches(copy.cells[0],actual) && backgroundMatches(copy.cells[0],actual));

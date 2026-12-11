@@ -17,7 +17,7 @@ constexpr size_t objectSize = 8;
 constexpr size_t maxFile = headerSize + maxName + cellSize * 256 * 256 + maxObjects * objectSize;
 constexpr uint16_t facingLeft = 0x20;
 constexpr uint16_t treeFlag = 0x10;
-constexpr uint16_t foregroundAppearance = 0xe070;
+constexpr uint16_t foregroundAppearance = 0xe060;
 constexpr uint16_t unsetVisual = 0xffff;
 constexpr uint16_t errorEmpty = 0xffff;
 constexpr uint16_t backgroundAppearance = 0x0100;
@@ -164,8 +164,12 @@ size_t maskUnavailable(Layout& layout, HasItem hasItem) {
     return missing;
 }
 
+inline bool isTree(const Cell& cell) {
+    return cell.foreground && (cell.extraTag==4 || (cell.flags&treeFlag));
+}
+
 inline bool foregroundMatches(const Cell& expected,const Cell& actual) {
-    if (expected.foreground!=actual.foreground ||
+    if (expected.foreground!=actual.foreground || isTree(expected)!=isTree(actual) ||
         ((expected.flags^actual.flags)&foregroundAppearance)) return false;
     if (expected.display==Display::Block || expected.display==Display::Shelf)
         return expected.display==actual.display && expected.items==actual.items;

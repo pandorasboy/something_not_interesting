@@ -1972,7 +1972,7 @@ class Buildomatica : public patch::BasePatch
             if(!bg)marker=!expected.background ||
                 !sprite(expected.background,expected.backgroundVisual,screen,camera.m_vScale,0xffffff65,false);
             if(!fg) {
-                const bool drawn=expected.foreground && ((expected.flags&tile_layout::treeFlag)
+                const bool drawn=expected.foreground && (tile_layout::isTree(expected)
                     ? tree(expected.foreground,x,y)
                     : sprite(expected.foreground,expected.visual,screen,camera.m_vScale,0xffffff88,
                              (expected.flags&tile_layout::facingLeft)!=0));

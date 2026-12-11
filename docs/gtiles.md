@@ -29,7 +29,7 @@ client and map each pixel or design cell to one palette entry. Use foreground,
 background, or both per cell. The generator keeps blank cells and checks the
 file structure. The 4.03 importer checks the IDs against its loaded catalog and
 marks unavailable items as **ERROR! (EMPTY)**. A planted tree uses the seed's ID
-with `flags` bit 4 set (decimal 16).
+and extra tag 4. Decimal flag 16 also marks a generated tile as a tree.
 
 Other tile fields are `visual`, `background_visual`, `extra_tag`, and `flags`.
 Omit the two visual indices for generated and cross-version layouts so the
