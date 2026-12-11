@@ -24,8 +24,13 @@ import renderer_wings as rw
 import renderer_actions as ra
 import renderer_timers as rt
 import drones_captures as dc
+import scrollbar_getters as sb
 
 PINS={
+ "scrollbar-getters":(sb,"ScrollbarGetterModel::",2,
+    "0569f1fed17328a3f757e741122534998f90a9c0c27c27a2dfeafc464c7f3691",
+    "3b8797a8e5dd50a6e3baf3a4c3b4f2032031ed4d1f2b376922e93fa54310c9e6",
+    "55bbe1e5d97e1d690c02f2091007420b98cc7e413b3b03e7753ea3f28262419e"),
  "renderer-timers":(rt,"RendererTimersModel::",7,
     "c31183fc9c2ea2b9b670b658b0fa420913347e89cd1804a5ec24e77a8e0eb12f",
     "a701cb39148beadbe10d0fe6a1a17fffc898d726995bf6b36ef54c37346408b1",
@@ -97,7 +102,7 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
@@ -118,7 +123,12 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         assert va in evidence and 0<=seed<32 and (va,seed) not in fixtures
         fixtures[va,seed]=vals
     image=mc.Image(data);assert not image.textrel
-    if kind=="drones-captures":
+    if kind=="scrollbar-getters":
+        mc.IMAGE_SYMBOLS=(text,symbols);mc.STUBS=mc.df.exact_stubs(image,symbols)
+        starts=sorted(symbols);mc.NEXT_START=dict(zip(starts,starts[1:]))
+        binding=sb.receiver_proof(image)
+        assert json.loads(json.dumps(binding))==report["receiver_binding"]
+    elif kind=="drones-captures":
         binding=dc.static_proof(image)
         assert json.loads(json.dumps(binding))==report["table_binding"]
     else:
@@ -156,6 +166,11 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                     assert static["classification"]=="synthetic_initialized_writable_descriptor"
                     assert static["va"] in mod.STATIC
                     objects.add("synthetic_initialized_writable_descriptor:"+hex(static["va"]))
+            if kind=="scrollbar-getters":
+                for metadata in e["metadata"]:
+                    assert metadata in json.loads(json.dumps(binding))
+                    objects.add("exact_factory_bound_primary_vtable:"+metadata["component"]["owner"])
+                objects.add("initialized_null_or_exact_factory_receiver_disjoint_output")
             if kind=="drones-captures":
                 assert e["metadata"]==[json.loads(json.dumps(binding))]
                 objects.add("synthetic_initialized_writable_table_pointer:"+hex(binding["va"]))
@@ -236,7 +251,7 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         if kind=="renderer-timers":
             objects.add("initialized_renderer_marker_flags_0_1_32_33")
             objects.add("bounded_renderer_timer_clothing_or_particle_free_branch")
-        fp=(kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        fp=(kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=True,
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
