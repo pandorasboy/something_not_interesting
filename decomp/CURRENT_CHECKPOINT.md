@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 113). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 115). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,29 +8,29 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `94d65b09b1c7c2fa9663c901ec5fe5f063d1e356` |
-| Catalog run | [48755815901](https://github.com/pandorasboy/something_not_interesting/actions/runs/48755815901), workflow run #113 |
-| Semantic regression | [48755815818](https://github.com/pandorasboy/something_not_interesting/actions/runs/48755815818), passed. |
-| Catalog artifact | `16507273400`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `f0cea5c8159e53ebf6c3388099a88375fe69c64ef53a47d7d3d3d8ef18c579fb` (connector archive independently rehashed; workflow succeeded) |
-| Catalog artifact expiry | 2027-01-10 09:47:35 UTC |
+| Verified catalog/code commit | `cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f` |
+| Catalog run | [48761440792](https://github.com/pandorasboy/something_not_interesting/actions/runs/48761440792), workflow run #115 |
+| Semantic regression | [48761440791](https://github.com/pandorasboy/something_not_interesting/actions/runs/48761440791), passed. |
+| Catalog artifact | `16511039399`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `d68683b7ae35682a34d1b02416b11ea096541b3b66441254923f842c52460808` (connector archive independently rehashed; workflow succeeded) |
+| Catalog artifact expiry | 2027-01-10 10:24:07 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 114 failed at final fixture-profile export (all proof gates reached export); corrected in cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f, catalog 115 run 48761440792 pending, regression 48761440791 passed. Independently verified 13 renderer + three nested-primary roots awaiting that promotion; ten new game mutation/storage semantic roots / 320 cases verified and pinned for consolidation. Projected 23,484 / 48,120 (48.80%), 17,033 machine lifts, 13,681 semantics. Catalog 116 [48762669480](https://github.com/pandorasboy/something_not_interesting/actions/runs/48762669480) on `5eea94a1b5853561d9fb6bd36c2094e2e905729b` in progress; regression 48762669557 in progress. |
+| Pending integration or verification | Catalog 115 integrated 13 renderer and three nested-primary roots. Catalog 116 run 48762669480 pending (ten verified game mutation/storage roots / 320 comparisons), regression 48762669557 passed. Eleven additional independently verified semantic roots / 352 comparisons (respawn and JSON index), newly pinned for consolidation. Projected 23,495 / 48,120 (48.83%), 17,033 machine, 13,692 semantic models; aggregate promotion pending. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,458 (48.75%) |
-| Remaining defined dynamic starts | 24,662 |
-| Machine lifts | 17,030 |
-| Semantic models | 13,658 |
-| Other/non-library named semantic models | 7,580 |
-| Compiled native machine-oracle cases | 34,112 |
+| Modeled defined dynamic starts | 23,474 (48.78%) |
+| Remaining defined dynamic starts | 24,646 |
+| Machine lifts | 17,033 |
+| Semantic models | 13,671 |
+| Other/non-library named semantic models | 7,593 |
+| Compiled native machine-oracle cases | 34,118 |
 | Actual immutable-data-backed models | 219 |
-| Distinct bulk candidates / accepted / rejected | 1,934 / 1,772 / 162 |
-| Unmodeled dependency/type / complex CFG / small extension routes | 22,164 / 1,765 / 733 |
+| Distinct bulk candidates / accepted / rejected | 1,937 / 1,775 / 162 |
+| Unmodeled dependency/type / complex CFG / small extension routes | see catalog 115 automation-summary.json (route counts not independently copied here) |
 
-The catalog contains 57,572 native text entries and 23,469 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,485 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
 ### Latest exact game-method evidence and reconstruction
 
@@ -58,7 +58,7 @@ New indirect_call_evidence.py inspects exactly 205 single-indirect-call candidat
 
 ### Game method dependency recovery and bounded mutations/storage
 
-Catalog 114 failed at final TSV export, KeyError bulk_fixture_profile. Corrected only nested receiver classification in cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f; catalog 115 run 48761440792 pending, regression 48761440791 passed. Prior proof and artifact hashes unchanged.
+Catalog 114 failed at final TSV export, KeyError bulk_fixture_profile. Corrected only nested receiver classification in cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f; catalog 115 run 48761440792 and regression 48761440791 passed. Prior proof and artifact hashes unchanged.
 
 New dependency inspection run 48761658408 passed on 03ec232d84fbb9e34c3e185e51cbb25dddd6fd76; artifact 16509994336 SHA-256 `5006e51daca32aaab64c6ca6d1f6c0f62d8008d57664993cb69c9774c5195cb0`, independently rehashed/CRC checked. Nine newly inspected exact bodies from fifteen roots, one unresolved edge; no inspection credit. Hand rotation imports cosf/sinf still unclosed, no synthetic substitute.
 
@@ -68,6 +68,16 @@ Game-storage run 48762337994 and regression 48762337816 passed on 118ceeb546c7ac
 
 Consolidation pins both new artifacts, independently replays all 320 native fixtures and checks compiled verdicts with exact domain labels. Pending aggregate only. Next machine priority: 202 of original 205 indirect calls remain after three verified nested wrappers. Reuse inspection 16507581458. Investigate exact JSON array/object operator target bodies 0xf14298 / 0xf141fc (not yet closed), rather than guessed callbacks. Remaining clock methods include ProfileManager and OtherWingedAngel; preserve allocation and imported trigonometric exclusions. Do not repeat successful native batches.
 
+
+### Callback-free respawn and initialized JSON index
+
+Catalog 115 succeeded on cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f, artifact 16511039399 ZIP SHA-256 `d68683b7ae35682a34d1b02416b11ea096541b3b66441254923f842c52460808`, independently rehashed and CRC checked. 23,474/48,120, 23,485 total entries, 17,033 machine, 13,671 semantic, 7,593 other named, 34,118 compiled machine cases. Catalog 114 export error superseded. Catalog 116 pending, regression passed.
+
+Game-respawn run 48763788647 and regression 48763788417 passed on a69e711977802d0633956611adf5a1527799333d. Artifact 16512100514 SHA-256 `62dd4d31c2bab1a0914b91ad78b2a0c5f34ec86baccf091e61f142eb6ad3f0f4`, independently rehashed/CRC checked; evidence `062a990e62a740683d27c2f86f63df2bb0cdfe34106472c9cd74bd33da21f377`, fixtures `9786a2c7611882672835c1b3b4f58f82642485ebf7f525f2a917fc61e3d930d1`, compiled verdict `50e5b9bd4d4e072dffbcda9960db6c3361935ff494605faacb543711aea9227f`. Five named roots 0xe26324, 0xe27974, 0xb58ed0, 0xdd6d18, 0xd987dc; 160 comparisons, no rejects. Conditional no linked avatar, empty particles and nonpositive effect IDs; exact cached matching single-node punch and initialized guard; original timer relocation identity proven with bounded synthetic initialized writable values. No live process or complete method equivalence claim.
+
+JSON target inspection run 48763951304 and regression 48763951180 passed on 5708f31aaf8456ca7a1bbe1b555775061d131ab4. Artifact 16511274199 SHA-256 `ec3a812fd2148b61cdc3779766cca3fd089c7cc985ec550b930d9162ff409200`, independently rehashed/CRC checked; four target bodies and four first-level dependencies, including map find and static initialization. No inspection credit.
+
+JSON index run 48764427631 and regression 48764427672 passed on fd48327c4277f8d6090e63f9c2bf1312171935e3. Artifact 16512086226 SHA-256 `9daa305cc72c42f3dfbf10be37b12e3cc964b31dabe1d0e06888203eec9ff0c6`, independently rehashed/CRC checked; evidence `764f2d6669679768460699f73edb5574c4d84cb06554f139afc14e6561232992`, fixtures `4b820c53e45437881cebf19c1b242c5b1152f3afdab3af1e6753aadd34caa05c`, compiled verdict `f4d9b32bedeb3a108c443bb608f230488296b4b0fc11fcd718b2924b945e929c`. Six roots 0xf1410c, 0xf14184, 0xf14298, 0xf141fc, 0xf13ef8, 0xf13f18, 192 comparisons, no rejects. Exact valid arrays, empty object trees, already initialized static fallback guard, and primary vtable relocations and RTTI chains for JsonArray/JsonObject/JsonString. Nonempty object lookup reaches imported memcmp, and static initialization requires constructor and registration paths: no machine promotion, no arbitrary callbacks or import replacement. Two previously indirect-call candidates are now semantic-only verified; after promotion 200 remain in that original cohort. Independent consolidation pins 352 new cases with conditional metadata, no dependency credit. Next machine priority: actual closed local indirect targets, or exact verified guarded CFG extension, not guessed import targets. Remaining renderer paths requiring allocation/virtual callbacks remain deferred.
 
 ### Verified batch since catalog 86
 

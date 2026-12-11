@@ -15,8 +15,18 @@ import renderer_state as rs
 import renderer_extended as rext
 import game_mutations as gm
 import game_storage as gst
+import game_respawn as gr
+import json_index as ji
 
 PINS={
+ "game-respawn":(gr,"GameRespawnModel::",5,
+    "062a990e62a740683d27c2f86f63df2bb0cdfe34106472c9cd74bd33da21f377",
+    "9786a2c7611882672835c1b3b4f58f82642485ebf7f525f2a917fc61e3d930d1",
+    "50e5b9bd4d4e072dffbcda9960db6c3361935ff494605faacb543711aea9227f"),
+ "json-index":(ji,"JsonIndexModel::",6,
+    "764f2d6669679768460699f73edb5574c4d84cb06554f139afc14e6561232992",
+    "4b820c53e45437881cebf19c1b242c5b1152f3afdab3af1e6753aadd34caa05c",
+    "f4d9b32bedeb3a108c443bb608f230488296b4b0fc11fcd718b2924b945e929c"),
  "game-mutations":(gm,"GameMutationModel::",5,
     "3b750dc54d6c8fd436cb6f3336998b981899210ca77c13daa50b60b5ac1e7742",
     "19be754fbf4491fe6351b13ae8e471706c37e3a0c24b0da7431367d489e5f883",
@@ -52,12 +62,13 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith("renderer-") or kind in ("game-mutations","game-storage") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith("renderer-") or kind in ("game-mutations","game-storage","game-respawn","json-index") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION and not report["rejected"]
     if kind.startswith("renderer-"):assert report["previous_inspection_artifact"]==mod.PREVIOUS
-    if kind=="game-storage":assert report["clock_inspection_artifact"]==mod.CLOCK
+    if kind in ("game-storage","game-respawn"):assert report["clock_inspection_artifact"]==mod.CLOCK
+    if kind in ("game-respawn","json-index"):assert report["previous_inspection_artifact"]==mod.PREVIOUS
     assert report["native_cases"]==count*mod.CASES and mod.CASES==32
     evidence={r["va"]:r for r in report["models"]}
     assert len(report["models"])==len(evidence)==count and set(evidence)==set(mod.ROOTS)
@@ -104,6 +115,23 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                     assert static["classification"]=="synthetic_initialized_writable_descriptor"
                     assert static["va"] in mod.STATIC
                     objects.add("synthetic_initialized_writable_descriptor:"+hex(static["va"]))
+            if kind=="game-respawn":
+                for metadata in e["metadata"]:
+                    if op in (2,3):
+                        assert metadata["classification"]=="synthetic_initialized_static_guard" and metadata["va"]==mod.GUARD
+                        objects.add("synthetic_initialized_static_guard:"+hex(metadata["va"]))
+                    else:
+                        assert op==4 and metadata==mod.message_binding(image)
+                        objects.add("synthetic_writable_timer_binding:"+metadata["symbol"]["name"])
+            if kind=="json-index":
+                for metadata in e["metadata"]:
+                    if "slot" in metadata:
+                        assert op in (4,5)
+                        objects.add("exact_primary_vtable:"+metadata["owner"])
+                    else:
+                        assert metadata["classification"]=="synthetic_initialized_static_fallback"
+                        assert metadata["va"]==mod.FALLBACK and metadata["guard"]==mod.GUARD
+                        objects.add("synthetic_initialized_static_fallback")
         if uses_app:objects.add("synthetic_initialized_g_pApp")
         if kind=="game" and op==7:objects.add("synthetic_valid_item_vector")
         if kind=="family" and op==4:objects.add("synthetic_preallocated_hood_child_nonnull")
@@ -124,7 +152,13 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             if op==1:objects.add("initialized_renderer_marker_flags_0_1_32_33")
             if op in (2,3):objects.add("unrotated_nonaliasing_finite_hand_coordinates")
             if op==4:objects.add("empty_or_single_node_cached_map_no_insertion")
-        fp=(kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        if kind=="game-respawn":
+            if op<=1:objects.add("no_linked_avatar_and_empty_particle_collection")
+            if op in (2,3):objects.add("initialized_exact_matching_single_node_punch_cache")
+        if kind=="json-index":
+            if op in (2,4):objects.add("valid_bounded_array_storage")
+            if op in (3,5):objects.add("empty_object_tree_only")
+        fp=(kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=True,
                        conditional_global=uses_app,conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
