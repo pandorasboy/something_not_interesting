@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 110). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 111). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,29 +8,29 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `d84973b6186a70a006cc5df03d5eb0159b0fac15` |
-| Catalog run | [48742372258](https://github.com/pandorasboy/something_not_interesting/actions/runs/48742372258), workflow run #110 |
-| Semantic regression | [48742372221](https://github.com/pandorasboy/something_not_interesting/actions/runs/48742372221), passed. |
-| Catalog artifact | `16500551893`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `ed21acee7b09f79fac6179a76ba85496d1361f36836166068ab8da464aeac84d` (connector archive independently rehashed; workflow succeeded) |
-| Catalog artifact expiry | 2027-01-10 08:22:15 UTC |
+| Verified catalog/code commit | `4c75899b911d350d52488be6a67052044cf0f61d` |
+| Catalog run | [48753035138](https://github.com/pandorasboy/something_not_interesting/actions/runs/48753035138), workflow run #111 |
+| Semantic regression | [48753035090](https://github.com/pandorasboy/something_not_interesting/actions/runs/48753035090), passed. |
+| Catalog artifact | `16505345628`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `a13eb6b4e4dd37e4042514fb8ee116826134830331e19b1c940d1d02ea34cedc` (connector archive independently rehashed; workflow succeeded) |
+| Catalog artifact expiry | 2027-01-10 09:33:11 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Three FP/virtual clock extension roots / 96 native/compiled comparisons verified; catalog integration pending. Memory-selector machine batch first run 48751766308 failed due adapter literal escaping; corrected 6f8f94f8d4ac67b4932e068b0e9d7c03c045d9c6, retry 48751834561 passed, one machine root / 60 cases. Catalog consolidation gates committed; projected 23,448 / 48,120 (48.73%), not yet verified. Catalog 111 run 48753035138 pending on 4c75899b911d350d52488be6a67052044cf0f61d. Follow-up inspection succeeded; ten additional clock-family roots verified on 267863e1bdde1a555c2ad082c2a5359eccecac57; native run 48753357344 and regression 48753357168 succeeded. Further consolidated projection 23,458 / 48,120 (48.75%); catalog 112 [48753627232](https://github.com/pandorasboy/something_not_interesting/actions/runs/48753627232) on `0ed15fb56c4488190ba1e8fd6f1b67fcc0bf8802` and regression 48753627230 in progress. |
+| Pending integration or verification | Catalog 111 integrated three clock-extension roots and one memory-selector machine root. Catalog 112 run 48753627232 failed in the clock-family verifier at missing `tls` key; family v1 replay asserts empty TLS and immutable reads and omits both keys. Schema-specific correction committed, pinned evidence unchanged; ten family roots / 320 passing native/compiled comparisons pending promotion. Projected 23,458 / 48,120 (48.75%). |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,444 (48.72%) |
-| Remaining defined dynamic starts | 24,676 |
-| Machine lifts | 17,029 |
-| Semantic models | 13,645 |
-| Other/non-library named semantic models | 7,567 |
-| Compiled native machine-oracle cases | 34,052 |
-| Actual immutable-data-backed models | 218 |
-| Distinct bulk candidates / accepted / rejected | 1,933 / 1,771 / 162 |
-| Unmodeled dependency/type / complex CFG / small extension routes | 22,177 / 1,765 / 734 |
+| Modeled defined dynamic starts | 23,448 (48.73%) |
+| Remaining defined dynamic starts | 24,672 |
+| Machine lifts | 17,030 |
+| Semantic models | 13,648 |
+| Other/non-library named semantic models | 7,570 |
+| Compiled native machine-oracle cases | 34,112 |
+| Actual immutable-data-backed models | 219 |
+| Distinct bulk candidates / accepted / rejected | 1,934 / 1,772 / 162 |
+| Unmodeled dependency/type / complex CFG / small extension routes | 22,174 / 1,765 / 733 |
 
-The catalog contains 57,572 native text entries and 23,455 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,459 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
 ### Latest exact game-method evidence and reconstruction
 
@@ -44,11 +44,11 @@ Inspection [48741171201](https://github.com/pandorasboy/something_not_interestin
 
 ### Consolidation and next targeted recovery
 
-Catalog 110 succeeded on d84973b6186a70a006cc5df03d5eb0159b0fac15. Artifact 16500551893 SHA-256 ed21acee7b09f79fac6179a76ba85496d1361f36836166068ab8da464aeac84d independently rehashed; CRC passed. 32 game/clock roots and 1,024 cases integrated. Do not rerun successful native workflows just to refresh their evidence. The new clock_extension.py batch adds optional FP argument initialization, D8-D15 lower-lane preservation, and exact per-site virtual target checks without changing the historical default replay path. Native run 48751022941 and host regression 48751022460 succeeded on 5376f8f214b12085f68af53452c3ae81f7869bd5. Artifact 16503417332 SHA-256 3eac2e466454c802651ba00b4f96bd0384ebfbfda39915d7f07e79f39e12c7e5 (independent SHA and CRC verified); evidence ae09549d58b38a433357f008668b41d5603507be45b27d62797b83a332d6df6b, fixtures ec089aeb4c80eec8f2c9ea10eb2b304e0cc261d526f2391c1ae9f4aec14dcc15, compiled-result 4b6b71cb5e4ef6f983fe0a778dbb3724c40ba8d822b5ed4b1c516e8b6b8065cb. Three roots 0xb87268, 0x1089b30, 0x1089bc4 and all eleven exact primary vtable duration slots passed, 96 comparisons, no rejects; integration pending.
+Catalog 110 succeeded on d84973b6186a70a006cc5df03d5eb0159b0fac15. Artifact 16500551893 SHA-256 ed21acee7b09f79fac6179a76ba85496d1361f36836166068ab8da464aeac84d independently rehashed; CRC passed. 32 game/clock roots and 1,024 cases integrated. Do not rerun successful native workflows just to refresh their evidence. The new clock_extension.py batch adds optional FP argument initialization, D8-D15 lower-lane preservation, and exact per-site virtual target checks without changing the historical default replay path. Native run 48751022941 and host regression 48751022460 succeeded on 5376f8f214b12085f68af53452c3ae81f7869bd5. Artifact 16503417332 SHA-256 3eac2e466454c802651ba00b4f96bd0384ebfbfda39915d7f07e79f39e12c7e5 (independent SHA and CRC verified); evidence ae09549d58b38a433357f008668b41d5603507be45b27d62797b83a332d6df6b, fixtures ec089aeb4c80eec8f2c9ea10eb2b304e0cc261d526f2391c1ae9f4aec14dcc15, compiled-result 4b6b71cb5e4ef6f983fe0a778dbb3724c40ba8d822b5ed4b1c516e8b6b8065cb. Three roots 0xb87268, 0x1089b30, 0x1089bc4 and all eleven exact primary vtable duration slots passed, 96 comparisons, no rejects; integrated in catalog 111.
 
 Four inspected clock-state roots remain deferred: `0xa30690` ProfileManagerComponent::OnUpdate (FormatFrameResults tail), `0x10434e4` AllYouCanEatBibRenderObject::Update (GetState), `0x11de0c8` OtherWingedAngelRenderObject::Update (UpdateSpriteOnStates), `0x102bfb4` RadiantDoomStaffRenderObject::Update (GenericAvatarRenderObject::Update / CheckPositionReset). Reuse 16498669451 and follow-up inspection run 48752290498 on 8c8605e679d0c0f046571850ad43a35a82dbcd8a (24 new short roots and four local dependencies). Larger conditional dependencies require exact closure/branch proofs.
 
-Memory-selector switch native run [48751834561](https://github.com/pandorasboy/something_not_interesting/actions/runs/48751834561) passed on `6f8f94f8d4ac67b4932e068b0e9d7c03c045d9c6`. Regression 48751834386 passed. Artifact 16504390524 SHA-256 `cb0a97fa7bf71f737178a595d7d03ada7422284755786524d34fb280ff11badc`, independently rehashed and CRC checked. One new machine root `0xd5fadc` GetPickupBoxFrameFromItemInfo, 29 in-range selectors + one out-of-range case at two image/object biases, 60 compiled/native comparisons. Exact incoming x0+4 selector, unsigned bound, immutable table and target/default CFG. Other 380 candidates structurally rejected; no credit. Prior syntax failure 48751766308 superseded. Fixture hash `4d3a68e245af26f27bdf216e3a93ec46bee8777e9bb9a0f912b45fc4a531348c`. Catalog gate pins the artifact, re-decodes the original words and validates all initial selector overlays and full read/trace evidence. Clock gate independently replays all 96 cases and all eleven relocation-bound vtables. Pending aggregate: 17,030 machine lifts, 13,648 named semantics, 23,448 unique defined dynamic starts. No double-counting of dependency roots.
+Memory-selector switch native run [48751834561](https://github.com/pandorasboy/something_not_interesting/actions/runs/48751834561) passed on `6f8f94f8d4ac67b4932e068b0e9d7c03c045d9c6`. Regression 48751834386 passed. Artifact 16504390524 SHA-256 `cb0a97fa7bf71f737178a595d7d03ada7422284755786524d34fb280ff11badc`, independently rehashed and CRC checked. One new machine root `0xd5fadc` GetPickupBoxFrameFromItemInfo, 29 in-range selectors + one out-of-range case at two image/object biases, 60 compiled/native comparisons. Exact incoming x0+4 selector, unsigned bound, immutable table and target/default CFG. Other 380 candidates structurally rejected; no credit. Prior syntax failure 48751766308 superseded. Fixture hash `4d3a68e245af26f27bdf216e3a93ec46bee8777e9bb9a0f912b45fc4a531348c`. Catalog gate pins the artifact, re-decodes the original words and validates all initial selector overlays and full read/trace evidence. Clock gate independently replays all 96 cases and all eleven relocation-bound vtables. Verified in catalog 111: 17,030 machine lifts, 13,648 named semantics, 23,448 unique defined dynamic starts. No double-counting of dependency roots.
 
 Follow-up inspection run 48752290498 succeeded, artifact 16503394657 ZIP SHA-256 `0e55b577dab65531d21075214ef2cf5de6fcdedee70f3a54cc62b74296c2b086`, independently rehashed and CRC checked. 24 fresh roots and 20 first-level/local dependency bodies, inspection only. Ten new clock-family candidates: four leg reset/respawn methods, preallocated AnimatedHood reset, four MasterMagic punch-end implementations (including two distinct secondary-this thunks), and TimeGetAsSecondsSinceMidnight. Native run [48753357344](https://github.com/pandorasboy/something_not_interesting/actions/runs/48753357344), regression 48753357168, both passed. All 10 roots, 320 native/compiled comparisons, no rejects. Artifact 16504523548 SHA-256 `78c57da502be98fd7d36660a28c2a47daedf3296173b20d846ba40d2c489b66c`, independently rehashed and CRC checked. Evidence `81bd427799df9703f41bbcbda2afc787d79a68d85bd2c5d37f6c9e9db46a40f0`, fixtures `f929d8e7efffef0420454571c38095d7fe807c40ccdf0f3a44c9959e6e33042d`, compiled result `4cb7388255ecf97618b861d3896e21cbf996d820df73450318af518abb9cd96d`. Consolidation gate pins/replays all 320 cases. Bounded valid disjoint vectors, empty path, preallocated hood child only, full canaries and exact clock closure. No new aggregate credit until successful catalog promotion.
 
@@ -72,7 +72,7 @@ Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actio
 
 | Priority | Target | Next action |
 |---|---|---|
-| Shared clock closure | 24 integrated follow-up roots; three verified pending promotion; four deferred | Check catalog 111/112 (48753035138 / 48753627232); no duplicate replay workflow needed. Inspect remaining shared renderer closures and the four deferred dependencies. |
+| Shared clock closure | 24 integrated follow-up roots; three verified pending promotion; four deferred | Catalog 111 verified; catalog 112 failed on family metadata schema, corrected. Check next consolidation run; no duplicate successful native replay workflow needed. Inspect remaining shared renderer closures and the four deferred dependencies. |
 | Game-specific methods | 21 of the original 29 remain unmodeled | Inspect full local dependencies and exact conditional paths; preserve 15 rejected matrix roots. |
 | Containers | Remaining deque fixtures | 24 correlated range roots and 21 deque semantics integrated. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |

@@ -68,7 +68,11 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             assert vals==fixtures[va,seed],(hex(va),seed,"fixture")
             assert json.loads(json.dumps(actual))==e,(hex(va),seed,"native evidence")
             if e["bias"]+gs.GOT in e["reads"]:uses_app=True
-            if e["tls"]:objects.add("synthetic_TPIDR_EL0_guard_0x28")
+            if kind=="family":
+                # Family v1 explicitly asserts empty TLS and immutable reads
+                # inside fixture(), and its pinned schema omits both fields.
+                assert "tls" not in e and "immutable" not in e
+            elif e["tls"]:objects.add("synthetic_TPIDR_EL0_guard_0x28")
             for bind in e["bindings"]:
                 assert bind["kind"]=="defined_plt"
                 objects.add("defined_PLT:"+bind["symbol"])
