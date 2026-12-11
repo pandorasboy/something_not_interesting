@@ -39,8 +39,13 @@ import mechanical_dove as md
 import world_list_removal as wl
 import entity_list_reorder as el
 import mystical_state as ms
+import mystical_update as mu
 
 PINS={
+ "mystical-update":(mu,"MysticalUpdateModel::",5,
+    "b6abf2f83ddfccf1a1d2c4c1f7c300ff9e22bd2213702570d5a678c74069449b",
+    "87af064f051d3a02434a76fa253e37cbff1f8fb92f79719aaddc83bc40573251",
+    "b555ec5cd9bfd7ab266125c720b2d1efb559c7571ac634ccf69c67a92b95ddf6"),
  "mystical-state":(ms,"MysticalStateModel::",3,
     "ea998f14ed1b12488e3324a5e10c8211bd96d97ac957c571ca5832f7e307aba4",
     "3d0fa3b977ced7d38211f1ee76cf42c7973950a6f4d9341d2fa99fdf63689911",
@@ -172,7 +177,7 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal","entity-list-reorder","mystical-state")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal","entity-list-reorder","mystical-state","mystical-update")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
@@ -276,6 +281,15 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                     else:assert len(events)==1
                 assert e["fde_dependencies"]==expected
             if e.get("immutable") and not (kind=="short-fp" and op==0):uses_immutable=True
+            if kind=="mystical-update":
+                assert e["metadata"]==json.loads(json.dumps(ms.receiver_proof(image)))
+                assert e["cast_count"]==(0 if op<2 else 2 if op==4 else 1)
+                if op>=2:
+                    objects.add("exact_concrete_MysticalBow_State_public_zero_offset_AvROState_RTTI")
+                    objects.add("existing_key_nonterminal_retain_release_no_allocation_or_destruction")
+                    if e["bias"]+ms.PTHREAD_GOT in e["reads"]:objects.add("synthetic_pthread_create_selector_atomic_or_nonatomic_retain_release")
+                if op in (0,1,3,4):objects.add("unseated_unrotated_finite_hand_and_arrow_geometry")
+                if op>=2:objects.add("active_punch_arrow_pre_trigger_no_emission")
             if kind=="mystical-state":
                 assert e["metadata"]==json.loads(json.dumps(ms.receiver_proof(image)))
                 objects.add("exact_concrete_MysticalBow_State_public_zero_offset_AvROState_RTTI")
@@ -428,7 +442,7 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             objects.add("bounded_initialized_circular_doubly_linked_list_ordered_free_no_post_release_access")
         if kind=="mechanical-dove":
             objects.add("successful_fresh_32_byte_allocation_optional_old_pointer_relinquishment")
-        fp=(kind in ("renderer-math","mechanical-dove")) or (kind=="renderer-guards" and op==1) or (kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        fp=(kind in ("renderer-math","mechanical-dove","mystical-update")) or (kind=="renderer-guards" and op==1) or (kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=kind not in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder"),
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
