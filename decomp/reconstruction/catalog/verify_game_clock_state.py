@@ -41,8 +41,23 @@ import entity_list_reorder as el
 import mystical_state as ms
 import mystical_update as mu
 import particle_lifecycle as pl
+import particle_follow as pf
+import particle_follow_dispatch as pd
+import particle_ownership as po
 
 PINS={
+ "particle-follow":(pf,"ParticleFollowModel::",3,
+    "11a0d6d7a07aaf4af497fb5a37b2dde87214a2d1cd48b23f369df4619db7f6fe",
+    "3732668d42bd88375c08c823adad34018c53426981000e7c0b15f27e6e096c27",
+    "80669a7b640f11dac8426d49068884f6366af07a1d3549c97a38c191bc87e146"),
+ "particle-follow-dispatch":(pd,"ParticleFollowDispatchModel::",1,
+    "9ed1e4201de45d16ba096f75c7b6c54d0fef644481f2b591da37b7e04005efd0",
+    "6b31f87178a5f3c07f322fd0bd1db2a49bfd16274413a76da59dcb5bc8c35d1b",
+    "4089492d6b665827ba9fc258f295289381c98bf4170ba145741caab2c4e91349"),
+ "particle-ownership":(po,"ParticleOwnershipModel::",2,
+    "8d8edc557d6a745bec0f9ee774c3faf8f57f0fdd11a377fc37af218807f8e390",
+    "484f6129cd4f430727761d3862b3e95ef4c67eede04d8a673e7ae3c9620f5cb6",
+    "550012b323510c238fa880e64f48d5ba582d0cb362778620070c8eeaa8cc65a9"),
  "particle-lifecycle":(pl,"ParticleLifecycleModel::",3,
     "58cabfe9e2397252b8d11bd3db42cdb6a5d4ad2d3cf4d0d35c2888e18b4457f9",
     "c0673f5f0b92a08ec486458336a177050b2f0f7d6f0b845536a7a08ace9bdfc0",
@@ -182,7 +197,7 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal","entity-list-reorder","mystical-state","mystical-update","particle-lifecycle")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal","entity-list-reorder","mystical-state","mystical-update","particle-lifecycle","particle-follow","particle-follow-dispatch","particle-ownership")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
@@ -196,7 +211,7 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     evidence={r["va"]:r for r in report["models"]}
     assert len(report["models"])==len(evidence)==count and set(evidence)==set(mod.ROOTS)-rejected
     verdict_stem={"renderer-cached-state":"renderer cached-state","short-fp":"short FP"}.get(kind,stem)
-    boundary_word="conditional " if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder") else ""
+    boundary_word="conditional " if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership") else ""
     assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==f"{count} independent {verdict_stem} models, {count*cases} {boundary_word}native/compiled comparisons"
     lines=pinned(batch/(stem+"-fixtures.txt"),fh).decode().splitlines()
     assert lines[0]==f"gt403-{stem}-v1" and len(lines)==1+count*cases
@@ -256,11 +271,11 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 if bind["kind"]=="defined_plt":
                     objects.add("defined_PLT:"+bind["symbol"])
                 else:
-                    assert bind["kind"]=="import_plt" and kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder")
-                    allowed={"sin","sinf","cosf"} if kind=="renderer-math" else {"free"} if kind=="world-list-removal" else {"malloc","free"}
+                    assert bind["kind"]=="import_plt" and kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership")
+                    allowed={"sin","sinf","cosf"} if kind=="renderer-math" else {"free"} if kind in ("world-list-removal","particle-ownership") else {"malloc"} if kind=="particle-follow" else {"malloc","free"}
                     assert bind["symbol"] in allowed
                     callbacks.add("synthetic_"+bind["symbol"]+":exact_JUMP_SLOT:"+hex(bind["slot_va"]))
-            if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder"):
+            if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership"):
                 events=e["math_import_events" if kind=="renderer-math" else "heap_import_events"]
                 imports={b["branch_va"]:b for b in e["bindings"] if b["kind"]=="import_plt"}
                 assert {ev["plt"] for ev in events}==set(imports)
@@ -285,6 +300,24 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                         objects.add("exact_nonexported_FDE_insert_0x178572c")
                     else:assert len(events)==1
                 assert e["fde_dependencies"]==expected
+            if kind in ("particle-follow","particle-follow-dispatch"):
+                concrete=op if kind=="particle-follow" else seed%3
+                manager,invoker,_,size=pf.SPECS[concrete]
+                fde=pf.code_pointer_proof(image)
+                assert e["fde_dependencies"]==[fde[manager],fde[invoker]]
+                objects.add("exact_constructor_FDE_manager:"+hex(manager))
+                objects.add("exact_constructor_FDE_invoker:"+hex(invoker))
+                if kind=="particle-follow":
+                    assert len(events)==1 and events[0]["symbol"]=="malloc" and events[0]["argument"]==size
+                    assert manager not in e["trace"] and invoker not in e["trace"]
+                else:
+                    assert manager not in e["trace"] and (invoker in e["trace"])==bool(e["invoked"])
+                    objects.add("concrete_follow_invoker_tail_dispatch_no_arbitrary_callback")
+            if kind=="particle-ownership":
+                assert e["selector"]==json.loads(json.dumps(po.selector_proof(image)))
+                assert all(ev["symbol"]=="free" and ev["response"] is None for ev in events)
+                objects.add("bounded_two_shared_ptr_vectors_nonterminal_release")
+                if e["bias"]+po.GOT in e["reads"]:objects.add("synthetic_zero_or_nonzero_uninvoked_pthread_create_selector")
             if e.get("immutable") and not (kind=="short-fp" and op==0):uses_immutable=True
             if kind=="mystical-update":
                 assert e["metadata"]==json.loads(json.dumps(ms.receiver_proof(image)))
@@ -441,6 +474,10 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         if kind=="renderer-math":
             objects.add("finite_scalar_import_argument_response_only")
             if op in (1,3):objects.add("initialized_renderer_marker_flags_0_1_32_33")
+        if kind=="particle-follow":
+            objects.add("fresh_capture_allocation_exact_stored_code_addresses_not_invoked")
+        if kind=="particle-ownership":
+            objects.add("ordered_storage_release_no_terminal_pointee_destruction")
         if kind=="particle-lifecycle":
             objects.add(("initialized_existing_or_invalid_emitter_handle_no_creation","bounded_finite_emitter_timer_or_expiration_no_emission","bounded_32_slot_emitter_array_and_inactive_particle_arrays_no_virtual_dispatch")[op])
         if kind=="entity-list-reorder":
@@ -450,13 +487,13 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         if kind=="mechanical-dove":
             objects.add("successful_fresh_32_byte_allocation_optional_old_pointer_relinquishment")
         fp=(kind=="particle-lifecycle" and op!=0) or (kind in ("renderer-math","mechanical-dove","mystical-update")) or (kind=="renderer-guards" and op==1) or (kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
-        result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=kind not in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder"),
+        result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=kind not in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership"),
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
                        fp_domain=("bounded finite inputs; binary64 intermediates; FPCR 0" if (kind in ("short-geometry","short-geometry-retry") and op in (2,3)) or (kind=="renderer-math" and op in (0,1)) else "bounded finite binary32 inputs; FPCR 0") if fp else "")
-        if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder"):
+        if kind in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership"):
             assert callbacks
             result[a]["callbacks"]=sorted(callbacks)
-            result[a]["conditional_external_math" if kind=="renderer-math" else "conditional_list_free" if kind=="world-list-removal" or (kind=="entity-list-reorder" and op==4) else "conditional_list_reorder" if kind=="entity-list-reorder" else "conditional_allocator"]=True
+            result[a]["conditional_external_math" if kind=="renderer-math" else "conditional_list_free" if kind=="world-list-removal" or (kind=="entity-list-reorder" and op==4) else "conditional_list_reorder" if kind=="entity-list-reorder" else "conditional_particle_ownership" if kind=="particle-ownership" else "conditional_allocator"]=True
     assert len(result)==count
     return result
