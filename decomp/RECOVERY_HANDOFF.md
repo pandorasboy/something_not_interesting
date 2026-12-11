@@ -1,6 +1,6 @@
 # GT 4.03 reconstruction handoff
 
-> **Resume from [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md) and [../AGENTS.md](../AGENTS.md).** The latest verified aggregate is [catalog 109](#catalog-109-verified-and-first-game-state-native-proof). This file is the chronological audit history. Earlier "current", "pending", projected, or next-task statements describe their historical checkpoint and may be superseded by later verified entries. Do not repeat old batches merely because an older section recommends them. Update the compact checkpoint in place and append new verified or pending evidence here.
+> **Resume from [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md) and [../AGENTS.md](../AGENTS.md).** The latest verified aggregate is [catalog 110](#catalog-110-and-fpvirtual-clock-extension). This file is the chronological audit history. Earlier "current", "pending", projected, or next-task statements describe their historical checkpoint and may be superseded by later verified entries. Do not repeat old batches merely because an older section recommends them. Update the compact checkpoint in place and append new verified or pending evidence here.
 
 Branch: `decomp-4.03`. Read `decomp/STATUS.md` and the latest successful whole-native catalog before selecting a batch. The authoritative binary SHA-256 is `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52`.
 
@@ -508,3 +508,10 @@ Latest catalog direct-edge inventory identifies 59 unmodeled short callers of th
 ### Consolidated run tracking and next exact targets
 
 Catalog 110 run 48742372258 on `d84973b6186a70a006cc5df03d5eb0159b0fac15` is in progress (authorized input acquisition completed; last observed targeted recovery artifact verification). Regression 48742372221 passed. Baseline remains catalog 109 until successful result and artifact verification. Next clock targets: 0xa30690, 0xb87268, 0x10434e4, 0x11de0c8, 0x102bfb4, 0x1089b30, 0x1089bc4; use inspection artifact 16498669451. Prioritize 0x1089b30, 0x1089bc4 and 0xb87268, verify FP argument and field domains. Machine inventory (catalog 109) has 734 small-extension candidates: 381 single-indirect-jump, 205 single-indirect-call, 19 single-other-encoding short roots. Other-encoding roots include destructor/debugBreak bodies: inspect exact opcodes and preserve nonreturning/trap behavior if present, not a normal return. Recover high-yield provable target sets using existing relocation machinery and rejection records; no arbitrary target assumptions. No new machine lifting or additional coverage claimed. QoL untouched.
+
+
+## Catalog 110 and FP/virtual clock extension
+
+Catalog 110 run 48742372258 succeeded on d84973b6186a70a006cc5df03d5eb0159b0fac15; artifact 16500551893 ZIP SHA-256 `ed21acee7b09f79fac6179a76ba85496d1361f36836166068ab8da464aeac84d`, independently checked SHA and ZIP CRC. 23,444/48,120 (48.72%) distinct dynamic starts; 23,455 total modeled entries, 17,029 machine lifts, 13,645 semantic models, 7,219 overlap, 34,052 machine cases, 7,567 other named semantics. 32 game/clock roots and 1,024 comparisons integrated. Regression 48742372221 passed.
+
+New candidate batch: 0xb87268 WorldObject::ClientInit, 0x1089b30 IsTransforming, 0x1089bc4 TransformationTimeNorm. Reuses inspection 16498669451 and catalog 110. Optional FP argument seeding and callee-saved low D8-D15 checks; virtual dispatch permits only exact declared BLR sites and relocation-proven primary vtable duration targets from eleven named classes. Native/compiled proof pending, no new machine or semantic coverage credited. Other deferred clock methods and matrix rejects preserved. No QoL changes.

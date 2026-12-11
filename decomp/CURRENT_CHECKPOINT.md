@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 109). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 110). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,43 +8,43 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `904d12e4929ba4de4688f84c1e8d29be4e79feea` |
-| Catalog run | [48738326495](https://github.com/pandorasboy/something_not_interesting/actions/runs/48738326495), workflow run #109 |
-| Semantic regression | [48738326358](https://github.com/pandorasboy/something_not_interesting/actions/runs/48738326358), 21/21 tests passed in Actions. |
-| Catalog artifact | `16497628193`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `3bf00c6ee7d2adbae34be5f9bac8ae4b18d1d89699983ba026bc185e15f46fe6` (connector archive independently rehashed; workflow succeeded) |
-| Catalog artifact expiry | 2027-01-10 07:49:55 UTC |
+| Verified catalog/code commit | `d84973b6186a70a006cc5df03d5eb0159b0fac15` |
+| Catalog run | [48742372258](https://github.com/pandorasboy/something_not_interesting/actions/runs/48742372258), workflow run #110 |
+| Semantic regression | [48742372221](https://github.com/pandorasboy/something_not_interesting/actions/runs/48742372221), passed. |
+| Catalog artifact | `16500551893`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `ed21acee7b09f79fac6179a76ba85496d1361f36836166068ab8da464aeac84d` (connector archive independently rehashed; workflow succeeded) |
+| Catalog artifact expiry | 2027-01-10 08:22:15 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | 32 exact game/clock-state semantic roots / 1,024 native/compiled comparisons passed; consolidated catalog [110 / 48742372258](https://github.com/pandorasboy/something_not_interesting/actions/runs/48742372258) on `d84973b6186a70a006cc5df03d5eb0159b0fac15` is in progress at last check. Regression 48742372221 passed. Projected 23,444 unique starts (48.72%), 13,645 semantics. No new machine lifts. |
+| Pending integration or verification | FP argument and virtual duration extension: three candidate roots, native workflow pending. No new coverage claimed. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,412 (48.65%) |
-| Remaining defined dynamic starts | 24,708 |
+| Modeled defined dynamic starts | 23,444 (48.72%) |
+| Remaining defined dynamic starts | 24,676 |
 | Machine lifts | 17,029 |
-| Semantic models | 13,613 |
-| Other/non-library named semantic models | 7,535 |
+| Semantic models | 13,645 |
+| Other/non-library named semantic models | 7,567 |
 | Compiled native machine-oracle cases | 34,052 |
 | Actual immutable-data-backed models | 218 |
 | Distinct bulk candidates / accepted / rejected | 1,933 / 1,771 / 162 |
 | Unmodeled dependency/type / complex CFG / small extension routes | 22,209 / 1,765 / 734 |
 
-The catalog contains 57,572 native text entries and 23,423 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,455 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
 ### Latest exact game-method evidence and reconstruction
 
 Inspection run [48738497619](https://github.com/pandorasboy/something_not_interesting/actions/runs/48738497619) succeeded on `4cb031bdb7e55ebb8340993fb6107e2926747eba`. Artifact 16497258404 ZIP SHA-256 `31dd76f3b34f7912a0eadda97cc651a5b1f028d5e24d4ede63516b09fb18ff1a`; 29 roots, 16 first-level local dependencies, no inspection coverage. Archive SHA and CRC independently checked.
 
-Native game-state run [48740527942](https://github.com/pandorasboy/something_not_interesting/actions/runs/48740527942) and regression [48740527755](https://github.com/pandorasboy/something_not_interesting/actions/runs/48740527755) succeeded on `a6951a7e31cb10f0e2b9b3347b6d3cd2261b59df`. Artifact 16499210429 SHA-256 `0d5d509ad92c9e3fdc36cbbbb1c1df91831ca834b3cb0f1022e0a893b0673fcd`, evidence `03fb19b112c86f936851fe089307184eac60bbd1e804ce8296959b07c668e27d`, fixtures `7ce7be241de13cee1fa4d557dae484ca45d5f706d34843f44f4476fd301ce9f7`. ZIP independently rehashed and CRC checked. Eight new semantic-only starts, all 32 cases each, no rejection. Conditional initialized g_pApp and exact defined local PLT bindings; no allocation or arbitrary process state. Distance uses original vector length closure with explicit TLS guard. No machine credit. Pending consolidation.
+Native game-state run [48740527942](https://github.com/pandorasboy/something_not_interesting/actions/runs/48740527942) and regression [48740527755](https://github.com/pandorasboy/something_not_interesting/actions/runs/48740527755) succeeded on `a6951a7e31cb10f0e2b9b3347b6d3cd2261b59df`. Artifact 16499210429 SHA-256 `0d5d509ad92c9e3fdc36cbbbb1c1df91831ca834b3cb0f1022e0a893b0673fcd`, evidence `03fb19b112c86f936851fe089307184eac60bbd1e804ce8296959b07c668e27d`, fixtures `7ce7be241de13cee1fa4d557dae484ca45d5f706d34843f44f4476fd301ce9f7`. ZIP independently rehashed and CRC checked. Eight new semantic-only starts, all 32 cases each, no rejection. Conditional initialized g_pApp and exact defined local PLT bindings; no allocation or arbitrary process state. Distance uses original vector length closure with explicit TLS guard. No machine credit. Integrated in catalog 110.
 
 ### Shared clock-state reconstruction
 
-Inspection [48741171201](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741171201) passed on `ca5ae0440f6ac312567337d0dddf84745abaebbb`: artifact 16498669451, ZIP SHA-256 `90ad89468aa4c0611d7e00500057c5caa2663c2508fcc7f337c6e4059c3ae77c`; 31 roots and seven first-level dependencies. Native run [48741768121](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741768121) and regression [48741767943](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741767943) passed on `3f419a93489ef8fd374ca8b092dc7c4f31ba684e`. Artifact 16499835362 SHA-256 `0d7c6d8ce5528cb3cab2463f528417d847726996c67c16b194a10c713b8d2909`; evidence `05c85140f52f56a0a2d167f428f4e127cd2821cbe064ea650e24f254e5ad236d`, fixtures `f96e99364fb1537a7ae4ff6b8c02206cb9bcfb3377556cd20bc26555d8b4325a`. Both ZIPs independently rehashed and CRC checked. 24 roots, 768 native/compiled comparisons, zero rejections. Seven inspected roots deferred, not credited. Conditional exact local calls and initialized singleton; two FancyFlute models use actual immutable binary32 1000. Both native artifacts pinned in a single catalog integration gate.
+Inspection [48741171201](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741171201) passed on `ca5ae0440f6ac312567337d0dddf84745abaebbb`: artifact 16498669451, ZIP SHA-256 `90ad89468aa4c0611d7e00500057c5caa2663c2508fcc7f337c6e4059c3ae77c`; 31 roots and seven first-level dependencies. Native run [48741768121](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741768121) and regression [48741767943](https://github.com/pandorasboy/something_not_interesting/actions/runs/48741767943) passed on `3f419a93489ef8fd374ca8b092dc7c4f31ba684e`. Artifact 16499835362 SHA-256 `0d7c6d8ce5528cb3cab2463f528417d847726996c67c16b194a10c713b8d2909`; evidence `05c85140f52f56a0a2d167f428f4e127cd2821cbe064ea650e24f254e5ad236d`, fixtures `f96e99364fb1537a7ae4ff6b8c02206cb9bcfb3377556cd20bc26555d8b4325a`. Both ZIPs independently rehashed and CRC checked. 24 roots, 768 native/compiled comparisons, zero rejections. Seven inspected roots deferred, not credited. Conditional exact local calls and initialized singleton; two FancyFlute models use actual immutable binary32 1000. Both native artifacts pinned and integrated in catalog 110.
 
 ### Consolidation and next targeted recovery
 
-The consolidated verifier and workflow are committed on `d84973b6186a70a006cc5df03d5eb0159b0fac15`; catalog run 48742372258 (#110) is in progress, host regression 48742372221 succeeded. The gate replays the 1,024 new native cases against the exact ELF and compares full pinned evidence, fixtures and compiled verdicts. Confirm the run's actual artifact, SHA/CRC, root counts and summary before adopting the new baseline. Do not rerun successful native workflows just to refresh their evidence.
+Catalog 110 succeeded on d84973b6186a70a006cc5df03d5eb0159b0fac15. Artifact 16500551893 SHA-256 ed21acee7b09f79fac6179a76ba85496d1361f36836166068ab8da464aeac84d independently rehashed; CRC passed. 32 game/clock roots and 1,024 cases integrated. Do not rerun successful native workflows just to refresh their evidence. The new clock_extension.py batch adds optional FP argument initialization, D8-D15 lower-lane preservation, and exact per-site virtual target checks without changing the historical default replay path. Candidate roots: 0xb87268, 0x1089b30, 0x1089bc4; up to eleven exact primary vtable duration slots; no promotion until native and compiled checks pass.
 
 Seven inspected clock-state roots remain: `0xa30690` ProfileManagerComponent::OnUpdate (FormatFrameResults tail), `0xb87268` WorldObject::ClientInit (FP input ABI), `0x10434e4` AllYouCanEatBibRenderObject::Update (GetState), `0x11de0c8` OtherWingedAngelRenderObject::Update (UpdateSpriteOnStates), `0x102bfb4` RadiantDoomStaffRenderObject::Update (GenericAvatarRenderObject::Update / CheckPositionReset), `0x1089b30` IsTransforming and `0x1089bc4` TransformationTimeNorm (prove transformation implementation fields). Reuse artifact 16498669451 before any new inspection. Begin with the two transformation state roots and WorldObject; larger conditional dependencies require exact closure/branch proofs.
 
@@ -121,7 +121,7 @@ The canonical complete input map (artifact IDs, run IDs, output paths, tool vers
 | Leaf source / native fixtures | 48385690040 | 16325867956 |
 | Direct call source / native fixtures | 48389033359 | 16328670471 |
 | ELF data provenance | 48309832173 | 16287907113 |
-| Latest catalog (109) | 48738326495 | 16497628193 |
+| Latest catalog (110) | 48742372258 | 16500551893 |
 
 With an authenticated `gh` CLI and appropriate repository/artifact permissions, download the exact catalog archive (rather than using a previously mounted chat file):
 

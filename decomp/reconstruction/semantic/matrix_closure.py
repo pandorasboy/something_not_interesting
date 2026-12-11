@@ -88,7 +88,7 @@ def norm_inputs(s,seed):
             want[i]=(f32(x) if width==32 else x) if kind==0 else int(x)
     return encode(vals,kind,width),encode(want,kind,width),not div
 
-def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,allowed_write,extra,closure,slots,allow_stack=True):
+def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,allowed_write,extra,closure,slots,allow_stack=True,qargs=None):
     bias=0x40000000+((seed&1)<<32);root=bias+va
     u=Uc(UC_ARCH_ARM64,UC_MODE_ARM);mapped=set()
     def put(at,blob):
@@ -119,6 +119,12 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     initial=[pm.WORDS[(seed+i)%8] for i in range(30)]+[STOP]
     initial[:len(args)]=args
     for r,v in zip(regs,initial):u.reg_write(r,v)
+    if qargs is not None:
+        qinitial=[(0x123456789abcdef0 ^ (i<<24) ^ seed) | ((0xaabbccddeeff0000+i)<<64) for i in range(32)]
+        for i,value in qargs.items():
+            assert 0<=i<8 and 0<=value<1<<128
+            qinitial[i]=value
+        for i,value in enumerate(qinitial):u.reg_write(getattr(ac,f"UC_ARM64_REG_Q{i}"),value)
     u.reg_write(ac.UC_ARM64_REG_SP,SP);u.reg_write(ac.UC_ARM64_REG_NZCV,(seed&1)*0xf0000000)
     u.reg_write(ac.UC_ARM64_REG_FPCR,0);u.reg_write(ac.UC_ARM64_REG_FPSR,0)
     reads=set();writes=set();stack_written=set();trace=[];bad=[];immutable_read=set();tls_read=set();slot_read=set()
@@ -152,6 +158,8 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     assert 0<len(trace)<=16384 and u.reg_read(ac.UC_ARM64_REG_PC)==STOP,trace[-8:]
     assert expected_read<=reads<=allowed_read and required_write<=writes<=allowed_write,(reads^expected_read,writes^required_write)
     assert u.reg_read(ac.UC_ARM64_REG_SP)==SP and all(u.reg_read(regs[i])==initial[i] for i in range(19,31))
+    if qargs is not None:
+        assert all((u.reg_read(getattr(ac,f"UC_ARM64_REG_Q{i}"))&((1<<64)-1))==(qinitial[i]&((1<<64)-1)) for i in range(8,16))
     assert u.reg_read(ac.UC_ARM64_REG_FPCR)==0
     fpsr=u.reg_read(ac.UC_ARM64_REG_FPSR);assert fpsr in (0,16)
     for at,blob in regions.items():
@@ -164,21 +172,21 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
 
 class AccessFailure(Exception):pass
 
-def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write):
+def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write,*,qargs=None,virtual_sites=None):
     bias=0x40000000+((seed&1)<<32);extra={};closure={};slots={};bindings={}
     # Only exact symbol extents and instruction-derived defined JUMP_SLOT
     # stubs may be added. A fresh complete replay follows each discovery.
     text,symbols=IMAGE_SYMBOLS
     for _ in range(64):
         try:
-            result=execute(va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write,extra,closure,slots)
+            result=execute(va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write,extra,closure,slots,qargs=qargs)
             trace=result[1];executed=set(trace)
             assert trace[0]==va
             bodies={va:raw,**closure}
             code={v+4*i:(v,w) for v,blob in bodies.items() for i,(w,) in enumerate(struct.iter_unpack("<I",blob))}
             # Exact executed control-flow edge verification, including
             # return stack and PLT scratch transfer. No arbitrary BR target.
-            links=[STOP]
+            links=[STOP];seen_virtual=set()
             for pc,nxt in zip(trace,trace[1:]+[STOP-bias]):
                 start,w=code[pc];next_pc=nxt+bias
                 if w&0x7c000000==0x14000000:
@@ -187,6 +195,9 @@ def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,re
                     if w&0x80000000:links.append(pc+bias+4)
                 elif w==0xd65f03c0:
                     assert links and next_pc==links.pop()
+                elif w&0xfffffc1f==0xd63f0000:
+                    assert virtual_sites and start==va and virtual_sites.get(pc)==nxt
+                    seen_virtual.add(pc);links.append(pc+bias+4)
                 elif w&0xfffffc1f==0xd61f0000:
                     assert start in bindings and pc==start+12 and nxt==bindings[start]["target_va"]
                 else:
@@ -194,6 +205,7 @@ def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,re
                     if op and op[0] in lift.BRANCHES:assert nxt in (pc+4,pc+4*op[3])
                     else:assert nxt==pc+4
             assert not links and all(start in executed for start in bodies)
+            assert seen_virtual==set(virtual_sites or {})
             proof=dict(closure=[dict(va=v,size=len(blob),sha256=hashlib.sha256(blob).hexdigest(),words=[f"{w:08x}" for w, in struct.iter_unpack("<I",blob)]) for v,blob in sorted(closure.items())],
                        bindings=[bindings[v] for v in sorted(bindings)])
             return (*result,proof)
