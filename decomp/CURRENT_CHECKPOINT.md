@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 117). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 118; catalog 120 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,29 +8,50 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `c335816bbbdbc2c9bc70b1ce00394dadfba08c48` |
-| Catalog run | [48764827623](https://github.com/pandorasboy/something_not_interesting/actions/runs/48764827623), workflow run #117 |
-| Semantic regression | [48764827663](https://github.com/pandorasboy/something_not_interesting/actions/runs/48764827663), passed. |
-| Catalog artifact | `16512193288`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `ccef960d6988ea0298c82b1d1d3d83e286326c1d839adf30634fc9b27f03ecc0` (connector archive independently rehashed; workflow succeeded) |
-| Catalog artifact expiry | 2027-01-10 10:45:05 UTC |
+| Verified catalog/code commit | `e7c64bfabe9a5b4b5e0f1a5240a66b052817d578` |
+| Catalog run | [48769731614](https://github.com/pandorasboy/something_not_interesting/actions/runs/48769731614), workflow run #118 |
+| Semantic regression | [48769731605](https://github.com/pandorasboy/something_not_interesting/actions/runs/48769731605), passed |
+| Catalog artifact | `16515872869`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `f46ccec37b5458bcef4280d93c9e819d330ac0862173ce4c2b724c054e0a1dee` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-10 11:18:33 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 117 and regression 48764827663 passed; eleven previous named roots integrated. Three independently verified conditional renderer-child machine roots / 18 native/compiled comparisons pending consolidation in catalog 118 [48769731614](https://github.com/pandorasboy/something_not_interesting/actions/runs/48769731614) on `e7c64bfabe9a5b4b5e0f1a5240a66b052817d578`; regression 48769731605 queued; projected 23,498 / 48,120 (48.83%), 17,036 machine, 13,692 semantic, 34,136 compiled machine cases. |
+| Pending integration or verification | Catalog 119 run 48777630922 (54 new independently verified roots) and catalog 120 run 48778371585 on `a75eb2e46a9388dad26b030fcaff2d30ecd8d8e6` (61 new roots including seven action models); check actual conclusions before starting another catalog. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,495 (48.83%) |
-| Remaining defined dynamic starts | 24,625 |
-| Machine lifts | 17,033 |
+| Modeled defined dynamic starts | 23,498 (48.83%) |
+| Remaining defined dynamic starts | 24,622 |
+| Machine lifts | 17,036 |
 | Semantic models | 13,692 |
 | Other/non-library named semantic models | 7,613 |
-| Compiled native machine-oracle cases | 34,118 |
+| Compiled native machine-oracle cases | 34,136 |
 | Actual immutable-data-backed models | 219 |
-| Distinct bulk candidates / accepted / rejected | 1,937 / 1,775 / 162 |
-| Unmodeled dependency/type / complex CFG / small extension routes | 22,133 / 1,764 / 728 |
+| Distinct bulk candidates / accepted / rejected | 1,940 / 1,778 / 162 |
+| Unmodeled dependency/type / complex CFG / small extension routes | 22,133 / 1,764 / 725 |
 
-The catalog contains 57,572 native text entries and 23,506 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,509 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+
+### Verified additions after catalog 118
+
+Catalog 118 [48769731614](https://github.com/pandorasboy/something_not_interesting/actions/runs/48769731614) and regression 48769731605 succeeded at `e7c64bfabe9a5b4b5e0f1a5240a66b052817d578`. Artifact 16515872869 (ZIP SHA-256 `f46ccec37b5458bcef4280d93c9e819d330ac0862173ce4c2b724c054e0a1dee`) independently rehashed and CRC checked. It includes the three preceding guarded renderer-child roots. Current session adds 61 distinct previously unmodeled defined dynamic starts: 59 semantic roots / 1,888 native/compiled cases and two machine roots / 14 full-state cases. All six successful native ZIPs independently rehashed and CRC checked; the 61 addresses are disjoint and none have a machine or semantic model in catalog 118. Dependency-only bodies receive no credit.
+
+| Successful batch | Code commit | Native run | Regression | Artifact | New roots / comparisons |
+|---|---|---:|---:|---:|---:|
+| Initialized renderer family | c86acc97d51a70ee55cb5e580cd662bfe00b7f25 | 48774906330 | 48774906324 | 16518450702 | 24 / 768 |
+| Short geometry | 1825ce4b0e90fef385473ef31c60bfa4c22ea7d4 | 48775315706 | 48775315698 | 16517713947 | 8 / 256 |
+| Short geometry retry | 2e19a9f64acd00a182aee51b754725c488d1d0ce | 48775675442 | 48775675317 | 16517928895 | 3 / 96 |
+| Concrete primary target sets | eaf23711b6c9a80a3c0198aee054ab702831a249 | 48776826645 | 48776826617 | 16518507478 | 2 machine / 14 |
+| Preallocated renderer vectors | 67f8f441a8f5ee5077cc751ce896dbd2a1ee013e | 48777167148 | 48777166993 | 16519921404 | 17 / 544 |
+| Renderer action and timer | e537d2a5ba8bf320e396e20e22d0f2967aead438 | 48778124344 | 48778124282 | 16519108516 | 7 / 224 |
+
+All listed regressions passed. Verified ZIP SHA-256 pins in the same order: `0de9cf80fa151752c47b92d9ef65413483f08c38944e9da1529d98384b20f1c9`, `81d851f8a509b61224a584199eb9e9265cac8c9a850a62cd8b17316d530eea65`, `da4b220a35001808fe6446a719ab95a84bd8dd2e72d2f07dabeb645f76746b5f`, `c69b04e4b849805f4c4802e1c702e32f5bde3ae502dcf5f14d8b58a46861dafd`, `3a0ef71d262f407fe15b5843e606af3050f317222f8d497413dc063fc2e9cccd`, `39c7adeefcacf342a8a7397f18a1b2cfbd92c8ceb4cb34b00077ae0d384ae34c`. Component evidence, fixture, manifest and compiled-result SHA pins in `catalog/verify_game_clock_state.py` and `catalog/verify_concrete_targets.py`; all six archives in catalog workflow. Preserve first renderer-family failed compile 48774706659 (missing stdexcept; native 768 passed), original geometry three rejections and corrected retry (combine adjacent screen scalar guard region; local variable no longer shadows raw instruction bytes), concrete runs 48776165085 and 48776630316 (wrong PLT slot then RTTI relocation helper excludes jump slots; corrected exact 0x1db9420 R_AARCH64_JUMP_SLOT and full read set). No remaining rejects within these six selected batches.
+
+Inspection 48773823365 / artifact 16517756256 ZIP `063f8ef7642882fe57c2cbde8dae62cf1a30befa979911a1c6033830b729d403` contains 64 original bodies and 12 local dependencies, 35 short-instruction candidates, eight primary tables. Inspection 48774002680 / artifact 16518245139 ZIP `0bd64d32527c35726eaae48d2feb5a8165e5355987eb447f6b0f7099a8a6eeba` contains 77 unmodeled short callers and 35 local dependencies for exact GenericAvatarRenderObject::Update closure; 48 roots now independently modeled, 29 remain, no inspection-only credit. Both inspection ZIPs independently rehashed/CRC checked. The 24 initial renderer roots use initialized base flags 0/1/32/33; 17 vector-selection roots use valid disjoint preallocated 24-element storage, exact synthetic writable source descriptors and finite FP; seven action/timer roots use bounded action state, local clock, immutable thresholds, writable pointer identity only, musical instrument pre-trigger idle elapsed <=5000 (new dance tail excluded). Short geometry: four Mat3/Mat4 upper-left add/sub, screen mapping, list lookup, fire spot, strided transpose, RGBA8 conversion, message parameter; exact bounded storage/finite FP, no general runtime ABI. Machine roots 0x1118d14 and 0x1499e98: exact five concrete Tonfa configuration case/vptr assignments and inherited/overridden timestamp pair; RTTI, relocation, target words, generated allowed-target dispatch and full trace/register/read/write replay. No allocator/constructor execution, no arbitrary virtual targets or additional semantic credit.
+
+Consolidation at `37f8e3096708ac99fe35f19c8f92685feb2791fb`: catalog 119 [48777630922](https://github.com/pandorasboy/something_not_interesting/actions/runs/48777630922), 54 roots pending aggregate (52 semantic +2 machine). Latest consolidation `a75eb2e46a9388dad26b030fcaff2d30ecd8d8e6`: catalog 120 [48778371585](https://github.com/pandorasboy/something_not_interesting/actions/runs/48778371585) / regression 48778371632; includes seven additional action roots. At submission, catalog 119 was building and catalog 120 downloading pinned inputs. Projected catalog 120 23,559/48,120 (48.96%), 17,038 machine, 13,751 semantic, 34,150 compiled machine cases. Do not promote the projected totals until successful aggregate ZIP is independently checked. 
+
+The following older checkpoints are historical and superseded where applicable.
 
 ### Latest exact game-method evidence and reconstruction
 
@@ -107,13 +128,12 @@ Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actio
 
 | Priority | Target | Next action |
 |---|---|---|
-| Shared clock closure | 24 integrated follow-up roots; three verified pending promotion; four deferred | Catalog 113 verified after corrected schema. Check catalogs 115/116 (48761440792 / 48762669480); 114 failed on export, corrected. No duplicate successful native replay workflow needed. Remaining previously inspected renderer methods include ParrotDude (allocation), NoodleBowlHat (vector assignment), CrystalCrown State (virtual tail), plus ProfileManager and OtherWingedAngel. Prioritize exact allocator-free paths or closed typed targets. Inspect remaining shared renderer closures and the four deferred dependencies. |
-| Game-specific methods | 21 of the original 29 remain unmodeled | Inspect full local dependencies and exact conditional paths; preserve 15 rejected matrix roots. |
-| Containers | Remaining deque fixtures | 24 correlated range roots and 21 deque semantics integrated. |
-| Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
-| Durable inputs | Pinned baseline and historic artifacts | Keep private copies outside the tracked tree and verify hashes and expiry before reuse. |
-
-Direct Cloud CLI access to the artifact storage redirect returned HTTP 403. The GitHub connector downloaded the new catalog archive and the GitHub Actions runner independently rehashed the pinned baseline and the new native evidence. The catalog 109 ZIP was downloaded through the connector and independently SHA-256 rehashed; ZIP CRC passed.
+| Consolidation | Catalogs 119 and 120 | Check runs 48777630922 and 48778371585 and regression 48778371632. On success download latest exact archive, rehash/CRC, update checkpoint from actual summary. On failure inspect exact assertion, do not re-run successful native batches. |
+| Renderer shared closures | 29 remaining of the 77 inspected roots | Reuse 16518245139, exclude all accepted addresses. Examine PhoenixScarf, PeacockWings, HarvestShawl, Weird, ComidaCrusher and shared local helper dependencies; preserve exact bounded no-allocation paths and exclude arbitrary virtual dispatch. |
+| Scrollbar typed receivers | 0xa296a8 GetPosition / 0xa296e0 GetSize | Reuse concrete-dispatch artifact 16517756256: inspect actual factory/constructor chain 0xa2971c, 0xa29bf8, 0xa297a4, 0xa38378, 0xaf5828; prove child 0x168 and vptr slots, not guessed receivers. |
+| Small instruction extensions | Remaining short candidates after 11 named geometry models | Inspect meaningful DronesPunch lambda arithmetic, steady clock conversion, or unsupported FP/log forms only with exact domains. RET-only destructors, debug traps and unsupported exception handlers are not automatic promotion. |
+| Other prior dependency/CFG work | Deferred game methods, containers, inherited dispatch and allocator-dependent methods | Reuse prior pinned evidence, avoid unchanged rejected paths. |
+| Durable inputs | Pinned baseline and historic artifacts | Keep private copies outside tracked tree and check hashes/expiry before reuse. |
 
 ## 3. Start in either environment
 
@@ -128,7 +148,7 @@ git switch decomp-4.03
 git pull --ff-only origin decomp-4.03
 git rev-parse HEAD
 gh auth status
-gh run view 48762669480 --repo pandorasboy/something_not_interesting
+gh run view 48778371585 --repo pandorasboy/something_not_interesting
 ```
 
 If the working tree has changes or a divergence, preserve them and reconcile rather than discarding or force-pulling. A local authorized ELF is optional for reading documentation and writing code, but required for local native verification. Set its path yourself; do not put the URL or credentials into the repository. Example POSIX shell setup (replace the path):
@@ -160,7 +180,7 @@ The canonical complete input map (artifact IDs, run IDs, output paths, tool vers
 | Leaf source / native fixtures | 48385690040 | 16325867956 |
 | Direct call source / native fixtures | 48389033359 | 16328670471 |
 | ELF data provenance | 48309832173 | 16287907113 |
-| Latest catalog (110) | 48742372258 | 16500551893 |
+| Latest verified catalog (118) | 48769731614 | 16515872869 |
 
 With an authenticated `gh` CLI and appropriate repository/artifact permissions, download the exact catalog archive (rather than using a previously mounted chat file):
 
@@ -168,10 +188,10 @@ With an authenticated `gh` CLI and appropriate repository/artifact permissions, 
 umask 077
 CACHE="$HOME/.cache/gt403-private"
 mkdir -p "$CACHE"
-gh api repos/pandorasboy/something_not_interesting/actions/artifacts/16497628193/zip > "$CACHE/catalog-109.zip"
-printf '%s  %s\n' '3bf00c6ee7d2adbae34be5f9bac8ae4b18d1d89699983ba026bc185e15f46fe6' "$CACHE/catalog-109.zip" | sha256sum -c -
-mkdir -p "$CACHE/catalog-109"
-unzip -q "$CACHE/catalog-109.zip" -d "$CACHE/catalog-109"
+gh api repos/pandorasboy/something_not_interesting/actions/artifacts/16515872869/zip > "$CACHE/catalog-118.zip"
+printf '%s  %s\n' 'f46ccec37b5458bcef4280d93c9e819d330ac0862173ce4c2b724c054e0a1dee' "$CACHE/catalog-118.zip" | sha256sum -c -
+mkdir -p "$CACHE/catalog-118"
+unzip -q "$CACHE/catalog-118.zip" -d "$CACHE/catalog-118"
 ```
 
 If the runner's signed download redirect is blocked in Cloud, the connected GitHub artifact download can supply the same archive. Verify its digest after materializing it in private workspace storage. Use the current IDs/hashes when this checkpoint advances. Verify archive hashes before extracting; check archive entries and keep input/output directories separate. For other artifacts, retrieve the exact ID from the workflow and its digest from the artifact metadata or evidence log. A download can fail because of authentication, permissions or expiry. The original baseline is documented to expire 2027-01-07 21:33 UTC; other historical artifacts may expire earlier than the latest catalog. Actions retention is finite, and the repository does not embed the raw evidence. Preserve all required archives in an authorized private backup before expiry; this document does not assert that a backup has already been created. If needed, restore verified identical bytes or regenerate and separately verify new evidence, then explicitly repin. Never silently reuse a stale or different input. Do not distribute the ELF, secrets, or raw outputs outside authorized access.
