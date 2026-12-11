@@ -46,8 +46,13 @@ import particle_follow_dispatch as pd
 import particle_ownership as po
 import particle_destruction as pdes
 import particle_init as pi
+import particle_v2_state as pv2
 
 PINS={
+ "particle-v2-state":(pv2,"ParticleV2StateModel::",4,
+    "5075fb210e3cc60ba78c2eda57cd30171fad53a54d277b2525665ff4c253af74",
+    "d95db965d141dbc0251f9c7e916e89652d502b81df84cb6124d12baa0f9d4ad5",
+    "da6d483e72804d98b03fe8a143553f35fd170f05b61025285e50b1a6ac2b554d"),
  "particle-init":(pi,"ParticleInitModel::",4,
     "e7d98f43c503bf331804f8c715530b8c0dce5a8416ee0cd8482e8e7bbc404757",
     "e739f28335f6a33dccc646920cd7ac599e94f3e552684060cb58c44a5f113f2b",
@@ -207,7 +212,7 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal","entity-list-reorder","mystical-state","mystical-update","particle-lifecycle","particle-follow","particle-follow-dispatch","particle-ownership","particle-destruction","particle-init")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry","short-fp","scarf-cape","draconic-cached","tile-lifecycle","mechanical-dove","world-list-removal","entity-list-reorder","mystical-state","mystical-update","particle-lifecycle","particle-follow","particle-follow-dispatch","particle-ownership","particle-destruction","particle-init","particle-v2-state")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures","scrollbar-getters") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
@@ -342,6 +347,13 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 if op:objects.add("first_inactive_or_minimum_signed_priority_under_9999")
                 if op==1:objects.add("finite_color_offset_post_init")
                 if op==3:objects.add("handle_index_and_generation_update")
+            if kind=="particle-v2-state":
+                if op<3:
+                    assert e["selector"]==json.loads(json.dumps(po.selector_proof(image)))
+                    objects.add("bounded_initialized_ParticleV2_settings_vector_clear_nonterminal_release")
+                    if e["bias"]+po.GOT in e["reads"]:objects.add("synthetic_zero_or_nonzero_uninvoked_pthread_create_selector")
+                    if op==2:objects.add("bounded_first_inactive_or_minimum_byte_priority_particle_pool")
+                else:objects.add("finite_nonaliasing_2D_cross_product_original_3D_local_closure")
             if e.get("immutable") and not (kind=="short-fp" and op==0):uses_immutable=True
             if kind=="mystical-update":
                 assert e["metadata"]==json.loads(json.dumps(ms.receiver_proof(image)))
@@ -512,7 +524,7 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             objects.add("bounded_initialized_circular_doubly_linked_list_ordered_free_no_post_release_access")
         if kind=="mechanical-dove":
             objects.add("successful_fresh_32_byte_allocation_optional_old_pointer_relinquishment")
-        fp=(kind=="particle-init" and op==1) or (kind=="particle-lifecycle" and op!=0) or (kind in ("renderer-math","mechanical-dove","mystical-update")) or (kind=="renderer-guards" and op==1) or (kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        fp=(kind=="particle-v2-state" and op==3) or (kind=="particle-init" and op==1) or (kind=="particle-lifecycle" and op!=0) or (kind in ("renderer-math","mechanical-dove","mystical-update")) or (kind=="renderer-guards" and op==1) or (kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=kind not in ("renderer-math","mechanical-dove","world-list-removal","entity-list-reorder","particle-follow","particle-ownership","particle-destruction"),
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
