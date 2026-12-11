@@ -111,7 +111,13 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
             assert bias+ep not in code
             put(bias+ep,struct.pack("<I",0xd65f03c0))
     for at,blob in regions.items():put(at-16,bytes([0xa5])*16+blob+bytes([0x5a])*16)
-    if allow_stack:put(SP-4096,bytes([0x69])*4096)
+    # Only the exact authorized EmitParticle body has a 0x7070-byte
+    # frame. Keep the ordinary replay stack budget unchanged.
+    stack_size=4096
+    if va==0xf1f898 and len(raw)==614364:
+        assert hashlib.sha256(raw).hexdigest()=="2159faae86abbee00d9837318f93c56a7aabf5599a248bd6abb4d95738b03a0f"
+        stack_size=0x8000
+    if allow_stack:put(SP-stack_size,bytes([0x69])*stack_size)
     for at,blob in extra.items():put(at,blob)
     extra_bytes={at+j:v for at,blob in extra.items() for j,v in enumerate(blob)}
     heap_events=[]
@@ -144,7 +150,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     def access(uc,k,at,size,v,_):
         span=set(range(at,at+size))
         if span&freed_bytes:bad.append(('access_after_free',at,size));uc.emu_stop();return
-        if allow_stack and SP-4096<=at<at+size<=SP:
+        if allow_stack and SP-stack_size<=at<at+size<=SP:
             if k==UC_MEM_WRITE:stack_written.update(span)
             elif not span<=stack_written:bad.append(("uninitialized_stack",at,size));uc.emu_stop()
             return
