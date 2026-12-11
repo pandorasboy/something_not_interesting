@@ -29,8 +29,13 @@ import renderer_cached_state as rcs
 import short_fp as sf
 import scarf_cape as sc
 import renderer_clock_dependencies as rcd
+import renderer_virtual as rv
 
 PINS={
+ "renderer-virtual":(rv,"RendererVirtualModel::",7,
+    "3153b7e05f638030677eb556ae30c0dcf5e131cc0cd54d0cac7c788ae7f3aaa1",
+    "3a62c381777945db7be1568e33f7a5b4426b8aee2dd115b3adaa639170251501",
+    "90e380663b56ac5f61f2c43bd2e4a586870554d66c36226395588d9fe7581e65"),
  "renderer-clock-dependencies":(rcd,"RendererClockDependenciesModel::",5,
     "35615763d32cdf1b6dff1aa619fd962025d2555b85508c9035a6f4671193d950",
     "77ea910a82ed81768d7bd48385acc9e5e29a2d9f8abf2e3c47c93240570a75d4",
@@ -145,7 +150,12 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         assert va in evidence and 0<=seed<cases and (va,seed) not in fixtures
         fixtures[va,seed]=vals
     image=mc.Image(data);assert not image.textrel
-    if kind=="scrollbar-getters":
+    if kind=="renderer-virtual":
+        mc.IMAGE_SYMBOLS=(text,symbols);mc.STUBS=mc.df.exact_stubs(image,symbols)
+        starts=sorted(symbols);mc.NEXT_START=dict(zip(starts,starts[1:]))
+        binding=rv.receiver_proof(image)
+        assert json.loads(json.dumps(binding))==report["receiver_binding"]
+    elif kind=="scrollbar-getters":
         mc.IMAGE_SYMBOLS=(text,symbols);mc.STUBS=mc.df.exact_stubs(image,symbols)
         starts=sorted(symbols);mc.NEXT_START=dict(zip(starts,starts[1:]))
         binding=sb.receiver_proof(image)
@@ -183,6 +193,10 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 assert bind["kind"]=="defined_plt"
                 objects.add("defined_PLT:"+bind["symbol"])
             if e.get("immutable") and not (kind=="short-fp" and op==0):uses_immutable=True
+            if kind=="renderer-virtual":
+                for metadata in e["metadata"]:
+                    assert metadata in json.loads(json.dumps(binding["receivers"]))
+                    objects.add("exact_constructor_bound_primary_vtable:"+metadata["owner"])
             if kind=="renderer-clock-dependencies":
                 for metadata in e["metadata"]:
                     assert metadata==rcd.avatar_binding(image)
@@ -295,7 +309,10 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             if op in (0,1):objects.add("finite_non_sleeping_pre_emission_timer")
             if op==2:objects.add("bounded_initialized_shadow_tree")
             if op==3:objects.add("initialized_or_null_hood_child_unsigned_timers")
-        fp=(kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        if kind=="renderer-virtual":
+            if op<5:objects.add("initialized_renderer_marker_flags_0_1_32_33")
+            objects.add("bounded_inline_clothing_non_sleeping_no_particle_emission")
+        fp=(kind=="renderer-virtual" and op in (3,4)) or (kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=True,
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
