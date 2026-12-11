@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 134 verified; catalogs 135–136 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 136 verified; catalog 137 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,30 +8,52 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `7dfc21605fad36efb918187ae8956db6ea868b0c` |
-| Catalog run | [48817744806](https://github.com/pandorasboy/something_not_interesting/actions/runs/48817744806), workflow run #134 |
-| Semantic regression | [48817744812](https://github.com/pandorasboy/something_not_interesting/actions/runs/48817744812), passed |
-| Catalog artifact | `16542290214`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `ada725bd90eb91b34b03551c7fae7f0c412f5f88743d621470716fbdec418859` (independently rehashed and CRC checked) |
-| Catalog artifact expiry | 2027-01-10 16:01:34 UTC |
+| Verified catalog/code commit | `4d1d2c6a45c44f349c33f0623bee7e8183197006` |
+| Catalog run | [48824036339](https://github.com/pandorasboy/something_not_interesting/actions/runs/48824036339), workflow run #136 |
+| Semantic regression | [48824036469](https://github.com/pandorasboy/something_not_interesting/actions/runs/48824036469), passed |
+| Catalog artifact | `16544917879`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `34f96a3231121f09529b9d2178d50230f09b85778a57ff87eded651ca7ac7290` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-10 16:34:36 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 135 run 48823155826 and catalog 136 run 48824036339 (eight further independently verified semantic roots); latest integration `4d1d2c6a45c44f349c33f0623bee7e8183197006`. |
+| Pending integration or verification | Catalog 137 run 48830337764, integration `463885859e7562198ac1d6ad8dee940b0db7a2cb` (six further independently verified semantic roots). |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,651 (49.15%) |
-| Remaining defined dynamic starts | 24,469 |
+| Modeled defined dynamic starts | 23,659 (49.17%) |
+| Remaining defined dynamic starts | 24,461 |
 | Machine models (including terminal) | 17,058 (17,039 nonterminal, 19 terminal) |
-| Semantic models | 13,823 |
-| Other/non-library named semantic models | 7,741 |
+| Semantic models | 13,831 |
+| Other/non-library named semantic models | 7,749 |
 | Compiled native machine-oracle cases | 34,710 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 1,942 / 1,780 / 162 |
 
-The catalog contains 57,572 native text entries and 23,662 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,670 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
-### Catalog 134 and completed bounded renderer queue / emitter lifecycle follow-up
+### Catalog 136 and particle follow / ownership follow-up
+
+Catalogs 135 and 136 passed. Catalog 135 run 48823155826, artifact 16544324831 reported ZIP SHA-256 `a40b3f813655d0a4f1356aacd0bfa3dbebfb4dbea47e0d0f84d356d90bcb5cdd`, superseded by 136. Catalog 136 run 48824036339 at 4d1d2c6a45c44f349c33f0623bee7e8183197006, regression 48824036469 passed, artifact 16544917879 ZIP SHA-256 `34f96a3231121f09529b9d2178d50230f09b85778a57ff87eded651ca7ac7290`, expires 2027-01-10 16:34:36 UTC. Independently downloaded/rehashed, CRC checked and distinct defined-symbol inventory counted: **23,659 / 48,120 (49.17%)**, 24,461 remaining, 17,058 machine (17,039 returning, 19 terminal), 13,831 semantic, 7,749 other named semantic, 34,710 compiled machine cases, 219 actual immutable-data-backed machine models, 23,670 unique modeled entries including outside denominator.
+
+| Independent batch | Code commit | Native/compiled run | Regression | Artifact | New roots / comparisons |
+|---|---|---|---|---|---|
+| Particle follow capture constructors | 999b93dc0082b3ba291ccb8ec500f2dd4c6168b9 | 48828993774 | 48828993596 | 16545144502 | 3 semantic / 96 |
+| Concrete follow callback dispatch | 9c3dae111520b713376dbf0c7f1e41db5288ff89 | 48829528925 | 48829528811 | 16546692175 | 1 semantic / 32 |
+| Particle ownership nonterminal destruction | 3268a456aec7ce5447e91e217dffbb7ae00c7675 | 48829912768 | 48829912656 | 16547407123 | 2 semantic / 64 |
+
+All three native/compiled workflows and regressions passed, no rejected roots. ZIP hashes/CRC, 32 unique seeds per root, exact original words/body digests against pinned inspection 16542117684, and disjoint unmodeled defined starts against catalog 136 independently verified. **Six new bounded/conditional semantic roots, 192 comparisons, zero new machine lifts or FDE-only root credit.**
+
+- Particle follow ZIP `7276feb9c2537d7a63a17049877ae9b0df80d5647de553c48d2c79afdd9b8ae8`, evidence `11a0d6d7a07aaf4af497fb5a37b2dde87214a2d1cd48b23f369df4619db7f6fe`, fixtures `3732668d42bd88375c08c823adad34018c53426981000e7c0b15f27e6e096c27`, verdict `80669a7b640f11dac8426d49068884f6366af07a1d3549c97a38c191bc87e146`. 0xfb80c8 FollowPlayerPunchingFunc, 0xfb8158 FollowPlayerFunc, 0xfb81dc FollowOwnerFunc. Original new wrapper 0x1778ac4 and exact PLT malloc argument 40/32/32, fresh disjoint allocated block response, actual captured avatar id +0x2500, signed flip from +0x1c7e, scale +0x223c, position +0x1c48, argument vector and punching target +0x1dec. Raw bit copies including signed zero and nonfinite patterns, full untouched byte comparisons. Original ADRP/ADD code-pointer construction, validated exact nonoverlapping FDE extents; 96 synthetic successful malloc responses, no invocation or manager/lifetime claim. Manager/invoker disassemblies retained in ZIP:
+  - Punching manager 0xfbac88 size 200 SHA `35490ab2c18d1f4ad513a15fa9002db572c971272029a8a760397adcf332d882`, invoker 0xfbac2c size 92 SHA `f7222f686f5d06f4caf40f5cd3333353b0b4c5ccb91262a64978de8b2f0ccf97`.
+  - Player manager 0xfbad9c size 184 SHA `8956f67a2d73f2ec56ed6d05018094ec6461a95d9fcf9ad916344d0e698b7b4c`, invoker 0xfbad50 size 76 SHA `154c6deaa5f087d9f0cf0d6fc03cc473e99f9deb1b1dc2e38d1195d49604a03c`.
+  - Owner manager 0xfbaeb8 size 184 SHA `43a114d78a3d2fe0500e858c56660d10b9865a8e1ff983c28f800c3927409a52`, invoker 0xfbae54 size 100 SHA `08402e245bec61b9ac7980d657e1573d7d1bd2bdcaab7820068edf8eb370bede`.
+- Dispatch ZIP `6a624cfdc168fd0820a2e848694b24955267c0d8937a6a9fae0ff89e5811cfdf`, evidence `9ed1e4201de45d16ba096f75c7b6c54d0fef644481f2b591da37b7e04005efd0`, fixtures `6b31f87178a5f3c07f322fd0bd1db2a49bfd16274413a76da59dcb5bc8c35d1b`, verdict `4089492d6b665827ba9fc258f295289381c98bf4170ba145741caab2c4e91349`. 0xbadf94 UpdateEmitterVars, 32 cases, 12 exact tail invocations via BR 0xbadfec to the three FDE-only constructor-proven invokers. Invalid index/type/id bypasses, owner ID zero/equal/different guard; writes id, scale, position, offset, signed flip converted to float and optional punch target. Original read/write/edge checks and complete 32-slot pool comparisons; compiled affected 144-byte vars and invocation indicator. No arbitrary callable, bad_function_call, allocator or emission. The three invokers are closure-only, not defined-root credit.
+- Ownership ZIP `d15c67eed23d01968a63cbbef54b79ae4321eaa04b06f38f630a7b7f4643879b`, evidence `8d8edc557d6a745bec0f9ee774c3faf8f57f0fdd11a377fc37af218807f8e390`, fixtures `484f6129cd4f430727761d3862b3e95ef4c67eede04d8a673e7ae3c9620f5cb6`, verdict `550012b323510c238fa880e64f48d5ba582d0cb362778620070c8eeaa8cc65a9`. 0xf1bb10 ParticleSettings destructor (468 bytes SHA `f538ab44f1845ccbde3a91f0b9caad24d0b1175e6d3c2b059e1a3f935783e9ce`), 0xf1bce4 ParticleEmitter destructor (52 bytes SHA `ff6687588018d49fa6226f4de9595b04190e87ed02a5fccb71750f0493354b4b`). Two initialized shared_ptr vectors at +0x1a8 then +0x190, zero to three entries each, null/aliased control blocks with surviving strong owners, exact pthread_create GOT 0x1dfad80 uninvoked zero/nonzero selector and atomic/nonatomic decrements. Emitter optional array at +0xf8 relinquished and cleared, settings subobject +0xa0. Exact original delete[]/delete local wrappers, 56 +77 ordered synthetic free events, no access after release. Native full memory and compiled count/order/pointer effects. No terminal control disposal, live allocator or arbitrary virtual destructor execution. Existing delete wrappers not counted again.
+- Consolidation commit `463885859e7562198ac1d6ad8dee940b0db7a2cb`, catalog 137 run 48830337764, regression 48830337863 both in progress last observed. Three pinned batches replayed in the aggregate, with explicit conditional allocation/particle ownership labels and FDE invoker provenance. Projected **23,665 / 48,120 (49.18%)**, 24,455 remaining, 17,058 machine, 13,837 semantic, 34,710 machine cases. Keep 136 official until 137 succeeds and the artifact is downloaded/rehashed/CRC checked and distinct inventory reconciled.
+
+Next actionable work: exact manager operation lifecycle (FDE-only, no independent defined-start credit) from 16545144502. All three manager bodies switch on unsigned op <=3 via immutable signed-relative four-entry tables at 0x180d39c/0x180d3ac/0x180d3bc, BR 0xfbacb8/0xfbadcc/0xfbaee8. Verify every exact table entry and local instruction extent; op0 stores typeinfo addresses 0x1d2f3a8/0x1d2f3b8/0x1d2f3c8, op1 copies stored pointer, op2 original new wrapper malloc(40/32/32) and exact capture clone, op3 original delete/free if nonnull. Establish exact RTTI provenance of typeinfo addresses before op0, no guessed indirect edges. Then use a real defined caller with manager copy/destruction and prove ordered lifetime, e.g. a ParticleSettings callable owner, before awarding further defined-root credit. Recover predicate concrete targets for 0xbadf10 and 0xbae000 via direct caller/constructor evidence, no arbitrary synthetic predicate; recover ParticleV2 destructor 0xfbb394 with exact GOT 0x1dffd58 vtable identity and original base destructor, then ParticleSystem destructor 0xbaab64 with bounded array cookies and actual reverse element destructors. Both still unmodeled. For actual AddEmitter initialization, inspect full exact 0xf1bd18 extent and bounded reachable branches; 0xbada64/0xbadba0/0xbadc68 select first inactive or lowest signed priority below 9999, but don't grant full initialization credit to saturated-pool rejection alone. Other outstanding work: tile unregister signal effects, remaining ownership list callers. Preserve all previous evidence and no unrelated QoL changes.
+
+### Historical catalog 134 and completed bounded renderer queue / emitter lifecycle follow-up
 
 Catalogs 133 and 134 passed. Catalog 133 run 48816091041 at 44d270bb283ef64e9165e3d5babe1b2d523cadbd, artifact 16540179583 reported SHA-256 `2454bef1be33698d3c361e688325e5932750e8e86f60c398b0960eefa72194b3`, superseded by catalog 134. Catalog 134 run 48817744806 at 7dfc21605fad36efb918187ae8956db6ea868b0c, regression 48817744812 passed; artifact 16542290214 ZIP SHA-256 `ada725bd90eb91b34b03551c7fae7f0c412f5f88743d621470716fbdec418859`, expires 2027-01-10 16:01:34 UTC. Independently downloaded, rehashed, CRC checked and reconciled 48,120 distinct defined dynamic starts; **23,651 modeled (49.15%)**, 24,469 remaining, 17,058 machine (17,039 nonterminal +19 terminal), 13,823 semantic, 7,741 other named semantic, 34,710 compiled machine cases, 219 actual immutable-data-backed machine models, 23,662 unique modeled entries including outside denominator. Inventory diff versus 132 confirms exactly the five entity and three MysticalState roots, no lost roots.
 
