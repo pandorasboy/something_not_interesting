@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `ed21acee7b09f79fac6179a76ba85496d1361f36836166068ab8da464aeac84d` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-10 08:22:15 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Three FP/virtual clock extension roots / 96 native/compiled comparisons verified; catalog integration pending. Memory-selector machine batch first run 48751766308 failed due adapter literal escaping; corrected 6f8f94f8d4ac67b4932e068b0e9d7c03c045d9c6, retry 48751834561 passed, one machine root / 60 cases. Catalog consolidation gates committed; projected 23,448 / 48,120 (48.73%), not yet verified. Catalog 111 run 48753035138 pending on 4c75899b911d350d52488be6a67052044cf0f61d. Follow-up inspection succeeded; ten additional clock-family candidates implemented, native verification pending. |
+| Pending integration or verification | Three FP/virtual clock extension roots / 96 native/compiled comparisons verified; catalog integration pending. Memory-selector machine batch first run 48751766308 failed due adapter literal escaping; corrected 6f8f94f8d4ac67b4932e068b0e9d7c03c045d9c6, retry 48751834561 passed, one machine root / 60 cases. Catalog consolidation gates committed; projected 23,448 / 48,120 (48.73%), not yet verified. Catalog 111 run 48753035138 pending on 4c75899b911d350d52488be6a67052044cf0f61d. Follow-up inspection succeeded; ten additional clock-family candidates implemented in 267863e1bdde1a555c2ad082c2a5359eccecac57; native run 48753357344 and regression 48753357168 pending. |
 
 | Measure | Verified count |
 |---|---:|
@@ -50,7 +50,7 @@ Four inspected clock-state roots remain deferred: `0xa30690` ProfileManagerCompo
 
 Memory-selector switch native run [48751834561](https://github.com/pandorasboy/something_not_interesting/actions/runs/48751834561) passed on `6f8f94f8d4ac67b4932e068b0e9d7c03c045d9c6`. Regression 48751834386 passed. Artifact 16504390524 SHA-256 `cb0a97fa7bf71f737178a595d7d03ada7422284755786524d34fb280ff11badc`, independently rehashed and CRC checked. One new machine root `0xd5fadc` GetPickupBoxFrameFromItemInfo, 29 in-range selectors + one out-of-range case at two image/object biases, 60 compiled/native comparisons. Exact incoming x0+4 selector, unsigned bound, immutable table and target/default CFG. Other 380 candidates structurally rejected; no credit. Prior syntax failure 48751766308 superseded. Fixture hash `4d3a68e245af26f27bdf216e3a93ec46bee8777e9bb9a0f912b45fc4a531348c`. Catalog gate pins the artifact, re-decodes the original words and validates all initial selector overlays and full read/trace evidence. Clock gate independently replays all 96 cases and all eleven relocation-bound vtables. Pending aggregate: 17,030 machine lifts, 13,648 named semantics, 23,448 unique defined dynamic starts. No double-counting of dependency roots.
 
-Follow-up inspection run 48752290498 succeeded, artifact 16503394657 ZIP SHA-256 `0e55b577dab65531d21075214ef2cf5de6fcdedee70f3a54cc62b74296c2b086`, independently rehashed and CRC checked. 24 fresh roots and 20 first-level/local dependency bodies, inspection only. Ten new clock-family candidates: four leg reset/respawn methods, preallocated AnimatedHood reset, four MasterMagic punch-end implementations (including two distinct secondary-this thunks), and TimeGetAsSecondsSinceMidnight. Pending 320 native/compiled cases. Bounded valid disjoint vectors, empty path, preallocated hood child only, full canaries and exact clock closure. No new credit until verification.
+Follow-up inspection run 48752290498 succeeded, artifact 16503394657 ZIP SHA-256 `0e55b577dab65531d21075214ef2cf5de6fcdedee70f3a54cc62b74296c2b086`, independently rehashed and CRC checked. 24 fresh roots and 20 first-level/local dependency bodies, inspection only. Ten new clock-family candidates: four leg reset/respawn methods, preallocated AnimatedHood reset, four MasterMagic punch-end implementations (including two distinct secondary-this thunks), and TimeGetAsSecondsSinceMidnight. Native run [48753357344](https://github.com/pandorasboy/something_not_interesting/actions/runs/48753357344), regression 48753357168, pending 320 native/compiled cases. Bounded valid disjoint vectors, empty path, preallocated hood child only, full canaries and exact clock closure. No new credit until verification.
 
 Next machine priority: 205 single-indirect-call candidates; prove exact primary-vtable provenance and local call closure rather than arbitrary target overlays. Use existing structural rejection diagnostics before retrying the 380 switch candidates. Preserve all prior rejection records.
 
@@ -72,7 +72,7 @@ Run [48609734518](https://github.com/pandorasboy/something_not_interesting/actio
 
 | Priority | Target | Next action |
 |---|---|---|
-| Shared clock closure | 24 integrated follow-up roots; three verified pending promotion; four deferred | Check consolidated catalog; inspect follow-up artifact and reconstruct additional shared clock roots. |
+| Shared clock closure | 24 integrated follow-up roots; three verified pending promotion; four deferred | Check catalog 111 and clock-family native run; integrate only passing independent roots. Inspect remaining shared renderer closures and the four deferred dependencies. |
 | Game-specific methods | 21 of the original 29 remain unmodeled | Inspect full local dependencies and exact conditional paths; preserve 15 rejected matrix roots. |
 | Containers | Remaining deque fixtures | 24 correlated range roots and 21 deque semantics integrated. |
 | Indirect dispatch and instruction extensions | Inherited primary-vtable provenance, memory-derived selectors, and remaining small instruction extensions | Prove selectors, targets and defaults from the current inventory before replay. |
@@ -93,7 +93,7 @@ git switch decomp-4.03
 git pull --ff-only origin decomp-4.03
 git rev-parse HEAD
 gh auth status
-gh run view 48738326495 --repo pandorasboy/something_not_interesting
+gh run view 48753035138 --repo pandorasboy/something_not_interesting
 ```
 
 If the working tree has changes or a divergence, preserve them and reconcile rather than discarding or force-pulling. A local authorized ELF is optional for reading documentation and writing code, but required for local native verification. Set its path yourself; do not put the URL or credentials into the repository. Example POSIX shell setup (replace the path):
