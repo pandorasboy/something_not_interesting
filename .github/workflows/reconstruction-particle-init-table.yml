@@ -1,0 +1,39 @@
+name: Exact emitter initialization switch inspection
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/particle_init_table.py'
+      - '.github/workflows/reconstruction-particle-init-table.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  particle-init-table:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Inspect exact immutable switch table
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/particle_init_table.py --elf "$RUNNER_TEMP/libgrowtopia.so" --out "$RUNNER_TEMP/particle-init-table"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-particle-init-table
+          path: ${{ runner.temp }}/particle-init-table/
+          if-no-files-found: ignore
+          retention-days: 30
