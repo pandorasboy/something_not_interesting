@@ -28,8 +28,13 @@ import scrollbar_getters as sb
 import renderer_cached_state as rcs
 import short_fp as sf
 import scarf_cape as sc
+import renderer_clock_dependencies as rcd
 
 PINS={
+ "renderer-clock-dependencies":(rcd,"RendererClockDependenciesModel::",5,
+    "35615763d32cdf1b6dff1aa619fd962025d2555b85508c9035a6f4671193d950",
+    "77ea910a82ed81768d7bd48385acc9e5e29a2d9f8abf2e3c47c93240570a75d4",
+    "605bbe80be9b459135b206959d4ff02083570d802fe9af446e12e2a45aa1e0e2"),
  "scarf-cape":(sc,"ScarfCapeModel::",4,
     "5112bd61c5de674716660271e48c9d4c6392906a2872088be0a56d4c73a5ce37",
     "6a434068e4c199ed13f7a57199d5dcc4aae3f4fb9a5308b9e8c3e276eae32222",
@@ -178,6 +183,10 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 assert bind["kind"]=="defined_plt"
                 objects.add("defined_PLT:"+bind["symbol"])
             if e.get("immutable") and not (kind=="short-fp" and op==0):uses_immutable=True
+            if kind=="renderer-clock-dependencies":
+                for metadata in e["metadata"]:
+                    assert metadata==rcd.avatar_binding(image)
+                    objects.add("synthetic_initialized_avatar_renderer_pointer:"+hex(metadata["target_va"]))
             if kind=="short-fp" and op==0:
                 assert e["code_literal"]["classification"]=="exact_executed_root_literal"
                 assert e["code_literal"]["site"] in e["trace"] and e["code_literal"]["va"] not in e["trace"]
@@ -281,7 +290,12 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             objects.add("valid_disjoint_preallocated_vector_capacity")
             if op in (0,2):objects.add("initialized_renderer_marker_flags_0_1_32_33_and_bounded_tree")
             if op==2:objects.add("blocked_pauldron_branch_only")
-        fp=(kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        if kind=="renderer-clock-dependencies":
+            if op in (0,2):objects.add("initialized_renderer_marker_flags_0_1_32_33")
+            if op in (0,1):objects.add("finite_non_sleeping_pre_emission_timer")
+            if op==2:objects.add("bounded_initialized_shadow_tree")
+            if op==3:objects.add("initialized_or_null_hood_child_unsigned_timers")
+        fp=(kind=="renderer-clock-dependencies" and op in (0,1,2)) or (kind=="scarf-cape") or (kind=="short-fp") or (kind=="renderer-cached-state" and op in (1,3)) or (kind=="scrollbar-getters" and op==1) or (kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=cases,game_state_local_closure=True,
                        conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
