@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 116). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 117). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,29 +8,29 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `5eea94a1b5853561d9fb6bd36c2094e2e905729b` |
-| Catalog run | [48762669480](https://github.com/pandorasboy/something_not_interesting/actions/runs/48762669480), workflow run #116 |
-| Semantic regression | [48762669557](https://github.com/pandorasboy/something_not_interesting/actions/runs/48762669557), passed. |
-| Catalog artifact | `16511664231`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `9307625f59f4058ddfb744fbb3d023bf5b91c38c369e8c95520905703d7b2fee` (connector archive independently rehashed; workflow succeeded) |
-| Catalog artifact expiry | 2027-01-10 10:33:15 UTC |
+| Verified catalog/code commit | `c335816bbbdbc2c9bc70b1ce00394dadfba08c48` |
+| Catalog run | [48764827623](https://github.com/pandorasboy/something_not_interesting/actions/runs/48764827623), workflow run #117 |
+| Semantic regression | [48764827663](https://github.com/pandorasboy/something_not_interesting/actions/runs/48764827663), passed. |
+| Catalog artifact | `16512193288`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `ccef960d6988ea0298c82b1d1d3d83e286326c1d839adf30634fc9b27f03ecc0` (connector archive independently rehashed; workflow succeeded) |
+| Catalog artifact expiry | 2027-01-10 10:45:05 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 116 verified and integrates ten game mutation/storage roots / 320 cases. Eleven independently verified respawn and JSON index roots / 352 cases pending promotion in catalog 117 [48764827623](https://github.com/pandorasboy/something_not_interesting/actions/runs/48764827623) on `c335816bbbdbc2c9bc70b1ce00394dadfba08c48`; regression 48764827663 in progress. Projected 23,495 / 48,120 (48.83%), 17,033 machine, 13,692 semantic models. |
+| Pending integration or verification | Catalog 117 and regression 48764827663 passed; eleven previous named roots integrated. Three independently verified conditional renderer-child machine roots / 18 native/compiled comparisons pending consolidation; projected 23,498 / 48,120 (48.83%), 17,036 machine, 13,692 semantic, 34,136 compiled machine cases. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,484 (48.80%) |
-| Remaining defined dynamic starts | 24,636 |
+| Modeled defined dynamic starts | 23,495 (48.83%) |
+| Remaining defined dynamic starts | 24,625 |
 | Machine lifts | 17,033 |
-| Semantic models | 13,681 |
-| Other/non-library named semantic models | 7,602 |
+| Semantic models | 13,692 |
+| Other/non-library named semantic models | 7,613 |
 | Compiled native machine-oracle cases | 34,118 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 1,937 / 1,775 / 162 |
-| Unmodeled dependency/type / complex CFG / small extension routes | 22,141 / 1,765 / 730 |
+| Unmodeled dependency/type / complex CFG / small extension routes | 22,133 / 1,764 / 728 |
 
-The catalog contains 57,572 native text entries and 23,495 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,506 unique modeled entries when counting entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
 ### Latest exact game-method evidence and reconstruction
 
@@ -71,13 +71,23 @@ Consolidation pins both new artifacts, independently replays all 320 native fixt
 
 ### Callback-free respawn and initialized JSON index
 
-Catalog 115 succeeded on cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f, artifact 16511039399 ZIP SHA-256 `d68683b7ae35682a34d1b02416b11ea096541b3b66441254923f842c52460808`, independently rehashed and CRC checked. 23,474/48,120, 23,485 total entries, 17,033 machine, 13,671 semantic, 7,593 other named, 34,118 compiled machine cases. Catalog 114 export error superseded. Catalog 116 succeeded on 5eea94a1b5853561d9fb6bd36c2094e2e905729b; artifact 16511664231 SHA-256 `9307625f59f4058ddfb744fbb3d023bf5b91c38c369e8c95520905703d7b2fee`, independently rehashed/CRC checked. 23,484/48,120, 23,495 total entries, 17,033 machine, 13,681 semantic, 7,602 other named. Host regression 48762669557 passed. Catalog 117 pending for eleven new roots.
+Catalog 115 succeeded on cd7c5ebc42e4bcd1896d1f3af02e97c49fa99a8f, artifact 16511039399 ZIP SHA-256 `d68683b7ae35682a34d1b02416b11ea096541b3b66441254923f842c52460808`, independently rehashed and CRC checked. 23,474/48,120, 23,485 total entries, 17,033 machine, 13,671 semantic, 7,593 other named, 34,118 compiled machine cases. Catalog 114 export error superseded. Catalog 116 succeeded on 5eea94a1b5853561d9fb6bd36c2094e2e905729b; artifact 16511664231 SHA-256 `9307625f59f4058ddfb744fbb3d023bf5b91c38c369e8c95520905703d7b2fee`, independently rehashed/CRC checked. 23,484/48,120, 23,495 total entries, 17,033 machine, 13,681 semantic, 7,602 other named. Host regression 48762669557 passed. Catalog 117 succeeded and integrated all eleven roots.
 
 Game-respawn run 48763788647 and regression 48763788417 passed on a69e711977802d0633956611adf5a1527799333d. Artifact 16512100514 SHA-256 `62dd4d31c2bab1a0914b91ad78b2a0c5f34ec86baccf091e61f142eb6ad3f0f4`, independently rehashed/CRC checked; evidence `062a990e62a740683d27c2f86f63df2bb0cdfe34106472c9cd74bd33da21f377`, fixtures `9786a2c7611882672835c1b3b4f58f82642485ebf7f525f2a917fc61e3d930d1`, compiled verdict `50e5b9bd4d4e072dffbcda9960db6c3361935ff494605faacb543711aea9227f`. Five named roots 0xe26324, 0xe27974, 0xb58ed0, 0xdd6d18, 0xd987dc; 160 comparisons, no rejects. Conditional no linked avatar, empty particles and nonpositive effect IDs; exact cached matching single-node punch and initialized guard; original timer relocation identity proven with bounded synthetic initialized writable values. No live process or complete method equivalence claim.
 
 JSON target inspection run 48763951304 and regression 48763951180 passed on 5708f31aaf8456ca7a1bbe1b555775061d131ab4. Artifact 16511274199 SHA-256 `ec3a812fd2148b61cdc3779766cca3fd089c7cc985ec550b930d9162ff409200`, independently rehashed/CRC checked; four target bodies and four first-level dependencies, including map find and static initialization. No inspection credit.
 
 JSON index run 48764427631 and regression 48764427672 passed on fd48327c4277f8d6090e63f9c2bf1312171935e3. Artifact 16512086226 SHA-256 `9daa305cc72c42f3dfbf10be37b12e3cc964b31dabe1d0e06888203eec9ff0c6`, independently rehashed/CRC checked; evidence `764f2d6669679768460699f73edb5574c4d84cb06554f139afc14e6561232992`, fixtures `4b820c53e45437881cebf19c1b242c5b1152f3afdab3af1e6753aadd34caa05c`, compiled verdict `f4d9b32bedeb3a108c443bb608f230488296b4b0fc11fcd718b2924b945e929c`. Six roots 0xf1410c, 0xf14184, 0xf14298, 0xf141fc, 0xf13ef8, 0xf13f18, 192 comparisons, no rejects. Exact valid arrays, empty object trees, already initialized static fallback guard, and primary vtable relocations and RTTI chains for JsonArray/JsonObject/JsonString. Nonempty object lookup reaches imported memcmp, and static initialization requires constructor and registration paths: no machine promotion, no arbitrary callbacks or import replacement. Two previously indirect-call candidates are now semantic-only verified; after promotion 200 remain in that original cohort. Independent consolidation pins 352 new cases with conditional metadata, no dependency credit. Next machine priority: actual closed local indirect targets, or exact verified guarded CFG extension, not guessed import targets. Remaining renderer paths requiring allocation/virtual callbacks remain deferred.
+
+### Exact guarded renderer-child machine dispatch
+
+Catalog 117 run 48764827623 and regression 48764827663 succeeded on c335816bbbdbc2c9bc70b1ce00394dadfba08c48. Artifact 16512193288 ZIP SHA-256 `ccef960d6988ea0298c82b1d1d3d83e286326c1d839adf30634fc9b27f03ecc0` independently rehashed/CRC checked. 23,495/48,120, 23,506 total modeled entries, 17,033 machine, 13,692 semantics, 7,613 other named, 34,118 compiled machine comparisons. 728 remaining small instruction extension candidates.
+
+Child dispatch inspection run 48768638085 and regression 48768638015 succeeded on 5bedcde452ba3ce38a63502c60cb718c8489cea4. Artifact 16514260651 ZIP SHA-256 `b29c37caf76fcb82062f548669e2540252de37c4315bbcb9840c683014b2fdcf`, independently rehashed/CRC checked. 32 target bodies, 29 first-level local dependencies, six exact primary tables, two missing owners (MysticTonfaRenderObject::PunchImpl and ubiservices::EventInfoBase). No inspection credit. Original DalsPhasers constructor 0x1080398 establishes child offset 0x258 via six original instructions and exact GOT relocation at 0x1df8400; concrete DalsPhasersRenderObject::Punch table and RTTI single inheritance to TransformItemsPunchImpl, slot 56 target 0x108260c. Constructor and allocator not executed.
+
+Native machine run 48769307268 succeeded on 56c77f9339b107d221f91c2229ae1dbc8e98b3c9, regression 48769307195 pending at gate submission. Artifact 16514936488 ZIP SHA-256 `d34c7407d9c60c18fc276b6b0cb8eeb5a8d0b568f1c7850cc893fbf8840d08c3` independently rehashed/CRC checked. Three roots 0x1081b08, 0x1081b5c (eight cases each, matching/nonmatching/flagged/null at both image biases), 0x108be60 (two exact initialized concrete receiver cases); 18 direct native/compiled comparisons, full GPR/vector/FP flags, exact read/write sets and control flow, no rejection. Existing leaf 0x108260c is closure-only and not counted again. Coverage `9e8af4d89de3a3eff5279f8a30f8c3eec2f017cc92aa09b793afd1fb57b35e2f`, manifest `c7873f8e55763f14cf67bc768f64f9204ee0370dde7ee9fb1ebcd3b477eb57df`, closure `3e7229168a323e7d983fac1c03a996130719b46ba68369ebc7b3fbbb760d7218`, oracle `2ff295ff6599482cba290a1871bf615672f31838bdcb6d2e1b9ee6cd2dde7c36`, evidence `414328feb330d5df75ae8e1584c76e089144215323732978560372e6279b4917`, fixtures `20a142d108ce6be58df07d0b49251cf68cc873505fd86f19cd1aed4d4b12aa28`, compiled verdict `28ddf3d4dccc523a2801bf7d99fa61404e60134994269af81767d2106d6d7ebe`. Catalog gate re-derives constructor/RTTI/slot/CFG, replays all eighteen fixtures, preserves exact counts and distinct guarded classification. Pending aggregate; projected 23,498/48,120, 17,036 machine lifts and 34,136 machine comparisons.
+
+Next priority: MysticTonfa::LoadAvroPunchType at 0x1118d14; constructor config 0x1117240 has concrete vptr GOT assignments at 0x1dfcca8, 0x1dfb670, 0x1dfe3b8, 0x1e00a38, 0x1df99c0 for offset 0x240. Resolve concrete table identities and exact slot 32, not missing abstract base table. EventInfoBaseProxy::getTimeStamp 0x1499e98: derived EventInfoGameSuspendedStart table slot 24 -> 0x14a6fac and inspect closure/RTTI; abstract base table absent, do not fabricate. ScrollBar 0xa296a8: concrete HorizontalScrollBarComponent slot 32 -> 0xa38bec, verify parent OnAdded pointer assignment before promotion. Reuse artifact 16514260651. 197 original single-indirect-call candidates remain after promotion of these three. No retries of unchanged rejected patterns.
 
 ### Verified batch since catalog 86
 

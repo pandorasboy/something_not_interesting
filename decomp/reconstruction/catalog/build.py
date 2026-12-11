@@ -323,7 +323,7 @@ def verify_indirect(data,indirect,text,native,image_base):
     assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
     return {row["va"]+image_base:row for row in roots},report
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None,bulk_scheduled_switch=None,scheduled_semantics=None,tile_queries=None,clothing_queries=None,angle_normalize=None,integer_normalize_copy=None,bulk_recovery=None,bulk_recovery_retry=None,bulk_facade_deque=None,bulk_last_facade=None,deque_subtract=None,avatar_pose=None,bulk_range=None,bulk_iterator_range=None,bulk_pose_more=None,bulk_pose_tile=None,bulk_linear_fit=None,tile_coordinate=None,bulk_ui_query=None,bulk_display_object=None,bulk_world_count=None,bulk_remaining_query=None,bulk_hud_object=None,bulk_expanded_graph=None,bulk_reachable_cfg=None,primitive_models=None,leaf_family=None,scalar_contracts=None,image_references=None,relational_queries=None,bulk_recursive=None,forwarding_contracts=None,direct_forwarding=None,framed_delegation=None,bulk_memory=None,ordered_delegation=None,bounded_geometry=None,bounded_bytes=None,transform_matrix=None,transform_normalize=None,matrix_closure=None,game_state=None,clock_state=None,clock_extension=None,bulk_memory_selector_switch=None,clock_family=None,renderer_state=None,renderer_extended=None,bulk_nested_primary=None,game_mutations=None,game_storage=None,game_respawn=None,json_index=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None,bulk_scheduled_switch=None,scheduled_semantics=None,tile_queries=None,clothing_queries=None,angle_normalize=None,integer_normalize_copy=None,bulk_recovery=None,bulk_recovery_retry=None,bulk_facade_deque=None,bulk_last_facade=None,deque_subtract=None,avatar_pose=None,bulk_range=None,bulk_iterator_range=None,bulk_pose_more=None,bulk_pose_tile=None,bulk_linear_fit=None,tile_coordinate=None,bulk_ui_query=None,bulk_display_object=None,bulk_world_count=None,bulk_remaining_query=None,bulk_hud_object=None,bulk_expanded_graph=None,bulk_reachable_cfg=None,primitive_models=None,leaf_family=None,scalar_contracts=None,image_references=None,relational_queries=None,bulk_recursive=None,forwarding_contracts=None,direct_forwarding=None,framed_delegation=None,bulk_memory=None,ordered_delegation=None,bounded_geometry=None,bounded_bytes=None,transform_matrix=None,transform_normalize=None,matrix_closure=None,game_state=None,clock_state=None,clock_extension=None,bulk_memory_selector_switch=None,clock_family=None,renderer_state=None,renderer_extended=None,bulk_nested_primary=None,game_mutations=None,game_storage=None,game_respawn=None,json_index=None,bulk_renderer_child=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -1042,6 +1042,22 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             bulk_new_reads[a]=v["read_counts"][va]
             bulk_object_names[a]=[row["nested_receiver"]["expected_concrete_owner"]]
         bulk_closed_seen.update(v["roots"]);bulk_closed_closure.update(v["closure"])
+    bulk_renderer_child_rows=set();bulk_renderer_child_cases={}
+    if bulk_renderer_child is not None:
+        from verify_renderer_child import verify as verify_renderer_child
+        v=verify_renderer_child(data,text,symbols,bulk_renderer_child,bulk_closed_seen)
+        for va,row in v["roots"].items():
+            a=va+IMAGE_BASE
+            assert a in native and native[a]["defined_symbol"]=="1" and a not in machine_rows
+            assert a in boundaries and int(boundaries[a]["max_alias_size"])==row["size"]
+            assert all(t+IMAGE_BASE in machine_rows for t in row["targets"])
+            bulk_closed_rows[a]=row;machine_rows[a]=row
+            bulk_closed_local[a]=False;bulk_closed_fp[a]=False
+            bulk_renderer_child_rows.add(a);bulk_renderer_child_cases[a]=v["cases"][va]
+            bulk_virtual_rows[a]=dict(address_point=row["virtual_binding"]["address_point"],sites=1)
+            bulk_new_reads[a]=v["read_counts"][va]
+            bulk_object_names[a]=[row["nested_receiver"]["expected_concrete_owner"]]
+        bulk_closed_seen.update(v["roots"]);bulk_closed_closure.update(v["closure"])
     bulk_closed_report={"considered":len(bulk_closed_seen),"closure_functions":len(bulk_closed_closure),
         "extended_considered":bulk_extended_considered,"extended_accepted":bulk_extended_accepted,
         "simd_considered":bulk_simd_considered,"simd_accepted":bulk_simd_accepted,
@@ -1053,6 +1069,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     leaf_both_cases=sum(x==2 for x in oracle.values())
     oracle.update({a:2 for a in set(call_rows)|set(virtual_rows)|set(indirect_rows)|set(bulk_fp_rows)|set(bulk_closed_rows)})
     oracle.update(bulk_switch_cases)
+    oracle.update(bulk_renderer_child_cases)
     prefixes.update({a:0 for a in set(call_rows)|set(virtual_rows)|set(indirect_rows)|set(bulk_fp_rows)|set(bulk_closed_rows)})
     sem_records=disk_tsv(semantic)
     broad_semantic_rows={}
@@ -1890,7 +1907,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             "range_candidate_path":f"range-recovery/{k[:-3]}/{k}/candidate.c" if range_status=="candidate_c_exported" else "",
             "control_status":control_status,
             "control_candidate_path":f"functions/{k[:-3]}/{k}/candidate.c" if control_status in ("candidate_c_exported","verified_target_set_c_candidate") else "",
-            "machine_lift":("bulk_closed_switch_table" if a in bulk_switch_rows else "bulk_closed_nested_primary_vtable" if a in bulk_nested_primary_rows else "bulk_closed_primary_vtable" if a in bulk_virtual_rows else "bulk_closed_object_binding" if a in bulk_object_names else "bulk_closed_tree" if a in bulk_tree_rows else "bulk_closed_global_binding" if a in bulk_global_rows else ("bulk_closed_fde_local_binding" if bulk_closed_local[a] else "bulk_closed_fde") if a in bulk_fde_rows else "bulk_closed_local_binding" if bulk_closed_local[a] else "bulk_closed") + ("_guarded_fp" if bulk_closed_fp[a] else "") if a in bulk_closed_rows else "bulk_seeded_guarded_fp" if a in bulk_fp_rows else ("closed_virtual_primary_binding"+("_guarded_fp" if virtual_fp[a] else "")) if a in virtual_rows else (("closed_call_local_binding" if call_local_binding[a] else "closed_call") + ("_guarded_fp" if call_guarded_fp[a] else "")) if a in call_rows and call_rows[a]["targets"] else "guarded_fp_standalone" if a in call_rows else "relocation_indirect_dependency" if a in indirect_rows else "generated" if a in leaf_rows else "",
+            "machine_lift":("bulk_closed_switch_table" if a in bulk_switch_rows else "bulk_closed_nested_primary_vtable" if a in bulk_nested_primary_rows else "bulk_closed_guarded_renderer_child" if a in bulk_renderer_child_rows else "bulk_closed_primary_vtable" if a in bulk_virtual_rows else "bulk_closed_object_binding" if a in bulk_object_names else "bulk_closed_tree" if a in bulk_tree_rows else "bulk_closed_global_binding" if a in bulk_global_rows else ("bulk_closed_fde_local_binding" if bulk_closed_local[a] else "bulk_closed_fde") if a in bulk_fde_rows else "bulk_closed_local_binding" if bulk_closed_local[a] else "bulk_closed") + ("_guarded_fp" if bulk_closed_fp[a] else "") if a in bulk_closed_rows else "bulk_seeded_guarded_fp" if a in bulk_fp_rows else ("closed_virtual_primary_binding"+("_guarded_fp" if virtual_fp[a] else "")) if a in virtual_rows else (("closed_call_local_binding" if call_local_binding[a] else "closed_call") + ("_guarded_fp" if call_guarded_fp[a] else "")) if a in call_rows and call_rows[a]["targets"] else "guarded_fp_standalone" if a in call_rows else "relocation_indirect_dependency" if a in indirect_rows else "generated" if a in leaf_rows else "",
             "bulk_fixture_profile":"nested_primary_exact_receiver" if a in bulk_nested_primary_rows else bulk_closed_rows[a]["bulk_fixture_profile"] if a in bulk_closed_rows else "normal_fp" if a in bulk_fp_rows else "",
             "conditional_global_binding":"g_pApp" if a in bulk_global_rows else "",
             "bulk_exact_image_read_bytes":bulk_provenance_readonly.get(a,bulk_fde_readonly.get(a,bulk_new_readonly.get(a,""))),
@@ -1979,7 +1996,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "baseline_text_exports":sum(r["status"]=="exported" for r in native.values()),
         "baseline_text_failures":sum(r["status"]!="exported" for r in native.values()),
         "machine_lifts":len(machine_rows),"machine_lift_bytes":leaf_report["lifted_instruction_bytes"]+call_report.get("lifted_instruction_bytes",0)+virtual_report.get("lifted_instruction_bytes",0)+indirect_report.get("lifted_instruction_bytes",0)+sum(row["size"] for row in bulk_fp_rows.values())+sum(row["size"] for row in bulk_closed_rows.values()),
-        "bulk_closed_models":len(bulk_closed_rows),"bulk_closed_native_cases":2*(len(bulk_closed_rows)-len(bulk_switch_rows))+sum(bulk_switch_cases.values()),
+        "bulk_closed_models":len(bulk_closed_rows),"bulk_closed_native_cases":2*(len(bulk_closed_rows)-len(bulk_switch_rows)-len(bulk_renderer_child_rows))+sum(bulk_switch_cases.values())+sum(bulk_renderer_child_cases.values()),
         "bulk_targeted_recovery_models":recovery_count,"bulk_targeted_recovery_native_cases":2*recovery_count,
         "bulk_function_pointer_binding_models":len(bulk_function_pointer_names),
         "bulk_range_recovery_models":range_recovery_count,
@@ -1995,8 +2012,10 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "bulk_synthetic_scalar_models":len(bulk_scalar_roots),
         "bulk_nested_primary_vtable_models":len(bulk_nested_primary_rows),
         "bulk_nested_primary_vtable_native_cases":2*len(bulk_nested_primary_rows),
-        "bulk_forward_primary_vtable_models":len(bulk_virtual_rows)-len(bulk_nested_primary_rows),"bulk_forward_primary_vtable_considered":bulk_virtual_considered,
-        "bulk_forward_primary_vtable_sites":sum(r["sites"] for a,r in bulk_virtual_rows.items() if a not in bulk_nested_primary_rows),
+        "bulk_renderer_child_models":len(bulk_renderer_child_rows),
+        "bulk_renderer_child_native_cases":sum(bulk_renderer_child_cases.values()),
+        "bulk_forward_primary_vtable_models":len(bulk_virtual_rows)-len(bulk_nested_primary_rows)-len(bulk_renderer_child_rows),"bulk_forward_primary_vtable_considered":bulk_virtual_considered,
+        "bulk_forward_primary_vtable_sites":sum(r["sites"] for a,r in bulk_virtual_rows.items() if a not in bulk_nested_primary_rows and a not in bulk_renderer_child_rows),
         "bulk_object_virtual_read_set_models":len(bulk_new_reads),"bulk_object_virtual_actual_immutable_models":len(bulk_new_readonly),
         "bulk_object_virtual_actual_immutable_native_cases":2*(len(bulk_new_readonly)-len(bulk_switch_rows)),
         "bulk_switch_actual_table_read_cases":sum(n-2 for n in bulk_switch_cases.values()),
@@ -2308,11 +2327,12 @@ if __name__=="__main__":
     p.add_argument("--game-storage",type=pathlib.Path)
     p.add_argument("--game-respawn",type=pathlib.Path)
     p.add_argument("--json-index",type=pathlib.Path)
+    p.add_argument("--bulk-renderer-child",type=pathlib.Path)
     p.add_argument("--bulk-memory-selector-switch",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio,a.bulk_scheduled_switch,a.scheduled_semantics,a.tile_queries,a.clothing_queries,a.angle_normalize,a.integer_normalize_copy,a.bulk_recovery,a.bulk_recovery_retry,a.bulk_facade_deque,a.bulk_last_facade,a.deque_subtract,a.avatar_pose,a.bulk_range,a.bulk_iterator_range,a.bulk_pose_more,a.bulk_pose_tile,a.bulk_linear_fit,a.tile_coordinate,a.bulk_ui_query,a.bulk_display_object,a.bulk_world_count,a.bulk_remaining_query,a.bulk_hud_object,a.bulk_expanded_graph,a.bulk_reachable_cfg,a.primitive_models,a.leaf_family,a.scalar_contracts,a.image_references,a.relational_queries,a.bulk_recursive,a.forwarding_contracts,a.direct_forwarding,a.framed_delegation,a.bulk_memory,a.ordered_delegation,a.bounded_geometry,a.bounded_bytes,a.transform_matrix,a.transform_normalize,a.matrix_closure,a.game_state,a.clock_state,a.clock_extension,a.bulk_memory_selector_switch,a.clock_family,a.renderer_state,a.renderer_extended,a.bulk_nested_primary,a.game_mutations,a.game_storage,a.game_respawn,a.json_index)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio,a.bulk_scheduled_switch,a.scheduled_semantics,a.tile_queries,a.clothing_queries,a.angle_normalize,a.integer_normalize_copy,a.bulk_recovery,a.bulk_recovery_retry,a.bulk_facade_deque,a.bulk_last_facade,a.deque_subtract,a.avatar_pose,a.bulk_range,a.bulk_iterator_range,a.bulk_pose_more,a.bulk_pose_tile,a.bulk_linear_fit,a.tile_coordinate,a.bulk_ui_query,a.bulk_display_object,a.bulk_world_count,a.bulk_remaining_query,a.bulk_hud_object,a.bulk_expanded_graph,a.bulk_reachable_cfg,a.primitive_models,a.leaf_family,a.scalar_contracts,a.image_references,a.relational_queries,a.bulk_recursive,a.forwarding_contracts,a.direct_forwarding,a.framed_delegation,a.bulk_memory,a.ordered_delegation,a.bounded_geometry,a.bounded_bytes,a.transform_matrix,a.transform_normalize,a.matrix_closure,a.game_state,a.clock_state,a.clock_extension,a.bulk_memory_selector_switch,a.clock_family,a.renderer_state,a.renderer_extended,a.bulk_nested_primary,a.game_mutations,a.game_storage,a.game_respawn,a.json_index,a.bulk_renderer_child)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")
