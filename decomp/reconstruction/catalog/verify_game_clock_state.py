@@ -22,8 +22,18 @@ import short_geometry as sg
 import short_geometry_retry as sgr
 import renderer_wings as rw
 import renderer_actions as ra
+import renderer_timers as rt
+import drones_captures as dc
 
 PINS={
+ "renderer-timers":(rt,"RendererTimersModel::",7,
+    "c31183fc9c2ea2b9b670b658b0fa420913347e89cd1804a5ec24e77a8e0eb12f",
+    "a701cb39148beadbe10d0fe6a1a17fffc898d726995bf6b36ef54c37346408b1",
+    "73e56cc8db67f76f331529e9111a8290d6e1a7ccb3a3bfac0723719b994dc71d"),
+ "drones-captures":(dc,"DronesCaptureModel::",2,
+    "0c520d954a5bd9f45d340946c53167b843c413e17d403ffddbf915d789e422fe",
+    "8a98f9e355cafbdb1aaa4f77a906575190c0b15dcce2235a0812fdff39dfd84e",
+    "634b4f083eaf8b5f3179643339ee7bb2a0c3a425af723e3a573e7ca9e1afcc6c"),
  "renderer-actions":(ra,"RendererActionsModel::",7,
     "09ac1113ca4eeb510b5abc2c6c9cd5c66c6f85368c9b9d8c354ab8a351ac107e",
     "a81cddb975debf489cd49ea66153f9e24fc68e10918e9c71b5b877fe03c5b14b",
@@ -87,7 +97,7 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith(("renderer-","short-geometry")) or kind in ("game-mutations","game-storage","game-respawn","json-index") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith(("renderer-","short-geometry")) or kind in ("game-mutations","game-storage","game-respawn","json-index","drones-captures") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION
@@ -108,8 +118,12 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         assert va in evidence and 0<=seed<32 and (va,seed) not in fixtures
         fixtures[va,seed]=vals
     image=mc.Image(data);assert not image.textrel
-    binding=gs.global_binding(image);assert binding==report["global_binding"]
-    assert binding["symbol"]["name"]=="g_pApp"
+    if kind=="drones-captures":
+        binding=dc.static_proof(image)
+        assert json.loads(json.dumps(binding))==report["table_binding"]
+    else:
+        binding=gs.global_binding(image);assert binding==report["global_binding"]
+        assert binding["symbol"]["name"]=="g_pApp"
     mc.IMAGE_SYMBOLS=(text,symbols);mc.STUBS=mc.df.exact_stubs(image,symbols)
     starts=sorted(symbols);mc.NEXT_START=dict(zip(starts,starts[1:]))
     result={}
@@ -142,6 +156,10 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                     assert static["classification"]=="synthetic_initialized_writable_descriptor"
                     assert static["va"] in mod.STATIC
                     objects.add("synthetic_initialized_writable_descriptor:"+hex(static["va"]))
+            if kind=="drones-captures":
+                assert e["metadata"]==[json.loads(json.dumps(binding))]
+                objects.add("synthetic_initialized_writable_table_pointer:"+hex(binding["va"]))
+                objects.add("valid_nonaliasing_captured_pointers_and_table_index_0_7")
             if kind=="renderer-actions":
                 for metadata in e["pointer_addresses"]:
                     assert op==4 and metadata["classification"]=="writable_image_address_only" and metadata["va"] in mod.STATIC
@@ -215,9 +233,12 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
         if kind=="renderer-actions":
             objects.add("initialized_renderer_marker_flags_0_1_32_33")
             if op in (5,6):objects.add("pre_dance_trigger_idle_timer_at_most_5000_ms")
-        fp=(kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        if kind=="renderer-timers":
+            objects.add("initialized_renderer_marker_flags_0_1_32_33")
+            objects.add("bounded_renderer_timer_clothing_or_particle_free_branch")
+        fp=(kind=="drones-captures") or (kind=="renderer-timers" and op in (0,1,2,3,4,6)) or (kind=="renderer-actions" and op in (0,3,4,5,6)) or (kind=="renderer-family" and op in (6,17)) or (kind=="renderer-wings" and op in (0,1,5,6,8,9)) or (kind in ("short-geometry","short-geometry-retry") and op in (0,1,2,3,4,5,7,9,10)) or (kind=="game-respawn" and op==4) or (kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=True,
-                       conditional_global=uses_app,conditional_objects=sorted(objects),
+                       conditional_global=uses_app or kind=="drones-captures",conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
                        fp_domain=("bounded finite inputs; binary64 intermediates; FPCR 0" if kind in ("short-geometry","short-geometry-retry") and op in (2,3) else "bounded finite binary32 inputs; FPCR 0") if fp else "")
     assert len(result)==count
