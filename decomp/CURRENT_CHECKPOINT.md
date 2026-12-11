@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-11 (catalog 120; catalog 121 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-11 (catalog 120; catalogs 121/122 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `967dca44cabf5d9144257d1b289d1d693ef623a1c9ca43a4f46268bbf3bc7551` (independently rehashed and CRC checked) |
 | Catalog artifact expiry | 2027-01-10 12:15:12 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 121 [48783003577](https://github.com/pandorasboy/something_not_interesting/actions/runs/48783003577) at `ba170aa603a586d6c19b43e2d690d4c9865ed4d9`, nine independent semantic roots pending aggregate; check completed artifact before promotion. |
+| Pending integration or verification | Catalog 121 run 48783003577 (nine roots) and catalog 122 [48783765300](https://github.com/pandorasboy/something_not_interesting/actions/runs/48783765300) at `79772dca58f7db9a3c455de04552f06156882ee2` (all eleven independently verified roots), both in progress at latest observation. |
 
 | Measure | Verified count |
 |---|---:|
@@ -32,7 +32,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 The catalog contains 57,572 native text entries and 23,570 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
 
-### Catalog 120 and nine-root follow-up
+### Catalog 120 and initial nine-root follow-up
 
 Catalogs 119 (48777630922, artifact 16520460954, reported ZIP SHA-256 `d044b1311e6af4d90553588938024684188b24acddf8763db241594c6dc377ad`) and 120 (48778371585) succeeded. Catalog 120 ZIP independently rehashed and CRC checked, summary confirms 23,559 distinct modeled dynamic starts; 61 preceding verified roots now included. Catalog 120 semantic regression 48778371632 passed.
 
@@ -46,6 +46,14 @@ Both native runs and regressions passed; zero rejected roots; both ZIPs independ
 Scrollbar receiver inspection at `86a4392c9fbcc08460a1c0e54a00c9c44d2778de`, run 48782417665 / regression 48782417524 succeeded. Artifact 16520492651, ZIP SHA-256 `a8450a3f5f8394dff7f59e5abbae8efd09f37753fd71907e10095b740d35b5d7`, evidence JSON `adb5559c0fd67420deef452d883fb3c1a6a622fa6371e237300c55248a59fb47`, independently rehashed and CRC checked. Contains 20 exact roots, 12 first-level dependencies and four concrete primary bindings; no inspection coverage credit. Prioritize 0xa296a8 and 0xa296e0: ScrollBar::Init stores factory return at +0x168; factory roots 0xa2971c and 0xa29bf8 call component constructors 0xa38378 and 0xaf5828 through defined PLT. Prove factory/constructor vptr association, slot-32 relocation and complete exact receiver read/trace set (BLR at root+0x20), test null receiver untouched output and both concrete component rectangles; no arbitrary virtual dispatch. Continue remaining 22 of the original 77 renderer roots and remaining short instruction extensions, prioritize shared dependencies. Reuse successful artifacts; do not rerun unchanged batches.
 
 Catalog integration commit `ba170aa603a586d6c19b43e2d690d4c9865ed4d9`, catalog 121 run 48783003577 / semantic regression 48783003409 were in progress at last observation. Projected aggregate **23,568 / 48,120 (48.98%)**, 17,038 machine lifts, 13,760 semantic models, 34,150 machine comparisons. Nine new semantic roots / 288 comparisons, independently verified; official aggregate stays catalog 120 until successful new ZIP is independently checked. No unrelated source or QoL changes.
+
+### Exact scrollbar getter reconstruction
+
+The two additional scrollbar roots now passed exact ARM64 and compiled C++ replay at `7bb140bdae62b9cdf8926e36ada4273bfdb4a15d`: native run [48783518102](https://github.com/pandorasboy/something_not_interesting/actions/runs/48783518102), semantic regression 48783517932, artifact 16522391568 (expires 2027-01-10 12:34:06 UTC). ZIP SHA-256 `d65b16c21a14955ffbe6709bf0769190af687d10fc1154d43f9f5bc3a0fe8233`, independently rehashed and CRC checked. Evidence SHA-256 `0569f1fed17328a3f757e741122534998f90a9c0c27c27a2dfeafc464c7f3691`; fixtures `3b8797a8e5dd50a6e3baf3a4c3b4f2032031ed4d1f2b376922e93fa54310c9e6`; compiled verdict `55bbe1e5d97e1d690c02f2091007420b98cc7e413b3b03e7753ea3f28262419e`. Two new semantic roots, 64 comparisons, no rejected roots. The pinned inspection and original ELF establish ScrollBar::Init slot-32 factory return stored at +0x168, base and horizontal factory constructor PLT identities, exact GOT vptr bindings and single-base RTTI chains to EntityComponent, and getter slot-32 targets. Rect offsets are **0x114 for ScrollBarRenderComponent, 0x15c for HorizontalScrollBarComponent**. Native fixtures exercise null receiver (output untouched), both exact concrete receivers, two load biases, finite disjoint rectangle/output storage and exact read/write sets, executed call/return trace and original closure words. Allocation/construction is not executed; no arbitrary virtual target or full runtime ABI claim. Root addresses 0xa296a8 and 0xa296e0; dependency-only bodies receive no coverage.
+
+All three new batches were independently checked against catalog 120 native-functions.tsv: **11 distinct previously unmodeled defined starts, 352 native/compiled comparisons, zero machine-lift credit, zero rejected roots**. Catalog 121 (nine roots) still in progress at latest observation. Latest integration commit `79772dca58f7db9a3c455de04552f06156882ee2` pins scrollbar archive and complete independent native replay in catalog verifier. Catalog 122 run [48783765300](https://github.com/pandorasboy/something_not_interesting/actions/runs/48783765300) / regression 48783765312 in progress at latest observation. Projected aggregate **23,570 / 48,120 (48.98%)**, 17,038 machine lifts, 13,762 semantic models, 34,150 machine cases. Official aggregate remains 23,559 / 48,120 until completed artifact is independently checked. Do not sum catalog 121 and 122 additions: 122 includes all 121 roots.
+
+Next actionable targets: 22 remaining renderer-family roots; ComidaCrusherRenderObject::Update 0x11e6a10 (bounded exact tree at owner+0x160 and selected vector frame store, no linked avatar branch), SeafoamScarfRenderObject::Update 0x114cad8 (exact local vector length, finite selected frames and raw clock at g_pApp+0x1cc), HatRenderObject2::Update 0x10df3bc (clothing lookup and exact virtual mismatch dispatch), StateCape/ShadowCrown/ZombieHorse state helpers. Reuse 16518245139. Short-extension evidence 16517756256 has 19 trap-only roots (18 destructors and bx::debugBreak; not returning functions, no coverage without exact terminal-exception contract), remaining code literal and FP cases (0x1406b54 unsigned conversion, 0x176d950 polynomial log with fused lanes and immutable coefficients, 0x17dfc6c explicit FPSR exception effects); prioritize reusable precise instruction decoding and code literal data provenance, not generic runtime stubs. Other complex dependencies include particle allocation/emission, exact renderer virtual-tail dispatch, live typed maps, and container ownership. No new machine lifts claimed this session.
 
 ### Historical additions after catalog 118 (integrated in catalog 120)
 
