@@ -172,7 +172,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
 
 class AccessFailure(Exception):pass
 
-def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write,*,qargs=None,virtual_sites=None,virtual_tail_sites=None,closure_overflow=None):
+def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,required_write,allowed_write,*,qargs=None,virtual_sites=None,virtual_tail_sites=None,closure_overflow=None,nested_virtual_sites=None):
     bias=0x40000000+((seed&1)<<32);extra={};closure={};slots={};bindings={}
     # Only exact symbol extents and instruction-derived defined JUMP_SLOT
     # stubs may be added. A fresh complete replay follows each discovery.
@@ -186,7 +186,8 @@ def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,re
             code={v+4*i:(v,w) for v,blob in bodies.items() for i,(w,) in enumerate(struct.iter_unpack("<I",blob))}
             # Exact executed control-flow edge verification, including
             # return stack and PLT scratch transfer. No arbitrary BR target.
-            links=[STOP];seen_virtual=set();seen_virtual_tail=set()
+            links=[STOP];seen_virtual=set();seen_virtual_tail=set();seen_nested=set()
+            assert not set(virtual_sites or {})&set(nested_virtual_sites or {})
             assert not set(virtual_sites or {})&set(virtual_tail_sites or {})
             for pc,nxt in zip(trace,trace[1:]+[STOP-bias]):
                 start,w=code[pc];next_pc=nxt+bias
@@ -197,8 +198,15 @@ def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,re
                 elif w==0xd65f03c0:
                     assert links and next_pc==links.pop()
                 elif w&0xfffffc1f==0xd63f0000:
-                    assert virtual_sites and start==va and virtual_sites.get(pc)==nxt
-                    seen_virtual.add(pc);links.append(pc+bias+4)
+                    if nested_virtual_sites and pc in nested_virtual_sites:
+                        owner,target,digest=nested_virtual_sites[pc]
+                        assert start==owner and start in closure and nxt==target
+                        assert hashlib.sha256(bodies[start]).hexdigest()==digest
+                        seen_nested.add(pc)
+                    else:
+                        assert virtual_sites and start==va and virtual_sites.get(pc)==nxt
+                        seen_virtual.add(pc)
+                    links.append(pc+bias+4)
                 elif w&0xfffffc1f==0xd61f0000:
                     if start==va and virtual_tail_sites and pc in virtual_tail_sites:
                         assert virtual_tail_sites[pc]==nxt
@@ -212,6 +220,7 @@ def checked_execute(image,va,raw,seed,args,regions,required_read,allowed_read,re
             assert not links and all(start in executed for start in bodies)
             assert seen_virtual==set(virtual_sites or {})
             assert seen_virtual_tail==set(virtual_tail_sites or {})
+            assert seen_nested==set(nested_virtual_sites or {})
             proof=dict(closure=[dict(va=v,size=len(blob),sha256=hashlib.sha256(blob).hexdigest(),words=[f"{w:08x}" for w, in struct.iter_unpack("<I",blob)]) for v,blob in sorted(closure.items())],
                        bindings=[bindings[v] for v in sorted(bindings)])
             return (*result,proof)
