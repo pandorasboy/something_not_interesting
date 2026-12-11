@@ -194,6 +194,18 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
                     uc.reg_read(ac.UC_ARM64_REG_X17)==at and
                     trace[-4:]==list(range(plt,plt+16,4)) and actual==arg):
                 bad.append(("heap_boundary_mismatch",ep,site,actual,arg));uc.emu_stop();return
+            memory_size=None
+            if record["symbol"]=="memset":
+                # Exact constructor-only zero-fill contract, not libc replay.
+                assert va==0xfbaf70 and hashlib.sha256(raw).hexdigest()=="7a37fda7e50f269b6261d5712072afdd403d2b49af9b1ecaf8eef5dfed639be8"
+                assert owner==va and plt==0x94fbd0 and site in (0xfbaffc,0xfbb038) and return_site==site+4
+                memory_size=65 if site==0xfbaffc else 128
+                assert uc.reg_read(ac.UC_ARM64_REG_X1)==0 and uc.reg_read(ac.UC_ARM64_REG_X2)==memory_size and response==actual
+                assert len([p for p,b in regions.items() if p<=actual and actual+memory_size<=p+len(b)])==1
+                if site==0xfbb038:assert any(e["symbol"]=="malloc" and e["argument"]==128 and e["response"]==actual for e in heap_events)
+                assert set(range(actual,actual+memory_size))<=allowed_write and not set(range(actual,actual+memory_size))&freed_bytes
+                writes.update(range(actual,actual+memory_size))
+                uc.mem_write(actual,bytes(memory_size))
             if response is not None:
                 uc.reg_write(ac.UC_ARM64_REG_X0,response)
             if record["symbol"]=="free":
@@ -201,6 +213,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
                 freed_bytes.update(range(arg,arg+len(regions[arg])))
             heap_events.append(dict(owner=owner,site=site,plt=plt,return_site=return_site,
                 argument=actual,response=response,synthetic_return=ep,symbol=record["symbol"]))
+            if memory_size is not None:heap_events[-1]["memory_size"]=memory_size
         elif at not in code or size!=4:
             bad.append((21,at,size,at));uc.emu_stop();return
         trace.append(at-bias)
