@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `41b8272e33820caf09d63f41c7cc6fda32705ed9da20ce4a03bda1dcfbbbea8a` (connector archive independently rehashed; workflow succeeded) |
 | Catalog artifact expiry | 2027-01-09 20:40:29 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Both forwarding batches passed (1,340 previously unmodeled roots, 10,720 comparisons). Consolidated promotion committed; catalog pending. Conditional delegation only, no callee implementation or machine-lift claim. |
+| Pending integration or verification | Both forwarding batches passed (1,340 previously unmodeled roots, 10,720 comparisons). Consolidated promotion committed; catalog pending. Conditional delegation only, no callee implementation or machine-lift claim. New stack-framed single-call delegation implemented and queued. |
 
 | Measure | Verified count |
 |---|---:|
