@@ -13,8 +13,18 @@ import clock_state as cs
 import clock_family as cf
 import renderer_state as rs
 import renderer_extended as rext
+import game_mutations as gm
+import game_storage as gst
 
 PINS={
+ "game-mutations":(gm,"GameMutationModel::",5,
+    "3b750dc54d6c8fd436cb6f3336998b981899210ca77c13daa50b60b5ac1e7742",
+    "19be754fbf4491fe6351b13ae8e471706c37e3a0c24b0da7431367d489e5f883",
+    "35a9ad27ca849fc19a3daa95cc87f9c3107b5d9a7c65d5db4f8f65f1075fb81c"),
+ "game-storage":(gst,"GameStorageModel::",5,
+    "a8aad1d574adb9c0ef68b1ba55165f92a2ae808f3f033de3a4247f4c310eca7c",
+    "77b114964f8cbf196e9702a9014ac14940be3d6aae77bbc3fdc35eea5a3e9092",
+    "7d653e47fe24798bb573963a9b1472615ea2267eb807afb773fcd0cc036c1c26"),
  "renderer-state":(rs,"RendererStateModel::",8,
     "0145e3608b291bebdc96837343291934ec2e7aa7c21979b96fe03e3459be1f9d",
     "85271aeb542f209748f2252e9956743967853d287c1df3aa7e5192e861e48218",
@@ -42,11 +52,12 @@ def pinned(path,digest):
 
 def verify(data,text,symbols,batch,names,base,machine_rows,kind):
     mod,prefix,count,eh,fh,ch=PINS[kind]
-    stem=kind if kind.startswith("renderer-") else "clock-family" if kind=="family" else kind+"-state"
+    stem=kind if kind.startswith("renderer-") or kind in ("game-mutations","game-storage") else "clock-family" if kind=="family" else kind+"-state"
     report=json.loads(pinned(batch/(stem+"-evidence.json"),eh))
     assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
     assert report["inspection_artifact"]==mod.INSPECTION and not report["rejected"]
     if kind.startswith("renderer-"):assert report["previous_inspection_artifact"]==mod.PREVIOUS
+    if kind=="game-storage":assert report["clock_inspection_artifact"]==mod.CLOCK
     assert report["native_cases"]==count*mod.CASES and mod.CASES==32
     evidence={r["va"]:r for r in report["models"]}
     assert len(report["models"])==len(evidence)==count and set(evidence)==set(mod.ROOTS)
@@ -88,7 +99,7 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
                 assert bind["kind"]=="defined_plt"
                 objects.add("defined_PLT:"+bind["symbol"])
             if e.get("immutable"):uses_immutable=True
-            if kind=="renderer-extended":
+            if kind in ("renderer-extended","game-storage"):
                 for static in e["static_descriptors"]:
                     assert static["classification"]=="synthetic_initialized_writable_descriptor"
                     assert static["va"] in mod.STATIC
@@ -105,7 +116,15 @@ def verify(data,text,symbols,batch,names,base,machine_rows,kind):
             if op in (0,1):objects.add("bounded_inline_clothing")
             if op in (1,3):objects.add("initialized_renderer_marker_flags_0_1_32_33")
             if op==4:objects.add("action_4_only_no_virtual_call")
-        fp=(kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
+        if kind=="game-mutations":
+            objects.add(("empty_particle_collection","transmutation_disabled","nonzero_disguise_only",
+                         "no_new_dance_transition","inactive_wing_lookup")[op])
+        if kind=="game-storage":
+            if op<=1:objects.add("valid_disjoint_preallocated_vector_capacity")
+            if op==1:objects.add("initialized_renderer_marker_flags_0_1_32_33")
+            if op in (2,3):objects.add("unrotated_nonaliasing_finite_hand_coordinates")
+            if op==4:objects.add("empty_or_single_node_cached_map_no_insertion")
+        fp=(kind=="game-mutations" and op==3) or (kind=="game-storage" and op in (1,2,3)) or (kind=="renderer-state" and op==1) or (kind=="game" and op==6) or (kind=="clock" and op in (4,5,8,9,12,13,15)) or (kind=="family" and 5<=op<=8)
         result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=True,
                        conditional_global=uses_app,conditional_objects=sorted(objects),
                        game_state_immutable=uses_immutable,guarded_fp_semantic=fp,
