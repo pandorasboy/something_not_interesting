@@ -1,4 +1,6 @@
 #include "game/tile_layout.hpp"
+#include "game/music_library.hpp"
+#include <cstdlib>
 
 #include <cassert>
 #include <iostream>
@@ -155,6 +157,39 @@ int main(int argc,char** argv) {
     assert(expanded.sprites.size()==300 && findSprite(expanded,300)->rgba[0]==45);
     for (size_t i=0;i<3;++i)
         assert(sourceSpriteUsable(expanded,expanded.cells[i].foreground,false));
+
+    // Hidden wallpaper differences may still need a marker, but may not
+    // draw a sprite over a visible and otherwise matching foreground tile.
+    assert(shouldPreviewBackground(terrain,Cell{}));
+    assert(!shouldPreviewBackground(terrain,Cell{2,12}));
+    assert(placementMarker(terrain,Cell{2,12})==PlacementMarker::Wrong);
+    assert(!shouldPreviewBackground(terrain,Cell{0,14}));
+    auto editedShelf=shelf;
+    editedShelf.items[1]=1254;
+    assert(displaySlotMatches(shelf,editedShelf,0));
+    assert(!displaySlotMatches(shelf,editedShelf,1));
+
+    char tmp[]="/tmp/gtile-presets-XXXXXX";
+    assert(mkdtemp(tmp));
+    const std::string folder=tmp;
+    const auto first=music_library::path(folder,"preset.gtiles");
+    const auto second=music_library::path(folder,"preset (2).gtiles");
+    const auto song=music_library::path(folder,"preset.gmsf");
+    std::ofstream(first).put('1');
+    std::ofstream(second).put('2');
+    std::ofstream(song).put('3');
+    const auto link=music_library::path(folder,"link.gtiles");
+    assert(symlink(second.c_str(),link.c_str())==0);
+    assert(music_library::list(folder,".gtiles").size()==2);
+    assert(!music_library::erase(folder,"../preset.gtiles",".gtiles"));
+    assert(!music_library::erase(folder,"preset.gmsf",".gtiles"));
+    assert(!music_library::erase(folder,"link.gtiles",".gtiles"));
+    assert(music_library::erase(folder,"preset.gtiles",".gtiles"));
+    assert(music_library::list(folder,".gtiles")==std::vector<std::string>{"preset (2).gtiles"});
+    assert(music_library::list(folder)==std::vector<std::string>{"preset.gmsf"});
+    assert(music_library::erase(folder,"preset (2).gtiles",".gtiles"));
+    assert(music_library::list(folder,".gtiles").empty());
+    assert(unlink(song.c_str())==0 && unlink(link.c_str())==0 && rmdir(folder.c_str())==0);
 
     auto actual=copy.cells[0];
     assert(foregroundMatches(copy.cells[0],actual) && backgroundMatches(copy.cells[0],actual));

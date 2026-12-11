@@ -433,6 +433,7 @@ void tick(const void* world) {
 
 namespace tiles_android {
 std::vector<std::string> files;
+std::string activeFile;
 tile_layout::Layout layout;
 const World* activeWorld=nullptr;
 uint64_t generation=0;
@@ -447,6 +448,9 @@ tile_layout::Cell capture(const Tile& tile) {
     cell.backgroundVisual=tile.m_visualBG;
     const auto* extra=cell.foreground ? static_cast<const unsigned char*>(tile.m_pTileExtra) : nullptr;
     cell.extraTag=extra?extra[8]:0;
+    // Exact 4.03 Tile::IsTree uses the extra tag. Bit 0x10 is
+    // a growth/render property and does not make other live tiles trees.
+    if(cell.extraTag!=4)cell.flags&=~tile_layout::treeFlag;
     const auto& items=real::GetApp()->GetItemInfoManager()->m_itemInfo;
     if(cell.foreground>=items.size() || items[cell.foreground].m_itemID!=cell.foreground) return cell;
     const auto type=items[cell.foreground].m_type;
@@ -488,21 +492,21 @@ bool displayObjects(const World& world,std::vector<tile_layout::DisplayObject>& 
 bool refreshFiles() {
     const auto dir=music_android::folder("tile-layouts");
     if(dir.empty()) return false;
-    std::vector<std::string> found;
-    auto* handle=opendir(dir.c_str());
-    if(handle) {
-        while(auto* entry=readdir(handle)) {
-            const std::string name=entry->d_name;
-            if(name.size()<=7 || name.compare(name.size()-7,7,".gtiles")!=0)continue;
-            struct stat info{};
-            if(lstat(music_library::path(dir,name).c_str(),&info)==0 && S_ISREG(info.st_mode)) found.push_back(name);
-        }
-        closedir(handle);
-    }
-    std::sort(found.begin(),found.end());
-    if(found.size()>64)found.resize(64);
+    auto found=music_library::list(dir,".gtiles");
     if(found==files)return false;
     files=std::move(found);
+    return true;
+}
+
+bool deletePreset(const std::string& filename) {
+    if(!music_library::erase(music_android::folder("tile-layouts"),filename,".gtiles")) {
+        refreshFiles();
+        status="Could not delete saved preset";
+        return false;
+    }
+    if(activeFile==filename)clear();
+    refreshFiles();
+    status="Deleted "+filename;
     return true;
 }
 
@@ -537,7 +541,8 @@ bool apply(size_t index,const World* world) {
     layout=std::move(loaded);
     ++generation;
     activeWorld=world;
-    status="Previewing "+layout.name;
+    activeFile=files[index];
+    status="Previewing "+activeFile;
     if(missing) {
         status+=" ("+music_preview::decimal(unavailable.size())+" IDs lack preview data)";
         real::LogToConsole("Tile layout %s: %u references across %u IDs lack compatible preview data.",
@@ -545,12 +550,15 @@ bool apply(size_t index,const World* world) {
         std::vector<std::pair<size_t,uint32_t>> byCount;
         for (const auto& entry:unavailable) byCount.emplace_back(entry.second,entry.first);
         std::sort(byCount.rbegin(),byCount.rend());
-        std::string examples;
-        for (size_t i=0;i<std::min<size_t>(byCount.size(),8);++i) {
-            if (i) examples+=", ";
-            examples+=music_preview::decimal(byCount[i].second)+" x"+music_preview::decimal(byCount[i].first);
+        const size_t limit=std::min<size_t>(byCount.size(),32);
+        for (size_t start=0;start<limit;start+=8) {
+            std::string examples;
+            for (size_t i=start;i<std::min(start+8,limit);++i) {
+                if (i!=start) examples+=", ";
+                examples+=music_preview::decimal(byCount[i].second)+" x"+music_preview::decimal(byCount[i].first);
+            }
+            real::LogToConsole("Missing preview IDs: %s",examples.c_str());
         }
-        real::LogToConsole("Most frequent missing preview IDs: %s",examples.c_str());
     }
     if(layout.width!=world->m_tiles.m_sizeX || layout.height!=world->m_tiles.m_sizeY)
         real::LogToConsole("Tile preview uses the part of the layout that fits this world.");
@@ -601,6 +609,7 @@ bool exportWorld(const World* world) {
 void clear() {
     if(activeWorld) {
         activeWorld=nullptr;
+        activeFile.clear();
         layout={};
         ++generation;
         status.clear();

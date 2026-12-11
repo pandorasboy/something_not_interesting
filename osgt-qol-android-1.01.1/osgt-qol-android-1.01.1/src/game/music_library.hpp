@@ -11,32 +11,32 @@ constexpr size_t kMaxFile=12+168*4096+9;
 constexpr size_t kMaxSongs=64;
 
 
-inline bool importedName(const std::string& name) {
-    if(name.size()<5 || name.find_first_of("/\\")!=std::string::npos ||
+inline bool importedName(const std::string& name,const std::string& extension=".gmsf") {
+    if(name.size()<=extension.size() || name.find_first_of("/\\")!=std::string::npos ||
        name.find('\0')!=std::string::npos) return false;
-    std::string extension=name.substr(name.size()-5);
-    for(char& c:extension) if(c>='A' && c<='Z') c+=32;
-    return extension==".gmsf";
+    std::string suffix=name.substr(name.size()-extension.size());
+    for(char& c:suffix) if(c>='A' && c<='Z') c+=32;
+    return suffix==extension;
 }
 
 inline std::string path(const std::string& directory,const std::string& name) {
     return directory+"/"+name;
 }
 
-inline bool erase(const std::string& directory,const std::string& name) {
-    if(directory.empty() || !importedName(name)) return false;
+inline bool erase(const std::string& directory,const std::string& name,const std::string& extension=".gmsf") {
+    if(directory.empty() || !importedName(name,extension)) return false;
     const auto file=path(directory,name);
     struct stat st{};
     return lstat(file.c_str(),&st)==0 && S_ISREG(st.st_mode) && unlink(file.c_str())==0;
 }
 
 // This is app-private imported-song storage. Bundled assets are outside it.
-inline std::vector<std::string> list(const std::string& directory) {
+inline std::vector<std::string> list(const std::string& directory,const std::string& extension=".gmsf") {
     std::vector<std::string> names;
     DIR* dir=opendir(directory.c_str());
     if(!dir) return names;
     while(auto* ent=readdir(dir)) {
-        if(!importedName(ent->d_name)) continue;
+        if(!importedName(ent->d_name,extension)) continue;
         const auto file=path(directory,ent->d_name);
         struct stat st{};
         if(lstat(file.c_str(),&st)==0 && S_ISREG(st.st_mode))

@@ -6,6 +6,7 @@ struct Tile;
 
 namespace tiles_android {
 extern std::vector<std::string> files;
+extern std::string activeFile;
 extern tile_layout::Layout layout;
 extern const World* activeWorld;
 extern uint64_t generation;
@@ -15,6 +16,7 @@ bool displayObjects(const World& world,std::vector<tile_layout::DisplayObject>& 
 bool openPicker();
 bool exportWorld(const World* world);
 bool refreshFiles();
+bool deletePreset(const std::string& filename);
 bool apply(size_t index,const World* world);
 void clear();
 }

@@ -307,6 +307,18 @@ inline bool foregroundMatches(const Cell& expected,const Cell& actual) {
     return true;
 }
 
+inline bool shouldPreviewBackground(const Cell& expected,const Cell& actual) {
+    // The preview is drawn after the world. Treat a covered background as a
+    // placement difference without drawing its art over the foreground.
+    return !actual.foreground && expected.background && expected.background!=errorEmpty &&
+           expected.background!=actual.background;
+}
+
+inline bool displaySlotMatches(const Cell& expected,const Cell& actual,size_t slot) {
+    return expected.foreground==actual.foreground && expected.display==actual.display &&
+           expected.items[slot]==actual.items[slot];
+}
+
 inline bool backgroundMatches(const Cell& expected,const Cell& actual) {
     return expected.background==actual.background && !((expected.flags^actual.flags)&backgroundAppearance);
 }

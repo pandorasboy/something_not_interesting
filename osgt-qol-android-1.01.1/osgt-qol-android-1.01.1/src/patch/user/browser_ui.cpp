@@ -381,6 +381,8 @@ bool tilesDialog=false;
 const World* tilesRequestWorld=nullptr;
 const World* tilesPanelWorld=nullptr;
 size_t tilesPage=0;
+std::string pendingTilesDelete;
+std::vector<std::string> tilesPanelFiles;
 std::chrono::steady_clock::time_point nextTilesRefresh;
 #endif
 #ifdef __ANDROID__
@@ -1848,7 +1850,9 @@ void layoutTilesPanel(Entity* dialog) {
     tilesPage=std::min(tilesPage,tilesPages()-1);
     const size_t start=tilesPage*kTilesPageSize;
     const size_t count=std::min(kTilesPageSize,tiles_android::files.size()-start);
-    const size_t rows=4+std::max<size_t>(1,count)+(tilesPages()>1?1:0);
+    const bool confirm=!pendingTilesDelete.empty();
+    if(!confirm)tilesPanelFiles=tiles_android::files;
+    const size_t rows=confirm?3:4+std::max<size_t>(1,count)+(tilesPages()>1?1:0);
     const float panelH=2*pad+rows*row+(rows-1)*gap;
     Entity* panel=pickerPanel(dialog,W-pad-panelW,H*.095f,panelW,panelH);
     if(!panel)return;
@@ -1872,6 +1876,15 @@ void layoutTilesPanel(Entity* dialog) {
     };
     const float right=pad+half+gap;
     float y=pad;
+    if(confirm) {
+        label("Delete saved tile preset?",y);
+        y+=row+gap;
+        label(safeMusicText(pendingTilesDelete),y);
+        y+=row+gap;
+        button("_button_qol_tiles_keep","Keep preset",pad,y,half);
+        button("_button_qol_tiles_confirm_delete","Delete preset",right,y,half);
+        return;
+    }
     label("Tile Layouts",y);
     button("button_cancel","Close",right,y,half);
     y+=row+gap;
@@ -1880,7 +1893,7 @@ void layoutTilesPanel(Entity* dialog) {
     y+=row+gap;
     button("_button_qol_tiles_clear","Hide preview",pad,y,inner);
     y+=row+gap;
-    label(tiles_android::status.empty()?"Select a layout to preview":tiles_android::status,y);
+    label(tiles_android::status.empty()?"Select a layout to preview":safeMusicText(tiles_android::status),y);
     y+=row+gap;
     if(tilesPages()>1) {
         const auto page=music_preview::decimal(tilesPage+1)+"/"+music_preview::decimal(tilesPages());
@@ -1892,8 +1905,18 @@ void layoutTilesPanel(Entity* dialog) {
     for(size_t i=start;i<start+count;++i) {
         const auto& file=tiles_android::files[i];
         auto name=safeMusicText(file.substr(0,file.size()-7));
-        if(name.size()>26)name=name.substr(0,23)+"...";
-        button("_button_qol_tiles_apply_"+music_preview::decimal(i),name,pad,y,inner);
+        if(name.size()>26) {
+            // Keep the timestamp or duplicate suffix visible.
+            size_t tail=name.size()-12;
+            while(tail<name.size() && (static_cast<unsigned char>(name[tail])&0xc0)==0x80)++tail;
+            size_t head=11;
+            while(head>0 && (static_cast<unsigned char>(name[head])&0xc0)==0x80)--head;
+            name=name.substr(0,head)+"..."+name.substr(tail);
+        }
+        const auto index=music_preview::decimal(i);
+        const float deleteWidth=inner*.25f;
+        button("_button_qol_tiles_apply_"+index,name,pad,y,inner-deleteWidth-gap);
+        button("_button_qol_tiles_delete_"+index,"Delete",pad+inner-deleteWidth,y,deleteWidth);
         y+=row+gap;
     }
 }
@@ -1908,7 +1931,11 @@ void redrawTilesPanel(const World* current) {
 void selectTilesButton(const std::string& name) {
     const auto* current=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
     if(!current || current!=tilesPanelWorld)return;
-    if(name=="qol_tiles_import") {
+    if(!pendingTilesDelete.empty()) {
+        if(name=="qol_tiles_confirm_delete")tiles_android::deletePreset(pendingTilesDelete);
+        else if(name!="qol_tiles_keep" && name!="button_cancel")return;
+        pendingTilesDelete.clear();
+    } else if(name=="qol_tiles_import") {
         if(tiles_android::openPicker())return;
         tiles_android::status="Could not open the document picker";
     } else if(name=="qol_tiles_export") {
@@ -1920,13 +1947,20 @@ void selectTilesButton(const std::string& name) {
         const auto pages=tilesPages();
         tilesPage=(tilesPage+(name=="qol_tiles_previous"?pages-1:1))%pages;
     } else {
-        const std::string prefix="qol_tiles_apply_";
+        const std::string deletePrefix="qol_tiles_delete_";
+        const bool deleting=name.compare(0,deletePrefix.size(),deletePrefix)==0;
+        const std::string prefix=deleting?deletePrefix:"qol_tiles_apply_";
         if(name.compare(0,prefix.size(),prefix)!=0)return;
         std::istringstream input(name.substr(prefix.size()));
         size_t index;
         char trailing;
-        if(!(input>>index) || (input>>trailing) || index>=tiles_android::files.size())return;
-        tiles_android::apply(index,current);
+        if(!(input>>index) || (input>>trailing) || index>=tilesPanelFiles.size())return;
+        const auto& filename=tilesPanelFiles[index];
+        if(deleting)pendingTilesDelete=filename;
+        else {
+            const auto file=std::find(tiles_android::files.begin(),tiles_android::files.end(),filename);
+            if(file!=tiles_android::files.end())tiles_android::apply(file-tiles_android::files.begin(),current);
+        }
     }
     redrawTilesPanel(current);
 }
@@ -1934,6 +1968,7 @@ void selectTilesButton(const std::string& name) {
 void updateTiles() {
     const auto* current=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
     if(tiles_android::activeWorld && tiles_android::activeWorld!=current) tiles_android::clear();
+    if(!current || (tilesPanelWorld && tilesPanelWorld!=current))pendingTilesDelete.clear();
     if(tilesDialog && tilesPanelWorld==current && current && localPickerOpen()) {
         const auto now=std::chrono::steady_clock::now();
         if(now>=nextTilesRefresh) {
@@ -1981,6 +2016,7 @@ void selectDialogButton(VariantList* args) {
     if (cancel) {
 #ifdef __ANDROID__
         if(musicDialog&&(musicForm==MusicForm::Bpm||musicForm==MusicForm::Delete)) {selectMusicButton("button_cancel");return;}
+        if(tilesDialog&&!pendingTilesDelete.empty()) {selectTilesButton("button_cancel");return;}
 #endif
         if (Entity* scroll=find("scroll_child",localPreviewDialog))
             killDialog(scroll,true,false);
@@ -2713,6 +2749,7 @@ void sendPacket(int type,const std::string& message,void* peer) {
     };
 #ifdef __ANDROID__
     if (matchesChatCommand("/tiles")) {
+        pendingTilesDelete.clear();
         tilesRequestWorld=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
         if(!tilesRequestWorld)real::LogToConsole("Enter a world to use /tiles.");
         return;

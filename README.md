@@ -4,7 +4,7 @@ This repository contains the modified native source and build inputs. Unchanged 
 
 ## Installation
 
-1. Download the [4.03 tile-layout build](../../raw/android-4.03-tiles-placement/libosgtqol.so) or build it locally.
+1. Download the [4.03 tile-layout build](../../raw/android-4.03-tiles-presets/libosgtqol.so) or build it locally.
 2. Select the original Growtopia 4.03 ARM64 APK and libosgtqol.so in [GrowSlopPatcher](https://github.com/cernodile/GrowSlopPatcher), patch, then install the resulting APK.
 
 There is only one deliverable, libosgtqol.so. The Android document-picker helper is compiled to DEX at build time and embedded in the ELF; it is loaded by the native library at runtime. No extra APK files, manifest changes, additional native libraries or custom patcher are required.
@@ -16,6 +16,8 @@ saves the current world to Downloads and adds a copy to the local list. On
 Android versions below 10 the file goes in the game's external Downloads folder. **Import**
 opens the Android picker for a `.gtiles` file. Select a layout to preview it from
 the top-left of the current world. **Hide preview** clears the overlay.
+Each row has a **Delete** button. The confirmation shows the whole filename
+and removes its saved copy from the local list.
 
 The file records every tile coordinate, foreground and background items, tile
 flags, visual indices, and extra type tags. It preserves the item on 4.03 Display
@@ -25,10 +27,12 @@ configuration is represented by its extra type only.
 
 Matching layers stay in the stock renderer. Re-export 5.62 layouts with the
 updated exporter to include source artwork and item identities. The preview
-uses that artwork for differing tiles and mature trees when available.
+prefers matching 4.03 artwork and can use the exported artwork when it is
+unavailable locally.
 A blue top-left square marks an extra block at an empty position. A red square
 marks a wrong block and appears alongside the translucent correct block when
-its artwork is available. Display Blocks use stock item sizing, and each shelf
+its artwork is available. A background beneath a live foreground block uses
+only the placement square. Display Blocks use stock item sizing, and each shelf
 slot keeps its own preview. Some animated or configured
 appearances differ from placed tiles. Export and preview use the local map.
 
