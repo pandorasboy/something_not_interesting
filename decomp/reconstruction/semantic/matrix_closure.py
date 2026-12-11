@@ -140,8 +140,10 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     u.reg_write(ac.UC_ARM64_REG_SP,SP);u.reg_write(ac.UC_ARM64_REG_NZCV,(seed&1)*0xf0000000)
     u.reg_write(ac.UC_ARM64_REG_FPCR,0);u.reg_write(ac.UC_ARM64_REG_FPSR,0)
     reads=set();writes=set();stack_written=set();trace=[];bad=[];immutable_read=set();tls_read=set();slot_read=set()
+    freed_bytes=set()
     def access(uc,k,at,size,v,_):
         span=set(range(at,at+size))
+        if span&freed_bytes:bad.append(('access_after_free',at,size));uc.emu_stop();return
         if allow_stack and SP-4096<=at<at+size<=SP:
             if k==UC_MEM_WRITE:stack_written.update(span)
             elif not span<=stack_written:bad.append(("uninitialized_stack",at,size));uc.emu_stop()
@@ -188,6 +190,9 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
                 bad.append(("heap_boundary_mismatch",ep,site,actual,arg));uc.emu_stop();return
             if response is not None:
                 uc.reg_write(ac.UC_ARM64_REG_X0,response)
+            if record["symbol"]=="free":
+                assert arg in regions and not set(range(arg,arg+len(regions[arg])))&freed_bytes
+                freed_bytes.update(range(arg,arg+len(regions[arg])))
             heap_events.append(dict(owner=owner,site=site,plt=plt,return_site=return_site,
                 argument=actual,response=response,synthetic_return=ep,symbol=record["symbol"]))
         elif at not in code or size!=4:
