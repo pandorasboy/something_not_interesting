@@ -323,7 +323,7 @@ def verify_indirect(data,indirect,text,native,image_base):
     assert report.get("lifted_plt_dependencies",0)==sum(row["kind"]=="text" for row in roots)
     return {row["va"]+image_base:row for row in roots},report
 
-def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None,bulk_scheduled_switch=None,scheduled_semantics=None,tile_queries=None,clothing_queries=None,angle_normalize=None,integer_normalize_copy=None,bulk_recovery=None,bulk_recovery_retry=None,bulk_facade_deque=None,bulk_last_facade=None,deque_subtract=None,avatar_pose=None,bulk_range=None,bulk_iterator_range=None,bulk_pose_more=None,bulk_pose_tile=None,bulk_linear_fit=None,tile_coordinate=None,bulk_ui_query=None,bulk_display_object=None,bulk_world_count=None,bulk_remaining_query=None,bulk_hud_object=None,bulk_expanded_graph=None,bulk_reachable_cfg=None,primitive_models=None,leaf_family=None,scalar_contracts=None,image_references=None,relational_queries=None,bulk_recursive=None,forwarding_contracts=None,direct_forwarding=None,framed_delegation=None,bulk_memory=None,ordered_delegation=None,bounded_geometry=None,bounded_bytes=None,transform_matrix=None,transform_normalize=None,matrix_closure=None,game_state=None,clock_state=None):
+def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,virtual=None,fp_data=None,indirect=None,vector_arithmetic=None,vector_geometry=None,vector_point_conversion=None,vector_integer_geometry=None,vector_integer_distance=None,vector_normalize=None,vector_integer_normalize=None,vector_small_integer_normalize=None,vector_normalize_copy=None,bulk_local_fp=None,bulk_closed=None,bulk_closed_tail=None,bulk_extended=None,bulk_simd=None,bulk_integer_simd=None,bulk_aligned=None,recovered_geometry=None,bulk_global=None,bulk_provenance=None,avatar_tile_fields=None,bulk_fde=None,bulk_objects=None,bulk_virtual=None,display_coordinates=None,bulk_immutable_retry=None,bulk_switch=None,origin_ratio=None,bulk_scheduled_switch=None,scheduled_semantics=None,tile_queries=None,clothing_queries=None,angle_normalize=None,integer_normalize_copy=None,bulk_recovery=None,bulk_recovery_retry=None,bulk_facade_deque=None,bulk_last_facade=None,deque_subtract=None,avatar_pose=None,bulk_range=None,bulk_iterator_range=None,bulk_pose_more=None,bulk_pose_tile=None,bulk_linear_fit=None,tile_coordinate=None,bulk_ui_query=None,bulk_display_object=None,bulk_world_count=None,bulk_remaining_query=None,bulk_hud_object=None,bulk_expanded_graph=None,bulk_reachable_cfg=None,primitive_models=None,leaf_family=None,scalar_contracts=None,image_references=None,relational_queries=None,bulk_recursive=None,forwarding_contracts=None,direct_forwarding=None,framed_delegation=None,bulk_memory=None,ordered_delegation=None,bounded_geometry=None,bounded_bytes=None,transform_matrix=None,transform_normalize=None,matrix_closure=None,game_state=None,clock_state=None,clock_extension=None,bulk_memory_selector_switch=None):
     data=elf.read_bytes()
     assert hashlib.sha256(data).hexdigest()==SHA
     text,symbols=read_elf(data)
@@ -936,6 +936,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     bulk_switch_rows={}
     bulk_switch_cases={}
     bulk_scheduled_switch_rows=set()
+    bulk_memory_selector_switch_rows=set()
     if bulk_objects is not None or bulk_virtual is not None or bulk_immutable_retry is not None:
         assert bulk_fde is not None and bulk_provenance is not None and bulk_global is not None
         from verify_closure_extension import verify
@@ -966,11 +967,12 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             bulk_object_names.update({a+IMAGE_BASE:n for a,n in v["object_names"].items()})
             bulk_scalar_roots.update(a+IMAGE_BASE for a in v["scalar_roots"])
             bulk_virtual_rows.update({a+IMAGE_BASE:n for a,n in v["virtual_rows"].items()})
-    for switch_batch,scheduled in ((bulk_switch,False),(bulk_scheduled_switch,True)):
+    for switch_batch,scheduled,memory in ((bulk_switch,False,False),(bulk_scheduled_switch,True,False),(bulk_memory_selector_switch,False,True)):
         if switch_batch is None:continue
         assert bulk_immutable_retry is not None and (not scheduled or bulk_switch is not None)
+        assert not memory or bulk_scheduled_switch is not None
         from verify_closure_extension import verify_switch
-        v=verify_switch(data,text,symbols,switch_batch,bulk_closed_seen,scheduled)
+        v=verify_switch(data,text,symbols,switch_batch,bulk_closed_seen,scheduled,memory)
         for va,row in v["roots"].items():
             a=va+IMAGE_BASE
             assert a in native and native[a]["defined_symbol"]=="1" and a not in machine_rows
@@ -979,6 +981,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
             bulk_closed_local[a]=False;bulk_closed_fp[a]=v["guarded"][va]
             bulk_switch_rows[a]=row["switch_evidence"]
             if scheduled:bulk_scheduled_switch_rows.add(a)
+            if memory:bulk_memory_selector_switch_rows.add(a)
             bulk_switch_cases[a]=v["counts"][va]
             bulk_new_readonly[a]=v["readonly"][va]
             bulk_new_reads[a]=v["read_counts"][va]
@@ -1037,7 +1040,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
     prefixes.update({a:0 for a in set(call_rows)|set(virtual_rows)|set(indirect_rows)|set(bulk_fp_rows)|set(bulk_closed_rows)})
     sem_records=disk_tsv(semantic)
     broad_semantic_rows={}
-    if any(x is not None for x in (primitive_models,leaf_family,scalar_contracts,image_references,relational_queries,forwarding_contracts,direct_forwarding,framed_delegation,ordered_delegation,bounded_geometry,bounded_bytes,transform_matrix,transform_normalize,matrix_closure,game_state,clock_state)):
+    if any(x is not None for x in (primitive_models,leaf_family,scalar_contracts,image_references,relational_queries,forwarding_contracts,direct_forwarding,framed_delegation,ordered_delegation,bounded_geometry,bounded_bytes,transform_matrix,transform_normalize,matrix_closure,game_state,clock_state,clock_extension)):
         from verify_broad_families import semantic_verify
         names={a:boundaries.get(a,{}).get("symbol") or r["name"] for a,r in native.items()}
         for batch,kind in ((primitive_models,"primitive"),(leaf_family,"leaf-family"),(scalar_contracts,"scalar-contract"),(image_references,"image-reference"),(relational_queries,"relational-query")):
@@ -1072,6 +1075,11 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         for batch,kind in ((game_state,"game"),(clock_state,"clock")):
             if batch is None:continue
             rows=verify_game_clock_state(data,text,symbols,batch,names,IMAGE_BASE,machine_rows,kind)
+            assert not set(rows)&set(broad_semantic_rows)
+            broad_semantic_rows.update(rows)
+        if clock_extension is not None:
+            from verify_clock_extension import verify as verify_clock_extension
+            rows=verify_clock_extension(data,text,symbols,clock_extension,names,IMAGE_BASE,machine_rows)
             assert not set(rows)&set(broad_semantic_rows)
             broad_semantic_rows.update(rows)
         derived=[dict(elf_va=f"{a-IMAGE_BASE:08x}",model=r["model"]) for a,r in sorted(broad_semantic_rows.items())]
@@ -1669,7 +1677,7 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         candidates={int(r["elf_va"],16)+IMAGE_BASE:r["model"] for r in disk_tsv(origin_ratio/"semantic-addresses-candidate.tsv")}
         assert len(records)==len(origin_ratio_rows)==len(candidates)==7
         assert candidates=={a:r["semantic_model"] for a,r in origin_ratio_rows.items()}
-        assert set(candidates)==set(bulk_switch_rows)-bulk_scheduled_switch_rows==origin_ratio_models
+        assert set(candidates)==set(bulk_switch_rows)-bulk_scheduled_switch_rows-bulk_memory_selector_switch_rows==origin_ratio_models
         fixtures=disk_tsv(origin_ratio/"origin-ratio-fixtures.tsv")
         assert len(fixtures)==1344
         assert {(int(r["elf_va"],16)+IMAGE_BASE,int(r["selector"],16),int(r["pair"])) for r in fixtures}=={(a,sel,k) for a in candidates for sel in selectors for k in range(16)}
@@ -1962,6 +1970,8 @@ def make_catalog(elf,base,control,leaf,semantic,out,calls=None,elf_data=None,vir
         "bulk_range_recovery_native_cases":2*range_recovery_count,
         "bulk_immutable_retry_models":bulk_retry_count,"bulk_immutable_retry_considered":bulk_retry_considered,
         "bulk_switch_models":len(bulk_switch_rows),"bulk_switch_native_cases":sum(bulk_switch_cases.values()),
+        "bulk_memory_selector_switch_models":len(bulk_memory_selector_switch_rows),
+        "bulk_memory_selector_switch_native_cases":sum(bulk_switch_cases[a] for a in bulk_memory_selector_switch_rows),
         "bulk_scheduled_switch_models":len(bulk_scheduled_switch_rows),
         "bulk_scheduled_switch_native_cases":sum(bulk_switch_cases[a] for a in bulk_scheduled_switch_rows),
         "bulk_object_tree_models":bulk_object_count,"bulk_object_tree_considered":bulk_object_considered,
@@ -2271,10 +2281,12 @@ if __name__=="__main__":
     p.add_argument("--matrix-closure",type=pathlib.Path)
     p.add_argument("--game-state",type=pathlib.Path)
     p.add_argument("--clock-state",type=pathlib.Path)
+    p.add_argument("--clock-extension",type=pathlib.Path)
+    p.add_argument("--bulk-memory-selector-switch",type=pathlib.Path)
     p.add_argument("--semantic",required=True,type=pathlib.Path)
     p.add_argument("--objdump",required=True)
     p.add_argument("--out",required=True,type=pathlib.Path)
     a=p.parse_args()
-    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio,a.bulk_scheduled_switch,a.scheduled_semantics,a.tile_queries,a.clothing_queries,a.angle_normalize,a.integer_normalize_copy,a.bulk_recovery,a.bulk_recovery_retry,a.bulk_facade_deque,a.bulk_last_facade,a.deque_subtract,a.avatar_pose,a.bulk_range,a.bulk_iterator_range,a.bulk_pose_more,a.bulk_pose_tile,a.bulk_linear_fit,a.tile_coordinate,a.bulk_ui_query,a.bulk_display_object,a.bulk_world_count,a.bulk_remaining_query,a.bulk_hud_object,a.bulk_expanded_graph,a.bulk_reachable_cfg,a.primitive_models,a.leaf_family,a.scalar_contracts,a.image_references,a.relational_queries,a.bulk_recursive,a.forwarding_contracts,a.direct_forwarding,a.framed_delegation,a.bulk_memory,a.ordered_delegation,a.bounded_geometry,a.bounded_bytes,a.transform_matrix,a.transform_normalize,a.matrix_closure,a.game_state,a.clock_state)
+    selected=make_catalog(a.elf,a.baseline,a.control,a.leaf,a.semantic,a.out,a.calls,a.elf_data,a.virtual,a.fp_data,a.indirect,a.vector_arithmetic,a.vector_geometry,a.vector_point_conversion,a.vector_integer_geometry,a.vector_integer_distance,a.vector_normalize,a.vector_integer_normalize,a.vector_small_integer_normalize,a.vector_normalize_copy,a.bulk_local_fp,a.bulk_closed,a.bulk_closed_tail,a.bulk_extended,a.bulk_simd,a.bulk_integer_simd,a.bulk_aligned,a.recovered_geometry,a.bulk_global,a.bulk_provenance,a.avatar_tile_fields,a.bulk_fde,a.bulk_objects,a.bulk_virtual,a.display_coordinates,a.bulk_immutable_retry,a.bulk_switch,a.origin_ratio,a.bulk_scheduled_switch,a.scheduled_semantics,a.tile_queries,a.clothing_queries,a.angle_normalize,a.integer_normalize_copy,a.bulk_recovery,a.bulk_recovery_retry,a.bulk_facade_deque,a.bulk_last_facade,a.deque_subtract,a.avatar_pose,a.bulk_range,a.bulk_iterator_range,a.bulk_pose_more,a.bulk_pose_tile,a.bulk_linear_fit,a.tile_coordinate,a.bulk_ui_query,a.bulk_display_object,a.bulk_world_count,a.bulk_remaining_query,a.bulk_hud_object,a.bulk_expanded_graph,a.bulk_reachable_cfg,a.primitive_models,a.leaf_family,a.scalar_contracts,a.image_references,a.relational_queries,a.bulk_recursive,a.forwarding_contracts,a.direct_forwarding,a.framed_delegation,a.bulk_memory,a.ordered_delegation,a.bounded_geometry,a.bounded_bytes,a.transform_matrix,a.transform_normalize,a.matrix_closure,a.game_state,a.clock_state,a.clock_extension,a.bulk_memory_selector_switch)
     extract_evidence(a.baseline,a.control,a.elf,a.objdump,selected,a.out)
     print(f"Preserved original instruction and candidate evidence for {len(selected)} entries")

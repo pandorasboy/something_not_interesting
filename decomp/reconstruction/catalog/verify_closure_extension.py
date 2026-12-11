@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Catalog validation of exact-object/tree and forward primary-vtable batches."""
 import bisect
+import hashlib
 import collections
 import csv
 import json
@@ -298,12 +299,31 @@ def verify(data,text,symbols,batch,kind,global_binding,names,prior_seen,prior_re
         virtual_rows=virtual_rows)
 
 
-def verify_switch(data,text,symbols,batch,prior_seen,scheduled=False):
+def verify_switch(data,text,symbols,batch,prior_seen,scheduled=False,memory=False):
     """Re-decode each exact table and independently check every selector replay."""
     import switch_batch as switch
     image=Image(data)
     report=json.loads((batch/"coverage.json").read_text())
-    if scheduled:
+    if memory:
+        assert not scheduled
+        from memory_selector_switch import decode_factory
+        decode=decode_factory()
+        accepted,total,source=1,60,16500551893
+        expected_vas={0xd5fadc}
+        pins={
+            "manifest.json":"b6ac459258d892df0b82fe3cf28ade22f3cc3aa464eda22e867dfc87478ec5f5",
+            "closure-manifest.json":"b6ac459258d892df0b82fe3cf28ade22f3cc3aa464eda22e867dfc87478ec5f5",
+            "coverage.json":"bf9b556b895e03c606d0014d4ffcd7e4598948cc6cd8d60721e8309e6a63e7d3",
+            "switch-evidence.json":"bedb8a332a926495f48ca8e700185119347f2dc1151749964ac2c32689281403",
+            "native-cpp-result.txt":"bcf671f92c22d92c4382fb9b8d4fbe9a07e54be7218b183820485ddd09195e40",
+            "call-fixtures.txt":"4d3a68e245af26f27bdf216e3a93ec46bee8777e9bb9a0f912b45fc4a531348c",
+            "native-oracle-functions.json":"f0e7ecf7fab773c606de59dee41ba435fe788fb3180f5af4bf65a412f5d7abb2",
+            "structural-diagnostics.json":"566604748db74277dfdfa22a604bfcd559359b9e4cc5326c48da7eedd5d75ca6",
+        }
+        for filename,digest in pins.items():
+            assert hashlib.sha256((batch/filename).read_bytes()).hexdigest()==digest
+        assert sum(report["structural_rejections"].values())==380
+    elif scheduled:
         from scheduled_switch import decode_factory
         decode=decode_factory()
         accepted,total,source=6,1074,16415383362
@@ -317,7 +337,7 @@ def verify_switch(data,text,symbols,batch,prior_seen,scheduled=False):
     assert (report["eligible"],report["considered"],report["lifted"],report["closure_functions"],report["native_cases_passed"])==(accepted,accepted,accepted,accepted,total)
     assert report["semantic_coverage_credit"]==0 and report["profile_counts"]=={"aligned_normal":accepted}
     assert (report["max_extent"],report["depth_limit"],report["execution_budget"])==(1024,32,8192)
-    assert report["classification"]==("exact_scheduled_switch_table_exhaustive_index_replay_candidate" if scheduled else "exact_compact_switch_table_exhaustive_index_replay_candidate")
+    assert report["classification"]==("exact_memory_selector_switch_table_exhaustive_index_replay_candidate" if memory else "exact_scheduled_switch_table_exhaustive_index_replay_candidate" if scheduled else "exact_compact_switch_table_exhaustive_index_replay_candidate")
     assert (batch/"native-cpp-result.txt").read_text().strip()==f"{total} direct native/compiled C++ fixture cases passed"
     roots=json.loads((batch/"manifest.json").read_text())
     rows={r["va"]:r for r in roots}
@@ -339,7 +359,10 @@ def verify_switch(data,text,symbols,batch,prior_seen,scheduled=False):
         words=[int(w,16) for w in r["words"]];off=text[4]+va-text[3]
         assert len(words)*4==size and data[off:off+size]==b"".join(w.to_bytes(4,"little") for w in words)
         decoded,why=decode(va,words,image)
-        if scheduled:assert switch.decode_switch(va,words,image)[1] is not None
+        if scheduled or memory:assert switch.decode_switch(va,words,image)[1] is not None
+        if memory:
+            from scheduled_switch import decode_factory as scheduled_decode
+            assert scheduled_decode()(va,words,image)[1] is not None
         assert why is None and decoded["switch_evidence"]==r["switch_evidence"]==evidence[va]["switch"]
         assert json.loads(json.dumps(decoded["ops"]))==r["ops"] and decoded["targets"]==r["targets"]==[]
         assert r["depth"]==0 and r["contains_internal_loop"]==calls.lift.has_back_edge(r["ops"])
@@ -362,7 +385,7 @@ def verify_switch(data,text,symbols,batch,prior_seen,scheduled=False):
         index,seed=divmod(k,2);bias=root-va
         assert bias==calls.lift.CODE_BIAS+(seed<<32)
         initial=w[5:39]
-        assert initial[e["entry_index_register"]]==(index-e["selector_delta"])&0xffffffff
+        if not memory:assert initial[e["entry_index_register"]]==(index-e["selector_delta"])&0xffffffff
         i=5+34+64+2+34+64
         n=w[i];i+=1;writes=dict(zip(w[i:i+2*n:2],w[i+1:i+2*n:2]));i+=2*n
         assert len(writes)==n and all(0<=b<=255 for b in writes.values())
@@ -387,6 +410,15 @@ def verify_switch(data,text,symbols,batch,prior_seen,scheduled=False):
             assert set(range(at,at+e["element_bytes"]))<=immutable.keys()
         else:assert pc not in trace and bias+e["default_va"] in trace
         s=evidence[va]["cases"][k]
+        if memory:
+            field=initial[e["entry_index_register"]]+e["selector_memory_offset"]
+            nbytes=e["selector_memory_bits"]//8
+            assert nbytes==4 and field%8+nbytes<=8 and (field&~7) in got
+            selector=(got[field&~7]>>(8*(field%8)))&((1<<(8*nbytes))-1)
+            assert selector==(index-e["selector_delta"])&0xffffffff
+            assert set(range(field,field+nbytes))<=reads
+            assert root+4*e["selector_load_index"] in trace
+            assert s["selector_address"]==field and s["selector_value"]==selector
         assert (s["index"],s["seed"],s["image_bytes"],s["read_bytes"])==(index,seed,len(immutable),len(reads))
         assert 0<=s["discovery_restarts"]<=64
         observed[va].add(k);readonly[va]+=len(immutable);read_counts[va]+=len(reads)
