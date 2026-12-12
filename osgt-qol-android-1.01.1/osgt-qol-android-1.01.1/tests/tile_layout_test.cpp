@@ -209,6 +209,12 @@ int main(int argc,char** argv) {
     assert(nativeBaseFrame(8,15,wide)==invalidNativeFrame);
     assert(nativeBaseFrame(4,8,{})==invalidNativeFrame);
     assert(catalogCellFits(7,15,512,512,64,32) && !catalogCellFits(8,15,512,512,64,32));
+    // The shelf's catalog cell still exists when another tile configures
+    // the shared surface as a grid of 64px animations.
+    const NativeAtlas doubled{100,200,8,8,64,64};
+    assert(nativeBaseFrame(6,9,doubled)==invalidNativeFrame);
+    assert(catalogCellFits(6,9,512,512));
+    assert(!catalogCellFits(6,9,512,512,64,64));
     assert(nativeVariantFrame(4,8,2,0,regular,regular)==132);
     assert(nativeVariantFrame(4,8,2,37,regular,regular)==201);
     assert(nativeVariantFrame(4,8,5,37,regular,regular)==201);

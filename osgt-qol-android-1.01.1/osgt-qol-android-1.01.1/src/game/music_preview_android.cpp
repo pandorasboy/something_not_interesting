@@ -286,11 +286,24 @@ void exportWorldSheet(const World* world,const WorldRenderer* renderer) {
     }
 }
 
-void refreshSongs() {
-    songs.clear(); selected=0;
-    const auto dir=folder(); if(dir.empty()) {status="App storage unavailable";return;}
-    songs=music_library::list(dir);
+bool refreshSongs() {
+    const auto dir=folder();
+    if(dir.empty()) {status="App storage unavailable";return false;}
+    auto updated=music_library::list(dir);
+    if(updated==songs)return false;
+    const auto current=selected<songs.size()?songs[selected]:std::string();
+    const auto found=std::find(updated.begin(),updated.end(),current);
+    if(found==updated.end()) {
+        selected=0;
+        if(!current.empty()) {
+            stopAudio();
+            preparing=false;
+            preview.clear();
+        }
+    } else selected=static_cast<size_t>(found-updated.begin());
+    songs=std::move(updated);
     status=music_preview::decimal(songs.size())+" local song(s)";
+    return true;
 }
 bool deleteSelected(const std::string& expected) {
     if(selected>=songs.size() || songs[selected]!=expected) return false;

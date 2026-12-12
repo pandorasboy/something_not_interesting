@@ -14,7 +14,7 @@ void initialize();
 bool openPicker();
 bool canExportWorldSheet(const World* world);
 void exportWorldSheet(const World* world,const WorldRenderer* renderer);
-void refreshSongs();
+bool refreshSongs();
 bool deleteSelected(const std::string& expected);
 void select(size_t i,const void* world);
 bool place(int width,int height);

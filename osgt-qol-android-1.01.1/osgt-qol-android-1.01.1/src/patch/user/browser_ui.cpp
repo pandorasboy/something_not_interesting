@@ -12,6 +12,7 @@
 #include "game/struct/entity.hpp"
 #include "game/struct/entityutils.hpp"
 #include "game/struct/rtrect.hpp"
+#include "game/struct/renderutils.hpp"
 #include "game/struct/components/gamelogic.hpp"
 #include "patch/patch.hpp"
 #include <array>
@@ -975,6 +976,7 @@ Entity* optionsMenu(Entity* parent,bool fromMainMenu) {
 }
 constexpr uint32_t kPickerPanelColor=0x9f7d27a0u;
 constexpr uint32_t kDialogButtonColor=0xccb887ffu;
+constexpr uint32_t kMusicDeleteColor=MAKE_RGBA(173,40,54,255);
 // Native 4.03 AddEndDialog cancel/Back style.
 constexpr uint32_t kDialogCancelColor=0x04ccfdffu;
 constexpr int kBlueItemBox=0, kGreenItemBox=3;
@@ -1119,7 +1121,7 @@ enum class ButtonSize { Label, Cell, Flow };
 
 float pickerButton(Entity* parent,const std::string& name,const std::string& text,
                    float x,float y,float w,float h,bool active=false,ButtonSize buttonSize=ButtonSize::Label,
-                   float uniformScale=0.f) {
+                   float uniformScale=0.f,uint32_t backgroundColor=0) {
     const bool cancel=name=="button_cancel";
     const std::string label=cancel ? text : (active ? "`2" : "`o")+text+"`o";
     Entity* button=real::CreateTextButtonEntity(parent,name,0,0,label,false,0,"",false,"",true,false);
@@ -1143,7 +1145,7 @@ float pickerButton(Entity* parent,const std::string& name,const std::string& tex
     set(button,"alignment",Variant(uint32_t(ALIGNMENT_UPPER_LEFT)));
     pos(button,x+insetX,y+insetY);
     SetTextShadowColor(button,150);
-    const uint32_t tint=cancel?kDialogCancelColor:kDialogButtonColor;
+    const uint32_t tint=backgroundColor?backgroundColor:(cancel?kDialogCancelColor:kDialogButtonColor);
     real::AddBMPRectAroundEntity(button,tint,tint,pad,true,fs,font,false);
     if (Entity* background=find("BGRect"+name,parent)) {
         const float bgW=buttonSize==ButtonSize::Cell ? w : std::min(w,measured.x+2*pad);
@@ -1411,7 +1413,8 @@ void openLocalPreviewDialog(Entity* parent,const std::string& text,bool items,bo
     else if (localPreviewDialog && music) {
         // Native BPM editor uses the original dialog and scroll. Its text
         // field and all sibling background/focus entities stay together.
-        if(musicHasForm())set(localPreviewDialog,"color",Variant(kPickerPanelColor));
+        if(musicHasForm() && musicForm!=MusicForm::Delete)
+            set(localPreviewDialog,"color",Variant(kPickerPanelColor));
         else layoutMusicPanel(localPreviewDialog);
     } else
 #endif
@@ -1446,7 +1449,7 @@ constexpr size_t kMusicPageSize=4;
 size_t musicPage=0;
 float musicScale=1.f;
 const World* musicPanelWorld=nullptr;
-std::chrono::steady_clock::time_point nextMusicSheetCheck;
+std::chrono::steady_clock::time_point nextMusicSheetCheck,nextMusicRefresh;
 constexpr float kMusicRowFraction=.052f;
 std::string safeMusicText(std::string name) {
     for(char& c:name) if(c=='|'||c=='`'||c=='\r'||c=='\n'||static_cast<unsigned char>(c)<32)c='_';
@@ -1570,6 +1573,24 @@ void layoutMusicPanel(Entity* dialog) {
     const float W=width(),H=height(),pad=H*.012f,gap=H*.006f,row=H*kMusicRowFraction;
     const float panelW=std::min(W*.5f-pad,std::max(W*.36f,H*.59f));
     const float innerW=panelW-2*pad,half=(innerW-gap)*.5f;
+    if(musicForm==MusicForm::Delete) {
+        auto* panel=pickerPanel(dialog,W-pad-panelW,H*.095f,panelW,2*pad+3*row+2*gap);
+        if(!panel)return;
+        const float font=n.enforceFont(1,1.f,23.f);
+        const std::string labels[]{"Delete imported song?",safeMusicText(pendingSongDelete)};
+        for(size_t i=0;i<2;++i) {
+            if(auto* label=real::CreateTextLabelEntity(panel,"",pad,pad+i*(row+gap),labels[i])) {
+                real::SetupTextEntity(label,1,font);
+                const auto dimensions=vec(label,"size2d");
+                if(dimensions.x>innerW)real::SetupTextEntity(label,1,font*innerW/dimensions.x);
+            }
+        }
+        const float y=pad+2*(row+gap);
+        pickerButton(panel,"button_cancel","Keep song",pad,y,half,row,false,ButtonSize::Cell);
+        pickerButton(panel,"_button_qol_music_confirm_delete","Delete",pad+half+gap,y,half,row,
+                     false,ButtonSize::Cell,0.f,kMusicDeleteColor);
+        return;
+    }
     musicPage=std::min(musicPage,musicPages()-1);
     const size_t start=musicPage*kMusicPageSize;
     const size_t count=std::min(kMusicPageSize,music_android::songs.size()-std::min(start,music_android::songs.size()));
@@ -1577,7 +1598,7 @@ void layoutMusicPanel(Entity* dialog) {
     // Two matching button columns, a single checkbox/status row and a
     // full-width song list. No empty heading/status rows.
     const bool canDelete=!music_android::songs.empty();
-    const size_t rows=4+std::max<size_t>(1,count)+(paged?1:0)+(canDelete?1:0);
+    const size_t rows=5+std::max<size_t>(1,count)+(paged?1:0)+(canDelete?1:0);
     const float panelH=2*pad+rows*row+(rows-1)*gap;
     Entity* panel=pickerPanel(dialog,W-pad-panelW,H*.095f,panelW,panelH);
     if(!panel)return;
@@ -1601,10 +1622,11 @@ void layoutMusicPanel(Entity* dialog) {
     };
     // All control cells use the same exact width/height, fixed native
     // button backing rectangle and one font. Song rows alone span both cells.
-    auto button=[&](const std::string& name,const std::string& label,float x,float y,float w,bool active=false) {
+    auto button=[&](const std::string& name,const std::string& label,float x,float y,float w,bool active=false,
+                    uint32_t backgroundColor=0) {
         if(auto* cell=n.rect(panel,CL_Vec2f(x,y),CL_Vec2f(w,row),0,0)) {
             n.setName(cell,"QolMusicCell"+name);
-            pickerButton(cell,name,label,0,0,w,row,active,ButtonSize::Cell,musicScale);
+            pickerButton(cell,name,label,0,0,w,row,active,ButtonSize::Cell,musicScale,backgroundColor);
             musicCellText(cell,name,name=="button_cancel"?label:std::string(active?"`2":"`o")+label+"`o");
         }
     };
@@ -1634,8 +1656,10 @@ void layoutMusicPanel(Entity* dialog) {
         button("_button_qol_music_page_next",page+" >",pad+half+gap,y,half);
         y+=row+gap;
     }
+    button("_button_qol_music_import","Import .GMSF or .ZIP",pad,y,innerW);
+    y+=row+gap;
     if(canDelete) {
-        button("_button_qol_music_delete","Delete selected song",pad,y,innerW);
+        button("_button_qol_music_delete","Delete selected song",pad,y,innerW,false,kMusicDeleteColor);
         y+=row+gap;
     }
     if(!count)text("QolMusicEmpty","`oNo imported songs",pad,y);
@@ -1742,6 +1766,12 @@ void selectMusicButton(const std::string& name) {
         } else if(name=="qol_music_bpm_back"||name=="button_cancel")changeMusicView(MusicForm::Library);
         return;
     }
+    if(name=="qol_music_import") {
+        auto previous=music_android::status;
+        if(music_android::openPicker())music_android::status=std::move(previous);
+        refreshMusicButtons();
+        return;
+    }
     if(name=="qol_music_export") {
         auto* logic=real::GetApp()->GetGameLogic();
         if(logic && logic->m_pWorld==musicPanelWorld)
@@ -1796,19 +1826,31 @@ void selectMusicButton(const std::string& name) {
 void updateMusic() {
     const World* current=world()?real::GetApp()->GetGameLogic()->m_pWorld:nullptr;
     music_android::tick(current);
-    if(musicDialog && !musicHasForm() && localPickerOpen() &&
-       std::chrono::steady_clock::now()>=nextMusicSheetCheck)
-        syncMusicExportRow(localPreviewDialog,current);
+    if(musicDialog && !musicHasForm() && localPickerOpen() && current && current==musicPanelWorld) {
+        const auto now=std::chrono::steady_clock::now();
+        if(now>=nextMusicRefresh) {
+            nextMusicRefresh=now+std::chrono::seconds(1);
+            if(music_android::refreshSongs()) {
+                musicPage=music_android::selected/kMusicPageSize;
+                changeMusicView(MusicForm::Library);
+                return;
+            }
+        }
+        if(now>=nextMusicSheetCheck)syncMusicExportRow(localPreviewDialog,current);
+    }
     if(!musicRequestWorld)return;
     if(current!=musicRequestWorld) {musicRequestWorld=nullptr;return;}
     if(!localCommandReady()||menuOpen()||editor)return;
     musicRequestWorld=nullptr;
     Entity* parent=find("GUI");if(!parent)return;
-    if(music_android::preview.world!=current) {
-        musicPage=0;
-        music_android::refreshSongs();
+    if(musicForm==MusicForm::Library && music_android::refreshSongs())
+        musicPage=music_android::selected/kMusicPageSize;
+    nextMusicRefresh=std::chrono::steady_clock::now()+std::chrono::seconds(1);
+    if(music_android::preview.world!=current ||
+       (music_android::preview.song.first<0 && !music_android::songs.empty())) {
+        musicPage=music_android::selected/kMusicPageSize;
         if(!music_android::songs.empty()) {
-            music_android::select(0,current);
+            music_android::select(music_android::selected,current);
             applyMusicLayout();
         }
     }
@@ -1819,10 +1861,7 @@ void updateMusic() {
         if(form.empty())return;
         text+=form;
     } else if(musicForm==MusicForm::Delete) {
-        text+="add_label|small|Delete imported song?|left|\n";
-        text+="add_smalltext|"+safeMusicText(pendingSongDelete)+"|\n";
-        text+="add_button|qol_music_confirm_delete|Delete|noflags|0|0|\n";
-        text+="end_dialog|qol_local_music_delete|Keep song||\n";
+        text+="add_spacer|small|\nend_dialog|qol_local_music_delete|Keep song||\n";
     } else if(musicForm==MusicForm::Bpm&&music_android::preview.world==current) {
         text+="add_label|small|Music tempo|left|\n";
         text+="add_text_input|music_bpm|BPM (20-200)|"+music_preview::decimal(music_android::preview.bpm())+"|3|\n";

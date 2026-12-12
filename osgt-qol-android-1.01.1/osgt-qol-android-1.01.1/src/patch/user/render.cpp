@@ -110,6 +110,18 @@ static bool tileArtTextureReady(SurfaceAnim* atlas)
     return atlas && atlas->m_texture!=0xffff && atlas->GetWidth()>0 && atlas->GetHeight()>0;
 }
 
+static SurfaceAnim* tileArtCatalogAtlas(App* app,const ItemInfo& item)
+{
+    if (!real::TileArtResourceManager || !real::TileArtSmartFileName || !real::TileArtResourceSurface)
+        return nullptr;
+    const auto filename=tile_layout::catalogTextureName(item.m_fileName);
+    if (filename.empty()) return nullptr;
+    auto* resources=real::TileArtResourceManager();
+    if (!resources) return nullptr;
+    const auto path=real::TileArtSmartFileName(app,"game/"+filename);
+    return real::TileArtResourceSurface(resources,path,false);
+}
+
 tile_layout::NativeAtlas tiles_android::nativeAtlas(uint16_t id,const ItemInfo& item,SurfaceAnim** output)
 {
     if (output) *output=nullptr;
@@ -133,15 +145,7 @@ tile_layout::NativeAtlas tiles_android::nativeAtlas(uint16_t id,const ItemInfo& 
     // the ID-based loader had to substitute its global fallback. Do not
     // borrow that fallback's frames for another item.
     const bool nativeGrid=atlas!=nullptr;
-    if (!atlas && real::TileArtResourceManager && real::TileArtSmartFileName && real::TileArtResourceSurface) {
-        const auto filename=tile_layout::catalogTextureName(item.m_fileName);
-        if (!filename.empty()) {
-            if (auto* resources=real::TileArtResourceManager()) {
-                const auto path=real::TileArtSmartFileName(app,"game/"+filename);
-                atlas=real::TileArtResourceSurface(resources,path,false);
-            }
-        }
-    }
+    if (!atlas) atlas=tileArtCatalogAtlas(app,item);
     if (!tileArtTextureReady(atlas)) return {};
     if (output) *output=atlas;
     if (!nativeGrid) return {};
@@ -2013,7 +2017,8 @@ class Buildomatica : public patch::BasePatch
         const int right=bound(std::ceil((pos.x+view.x)/32.f),width);
         const int top=bound(std::floor(pos.y/32.f),height);
         const int bottom=bound(std::ceil((pos.y+view.y)/32.f),height);
-        const auto* info=real::GetApp()->GetItemInfoManager();
+        auto* app=real::GetApp();
+        const auto* info=app->GetItemInfoManager();
         auto* manager=real::MusicTileSheetManager?real::MusicTileSheetManager():nullptr;
         if(!info)return;
         auto readyAtlas=[](SurfaceAnim* atlas) {
@@ -2059,9 +2064,33 @@ class Buildomatica : public patch::BasePatch
             }
             return atlas;
         };
+        auto blitCell=[&](SurfaceAnim* atlas,uint8_t frameX,uint8_t frameY,int cellWidth,int cellHeight,
+                          const CL_Vec2f& point,const CL_Vec2f& scale,uint32_t color,bool flip) {
+            if (!tileArtTextureReady(atlas) || !real::TileArtBlitSection ||
+                !tile_layout::catalogCellFits(frameX,frameY,atlas->GetWidth(),atlas->GetHeight(),cellWidth,cellHeight))
+                return false;
+            const float x=frameX*cellWidth,y=frameY*cellHeight;
+            const Rectf section(x,y,x+cellWidth,y+cellHeight);
+            real::TileArtBlitSection(atlas,point.x,point.y,&section,&scale,ALIGNMENT_UPPER_LEFT,
+                                   color,flip,false,real::g_globalBatcher);
+            return true;
+        };
+        uint32_t lastShelfId=0;
+        SurfaceAnim* shelfAtlas=nullptr;
         auto sprite=[&](uint32_t id,uint16_t visual,const CL_Vec2f& point,CL_Vec2f scale,uint32_t color,bool flip,bool icon=false) {
             if (!localItem(id)) return false;
             const auto& item=info->m_itemInfo[id];
+            if (!icon && item.m_type==tile_layout::displayShelfType) {
+                // The shelf base is a regular 32px catalog cell. Resolve
+                // its named sheet once per pass and bypass the animation
+                // grid, which other items sharing the atlas can reconfigure.
+                if (lastShelfId!=id) {
+                    lastShelfId=id;
+                    shelfAtlas=tileArtCatalogAtlas(app,item);
+                }
+                if (blitCell(shelfAtlas,item.m_frameX,item.m_frameY,32,32,point,scale,color,flip))
+                    return true;
+            }
             SurfaceAnim* atlas=nullptr;
             tile_layout::NativeAtlas current{};
             if (icon) atlas=itemAtlas(id,true);
@@ -2092,14 +2121,7 @@ class Buildomatica : public patch::BasePatch
             const bool largeCell=!icon && (id==8306 || id==5020);
             const int cellWidth=largeCell || (!icon && (item.m_flags2&0x10000)) ? 64 : 32;
             const int cellHeight=largeCell?64:32;
-            if (!real::TileArtBlitSection ||
-                !tile_layout::catalogCellFits(frameX,frameY,atlas->GetWidth(),atlas->GetHeight(),cellWidth,cellHeight))
-                return false;
-            const float x=frameX*cellWidth,y=frameY*cellHeight;
-            const Rectf section(x,y,x+cellWidth,y+cellHeight);
-            real::TileArtBlitSection(atlas,point.x,point.y,&section,&scale,ALIGNMENT_UPPER_LEFT,
-                                   color,flip,false,real::g_globalBatcher);
-            return true;
+            return blitCell(atlas,frameX,frameY,cellWidth,cellHeight,point,scale,color,flip);
         };
         auto tree=[&](uint16_t id,int x,int y) {
             auto* atlas=renderer->m_treeImg;
