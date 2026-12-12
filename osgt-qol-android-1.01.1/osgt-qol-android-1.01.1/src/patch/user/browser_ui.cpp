@@ -36,7 +36,6 @@ namespace browser_ui {
 namespace {
 using namespace gt::ui;
 constexpr const char* kMusicTiming="osgt_qol_music_timing";
-constexpr const char* kOptimizeStockMusic="osgt_qol_optimize_stock_music";
 constexpr const char* kEnabled = "osgt_qol_browser_chat";
 constexpr const char* kOverlapChat = "osgt_qol_controls_overlap_chat";
 constexpr const char* kPanelChat = "osgt_qol_chat_in_menus_and_dialogs";
@@ -3228,14 +3227,7 @@ void appUpdate(App* app) {
 #ifdef __ANDROID__
     auto* timingOption=ready&&app?app->GetVar(kMusicTiming):nullptr;
     const bool trace=timingOption && timingOption->GetType()==Variant::TYPE_UINT32 && timingOption->GetUINT32()!=0;
-    auto* optimizeOption=ready&&app?app->GetVar(kOptimizeStockMusic):nullptr;
-    const bool optimize=optimizeOption && optimizeOption->GetType()==Variant::TYPE_UINT32 &&
-                        optimizeOption->GetUINT32()!=0;
-    auto* musicLogic=(trace||optimize)?app->GetGameLogic():nullptr;
-    auto* currentWorld=musicLogic?musicLogic->m_pWorld:nullptr;
-    if (currentWorld && !currentWorld->m_mapLoaded) currentWorld=nullptr;
-    music_android::configureStockMusic(optimize,trace,currentWorld);
-    music_android::timingBegin(trace,trace&&currentWorld?n.worldRenderer():nullptr);
+    music_android::timingBegin(trace,trace&&world()?n.worldRenderer():nullptr);
 #endif
     n.appUpdate(app);
 #ifdef __ANDROID__
@@ -3493,10 +3485,7 @@ public:
         game.hookFunction(drawTarget,&drawOverlay,&n.drawOverlay);
         game.hookFunction(appUpdateTarget,&appUpdate,&n.appUpdate);
 #ifdef __ANDROID__
-        if (music_android::installStockMusicOptimization())
-            game::OptionsManager::get().addCheckboxOption("qol","Performance",kOptimizeStockMusic,
-                "Optimize in-world music",[](VariantList* args) {toggleSetting(args,kOptimizeStockMusic);});
-        game::OptionsManager::get().addCheckboxOption("qol","Performance",kMusicTiming,"Log music timing",
+        game::OptionsManager::get().addCheckboxOption("qol","Performance",kMusicTiming,"Log music timing (logcat)",
             [](VariantList* args) {toggleSetting(args,kMusicTiming);});
 #endif
         game::OptionsManager::get().addCheckboxOption("qol","UI",kEnabled,"Web chat size and position",&toggle);

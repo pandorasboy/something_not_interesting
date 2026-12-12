@@ -4,7 +4,7 @@ This repository contains the modified native source and build inputs. Unchanged 
 
 ## Installation
 
-1. Download the [4.03 tile-layout build](../../raw/android-4.03-tiles-stock-music/libosgtqol.so) or build it locally.
+1. Download the [4.03 tile-layout build](../../raw/android-4.03-launch-recovery/libosgtqol.so) or build it locally.
 2. Select the original Growtopia 4.03 ARM64 APK and libosgtqol.so in [GrowSlopPatcher](https://github.com/cernodile/GrowSlopPatcher), patch, then install the resulting APK.
 
 There is only one deliverable, libosgtqol.so. The Android document-picker helper is compiled to DEX at build time and embedded in the ELF; it is loaded by the native library at runtime. No extra APK files, manifest changes, additional native libraries or custom patcher are required.
@@ -59,22 +59,15 @@ With **Show sheets** enabled, wrench a preview-only Audio Rack to inspect and ed
 
 Tap BPM on the right-side picker to open a stock native text-entry dialog, then enter 20–200 and Apply BPM. Reset BPM restores the imported tempo. The 4.03 preview commands are /items, /effects, /weather, /music, and /tiles. Newer-client catalogs, bundled texture tooling and carrier previews are not included.
 
-## In-world music performance
+## Music timing
 
-Enable **OSGT-QOL Settings → Performance → Optimize in-world music** to
-reuse resolved sheet sample filenames for the active world. Stock 4.03
-looks up the sample path again for every audible note, including a file
-existence check. The first use of a sample still goes through that lookup.
-The cache clears on map load, world exit, or disabling the option. Stock
-sequencing and audio submission still handle tempo, repeats, volume, and stop.
+Enable **OSGT-QOL Settings → Performance → Log music timing (logcat)** to
+record frame cadence, stock song-clock overshoot, and local `/music` dispatch
+timing in Android's system log. Read it with `adb logcat -s OSGTMusicTiming:I`.
 
-**Log music timing** controls diagnostics independently. Capture
-`adb logcat -s OSGTMusicTiming:I` to see frame cadence, stock column dispatch
-duration, stock filename lookup cost, and local `/music` preview dispatch.
-Test each playback mode at the same FPS limit and volume with a dense passage,
-a repeat, and a tempo change. Compare cold and warm runs. The stock timing
-log estimates capped song-clock overshoot. Android sample decoding and
-audio output latency require a separate device measurement.
+This recovery build uses stock in-world playback. It removes the two native
+startup hooks introduced by the sample-path cache and retains the tile atlas
+changes.
 
 ## Local build
 

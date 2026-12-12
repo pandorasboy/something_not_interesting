@@ -1,6 +1,5 @@
 #include "game/music_library.hpp"
 #include "game/music_export.hpp"
-#include "game/stock_note_paths.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -139,66 +138,7 @@ static void rackExportTest() {
     assert((decoded==music_export::RackBytes{23,0,26,0,29,0,20,0,16,0,100}));
 }
 
-static void stockNotePathTest() {
-    stock_music::NotePaths cache;
-    int firstWorld=1,secondWorld=2;
-    unsigned nativeLookups=0;
-    bool reused=false;
-    auto dispatch=[&](const std::string& filename) {
-        return cache.resolve(filename,[&] {
-            ++nativeLookups;
-            return "/sample-cache/"+filename;
-        },reused);
-    };
-
-    // Eight dense columns, twelve notes a column. Repeat the passage after
-    // changing the column interval. A cached path must resolve to the same
-    // file and preserve each dispatch in order.
-    using Event=std::pair<int,std::string>;
-    auto play=[&] {
-        std::vector<Event> events;
-        int time=0;
-        for (int pass=0;pass<4;++pass)
-            for (int column=0;column<8;++column) {
-                for (int row=0;row<12;++row)
-                    events.emplace_back(time,dispatch(samplePath({column%2?4:1,row,100})));
-                time+=pass<2?100:150;
-            }
-        return events;
-    };
-
-    const auto baseline=play();
-    assert(baseline.size()==384 && nativeLookups==384 && !reused);
-    cache.setWorld(&firstWorld);
-    nativeLookups=0;
-    assert(play()==baseline && nativeLookups==24);
-    nativeLookups=0;
-    assert(play()==baseline && nativeLookups==0);
-    cache.setWorld(&secondWorld);
-    assert(play()==baseline && nativeLookups==24);
-    cache.reset();
-    assert(play()==baseline && nativeLookups==48);
-    cache.setWorld(nullptr);
-    dispatch("audio/notes/piano_1.wav");
-    assert(!reused && nativeLookups==49);
-    cache.setWorld(&firstWorld);
-    dispatch("audio/other.wav");
-    dispatch("audio/notes/../outside.wav");
-    assert(!reused && nativeLookups==51);
-    unsigned emptyLookups=0;
-    for (int attempt=0;attempt<2;++attempt) {
-        assert(cache.resolve("audio/notes/piano_1.wav",[&] {
-            ++emptyLookups;
-            return std::string();
-        },reused).empty());
-        assert(!reused);
-    }
-    assert(emptyLookups==2);
-    std::cout<<"Stock note path fixture: 384 dispatches, 384 native lookups off, 24 cold and 0 warm on\n";
-}
-
 int main(int argc,char** argv) {
-    stockNotePathTest();
     exportTest();
     rackExportTest();
     Song s; std::string error; auto b=fixture(); assert(parse(b,s,error));

@@ -1,7 +1,6 @@
 #include "music_preview_android.hpp"
 #include "music_library.hpp"
 #include "music_export.hpp"
-#include "stock_note_paths.hpp"
 #include "tile_layout_android.hpp"
 #include <array>
 #include <android/log.h>
@@ -175,7 +174,6 @@ struct MusicTiming {
     ClockSample before;
     unsigned long20=0,long33=0;
     Timing cadence,update,stockOvershoot,previewLate,previewDispatch;
-    Timing stockAdvance,stockPath,stockCachedPath;
     void report() const {
         if(!update.count)return;
         constexpr const char* tag="OSGTMusicTiming";
@@ -186,51 +184,11 @@ struct MusicTiming {
             "stock_observed_column_transitions=%u capped_clock_overshoot_avg_ms=%.3f capped_clock_overshoot_max_ms=%.3f",
             stockOvershoot.count,stockOvershoot.mean(),stockOvershoot.max);
         __android_log_print(ANDROID_LOG_INFO,tag,
-            "stock_advance_calls=%u avg_ms=%.3f max_ms=%.3f native_path_calls=%u avg_ms=%.3f max_ms=%.3f cached_path_calls=%u avg_ms=%.3f max_ms=%.3f",
-            stockAdvance.count,stockAdvance.mean(),stockAdvance.max,
-            stockPath.count,stockPath.mean(),stockPath.max,
-            stockCachedPath.count,stockCachedPath.mean(),stockCachedPath.max);
-        __android_log_print(ANDROID_LOG_INFO,tag,
             "preview_notes=%u dispatch_late_avg_ms=%.3f dispatch_late_max_ms=%.3f native_audio_avg_ms=%.3f native_audio_max_ms=%.3f",
             previewDispatch.count,previewLate.mean(),previewLate.max,previewDispatch.mean(),previewDispatch.max);
     }
 };
 MusicTiming timings;
-using AdvanceStockSong=void(*)(WorldRenderer*);
-using ResolveSmartPath=std::string(*)(App*,std::string);
-AdvanceStockSong advanceStockSong=nullptr;
-ResolveSmartPath resolveSmartPath=nullptr;
-const void* stockNoteReturnAddress=nullptr;
-thread_local bool insideStockSong=false;
-thread_local bool traceStockSong=false;
-thread_local bool optimizeStockSong=false;
-thread_local stock_music::NotePaths stockNotePaths;
-
-void advanceStockSongHook(WorldRenderer* renderer) {
-    const bool trace=traceStockSong;
-    const double start=trace?nowMs():0;
-    const bool previousScope=insideStockSong;
-    insideStockSong=true;
-    advanceStockSong(renderer);
-    insideStockSong=previousScope;
-    if (trace) timings.stockAdvance.add(nowMs()-start);
-}
-
-// The return address identifies the single GetSmartFileName call in PlaySoundAsMusic.
-std::string resolveSmartPathHook(App* app,std::string path) {
-    if ((!optimizeStockSong && !traceStockSong) || !insideStockSong ||
-        __builtin_return_address(0)!=stockNoteReturnAddress)
-        return resolveSmartPath(app,std::move(path));
-    const bool trace=traceStockSong;
-    const double start=trace?nowMs():0;
-    bool reused=false;
-    auto result=optimizeStockSong
-        ? stockNotePaths.resolve(path,[&] {return resolveSmartPath(app,path);},reused)
-        : resolveSmartPath(app,std::move(path));
-    if (trace) (reused?timings.stockCachedPath:timings.stockPath).add(nowMs()-start);
-    return result;
-}
-
 // Native 4.03 sheet-note audio path. Only resolve ABI-exact exported names;
 // do not call the live world's AdvanceSong or edit its music/lock state.
 using NativeMusicValueGain=void(*)(GameLogicComponent*,std::string,float);
@@ -290,41 +248,6 @@ jstring JNICALL validateTiles(JNIEnv* env,jclass,jbyteArray bytes) {
     return tile_layout::decode(data,layout)?nullptr:env->NewStringUTF("Invalid or unsupported tile layout");
 }
 }
-bool installStockMusicOptimization() {
-    auto& game=game::GameHarness::get();
-    auto* handle=game.getGameHandle();
-    if (!handle) return false;
-    auto* advance=dlsym(handle,"_ZN13WorldRenderer11AdvanceSongEv");
-    auto* resolve=dlsym(handle,"_ZN3App16GetSmartFileNameESs");
-    auto* play=dlsym(handle,"_ZN18GameLogicComponent16PlaySoundAsMusicESsf");
-    Dl_info info{};
-    if (!advance || !resolve || !play || !dladdr(play,&info)) return false;
-    const auto base=reinterpret_cast<uintptr_t>(info.dli_fbase);
-    if (reinterpret_cast<uintptr_t>(advance)!=base+0xd699e4 ||
-        reinterpret_cast<uintptr_t>(resolve)!=base+0xb33238 ||
-        reinterpret_cast<uintptr_t>(play)!=base+0xbdeab8) return false;
-    uint32_t callInstruction=0;
-    std::memcpy(&callInstruction,reinterpret_cast<const void*>(base+0xbdebe8),sizeof(callInstruction));
-    if (callInstruction!=0x97f5e272) return false;
-
-    stockNoteReturnAddress=reinterpret_cast<const void*>(base+0xbdebec);
-    game.hookFunction(resolve,&resolveSmartPathHook,&resolveSmartPath);
-    if (!resolveSmartPath) return false;
-    game.hookFunction(advance,&advanceStockSongHook,&advanceStockSong);
-    if (!advanceStockSong) return false;
-    game::EventsAPI::get().m_sig_onMapLoaded.connect([](void*,int64_t,int64_t,int64_t) {
-        if (optimizeStockSong) stockNotePaths.reset();
-    });
-    return true;
-}
-
-void configureStockMusic(bool optimize,bool trace,const void* world) {
-    traceStockSong=trace && world;
-    const bool next=optimize && world;
-    if (next || optimizeStockSong) stockNotePaths.setWorld(next?world:nullptr);
-    optimizeStockSong=next;
-}
-
 void timingBegin(bool enabled,const void* renderer) {
     if(!enabled) {
         if(timings.enabled) {timings.report();timings={};}
