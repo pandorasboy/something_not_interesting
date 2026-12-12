@@ -1,10 +1,15 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 160 verified; consolidated 463-root catalog pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 162 verified; copy-loop reconstruction pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits, completed runs and validated artifacts take precedence over older notes.
 
-## Current verified baseline and consolidated replay
+
+## Catalog 162 verified; copy-loop reconstruction pending
+Catalog 162 run 48970705385, code 588115e68a63b3f632e6d1c64f858f68d54ef23f, artifact 16615737668, expires 2027-01-11 12:12:47 UTC. Actual ZIP SHA-256 fc9a8d942115c8f7fc1acb55083325226243d1d0712cc8665e092bd49558f5d6, summary d3197104f5cfbffd52ba81c04ff07c85b05d7ba38e24890e451f06a997e39e21, inventory dd7205d82920883277a2a4e5efb4cdeb459ad9673ea18a987374567e298e541d. Downloaded, independently hashed, CRC checked, counted 48,120 defined entries and 25,926 unique modeled dynamic starts (53.88%), 22,194 remaining; 17,202 machine, 15,954 semantic, 8,895 other named semantic, 25,937 modeled incl non-dynamic. 161 failed, corrected 162 supersedes it. Earlier catalog 160 status below is historical.
+Pending copy_loop_families.py, compiled comparator and targeted workflow: 220 ranked wrappers and distinct 220 original loop dependencies using concrete PLT target normal-return synthetic byte snapshot assignment boundary; 35 original trivial pointer memmove methods with overlapping/disjoint fixtures. Three unresolved direct assignment targets (and their wrappers) excluded. Intended 475 distinct roots, 7600 cases; no credit until native and compiled replay succeeds. No actual nontrivial assignment semantics or unwind claimed. Next inspect remaining allocator shapes and named destructor dependencies.
+
+## Historical catalog 160 baseline and consolidated replay
 
 Catalog 159 and 160 succeeded and ZIP hashes/CRCs and inventory counts were independently checked. Catalog 160 is the last fully verified catalog: 48,120 distinct dynamic defined starts; 25,463 modeled (52.92%), 22,657 remaining; 17,202 machine, 15,491 semantic, 8,819 other named semantic models, 34,998 compiled native machine-oracle cases. 25,474 unique modeled entries including non-dynamic.
 
