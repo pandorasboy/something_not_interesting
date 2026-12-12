@@ -136,6 +136,8 @@ def fixture(va,d,seed,raw,edges,slots,bindings):
         allocate(heap+384,176);store(HANDLE,bias+d["base_point"]);store(HANDLE+8,private);rd|=span(HANDLE+8,8)|span(private+8,4)
     store(private,bias+d["private_point"]);store(private+8,kind,4);store(private+16,desc)
     store(private+24,0,8);store(private+32,0)
+    # Null SmartPtr constructors still execute their typed atomic exchange.
+    rd|=span(private+32,8)|span(private+0x68,8)
     # ErrorDetails delegates to the original string constructor.
     lengths.append((source_at,3));allocate(heap,28)
     store(rep,3);store(rep+8,3);store(rep+16,0,4)
