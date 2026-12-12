@@ -4,6 +4,7 @@ on:
     branches: [decomp-4.03]
     paths:
       - 'decomp/reconstruction/catalog/**'
+      - 'decomp/reconstruction/semantic/scale_family_evidence.py'
       - '.github/workflows/reconstruction-catalog.yml'
   workflow_dispatch:
 permissions:

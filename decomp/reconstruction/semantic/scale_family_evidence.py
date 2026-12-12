@@ -9,13 +9,13 @@ sys.path[:0]=[str(ROOT/"semantic"),str(ROOT/"elf_data"),str(ROOT/"virtual")]
 import direct_forwarding as df
 from elf_image import Image
 from type_layout import relocation
-from capstone import Cs,CS_ARCH_ARM64,CS_MODE_ARM
 lift=df.lift
 CATALOG=16610206322
 SUMMARY_SHA="1135b47fac3cb3553012b0542035e128e5a0085a9ca60148582d0ced6f2d44e6"
 INVENTORY_SHA="4764655a30e76dde4991c45b305c88063c34d065ac4dda45efb26ae7ddc9cda3"
 def digest(b):return hashlib.sha256(b).hexdigest()
 def scan(data,catalog):
+    from capstone import Cs,CS_ARCH_ARM64,CS_MODE_ARM
     assert digest(data)==lift.SHA
     image=Image(data);assert not image.textrel
     text,symbols=lift.read_elf(data);stubs=df.exact_stubs(image,symbols)
