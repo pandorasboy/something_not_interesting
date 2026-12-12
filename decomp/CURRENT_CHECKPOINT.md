@@ -1,16 +1,38 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 164 independently verified; base destructor batch pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 164 independently verified; 125-root consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
+## Current verified baseline
 
-## Catalog 164 independently verified; base destructor chain batch pending
-Catalog 164 run 48981041236, code 9a173d743b03576f9ebd69611b6d03466b213bd8, artifact 16619828167 (expires 2027-01-11 14:05:29 UTC). Actual ZIP SHA-256 2ab78ba460e6005f2f12e0f9cec58bf7bc913af69fe6f6babe280d69c9ff9598; summary cdbca2b6c62ea689c1d7251a5929de9b74100acc0c124a781e65eb50225d1e6e; inventory c5834c606f833d1510163fc888ec6c149fbc94eb7d9a43d12123077215467db8. Independently downloaded, SHA/CRC checked; distinct dynamic defined 48,120, modeled 26,828 (55.75%), remaining 21,292; 17,202 machine, 16,856 semantic, 9,505 other named semantic, 26,839 incl non-dynamic. Regression 48981041252 success. Catalog 163 below is historical.
-Pending base destructor batch: six exact 60-byte base leaves and 37 exact 68-byte derived roots in two levels, requiring real GOT/primary destructor slot and zero-offset RTTI path, original nondeleting body execution and full initialized storage comparison; no deletion or unwind. 43 candidates, 16 fixtures each; preserve RTTI rejections. Next 31 RefCountedObject-based 112-byte roots with existing vector closure.
+| Field | Verified value |
+|---|---|
+| Catalog 164 code | 9a173d743b03576f9ebd69611b6d03466b213bd8 |
+| Run | [48981041236](https://github.com/pandorasboy/something_not_interesting/actions/runs/48981041236), success |
+| Artifact | 16619828167, expires 2027-01-11 14:05:29 UTC |
+| ZIP SHA-256 | 2ab78ba460e6005f2f12e0f9cec58bf7bc913af69fe6f6babe280d69c9ff9598 |
+| Summary SHA-256 | cdbca2b6c62ea689c1d7251a5929de9b74100acc0c124a781e65eb50225d1e6e |
+| Inventory SHA-256 | c5834c606f833d1510163fc888ec6c149fbc94eb7d9a43d12123077215467db8 |
+| Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
+
+Actual ZIP independently hashed, CRC checked, 48,120 distinct dynamic defined starts, 26,828 modeled (55.75%), 21,292 remaining; 17,202 machine, 16,856 semantic, 9,505 other named semantic, 26,839 incl non-dynamic.
+
+| Successful independent batch | Code commit | Native/compiled run | Artifact | New roots | Cases |
+|---|---|---|---|---:|---:|
+| Concrete base destructor chains | 47ef0f66074693c907c57a9017956237f2407fb3 | 48985423605 | 16620838422 | 16 | 256 |
+| Refcounted vector members | ce64b4000d6370bb78d3e5c1204b50f062afb285 | 48985594050 | 16621023564 | 31 | 496 |
+| SmartPtr member destruction and direct decrement | 26957367c492b8ca6918812ac10a2949f2306a85 | 48986124780 | 16622010940 | 7 | 112 |
+| AsyncResult destruction | ea11700be9522beaee842e90d51acce63c655aa1 | 48986490089 | 16621642304 | 71 | 1136 |
+| Total | | | | 125 | 2000 |
+
+All independently archive verified and disjoint from catalog 164. No new machine models, no terminal reference release or actual concurrent allocator behavior. All explicit conditional domains and negative evidence retained.
 
 
-- Pending direct vector member cohort: 31 out of 75 RefCountedObject-based 112-byte D1/D2 roots have exact 28-byte forwarder into verified custom vector destruction. Re-derive catalog 162/163 closure and catalog 164 candidates; prove concrete primary vtable and zero-offset RTTI path, run both vptr stores, original member forwarding, full vector/allocator closure on null/live bounded headers, and retain explicit nonmutating trait destroy boundary. Exclude 44 other member targets and any unproved RTTI. No credit before native/compiled success.
+### AsyncResult verification and new consolidated catalog
+- AsyncResult code ea11700be9522beaee842e90d51acce63c655aa1, native/compiled run 48986490089 and regression 48986490069 success. Artifact 16621642304 ZIP 9916d377418a7411b1ba3d5150e0bea4fc4e16917ae82adf1d56f51bdea43cdf (expiry 2027-01-11 14:37:48 UTC); evidence cd2845e0611ced327c7c85e158eeac3f478f869bf054b5a7a87790813bc491fc; fixtures 8dcbff437e62de216294eb15b7093e28f02d300e25d3cfdf3503512521c735dd; verdict de675910aac1c3b90cfe85ab2e4d4f540a400e7a97c2916f12cededf66ecdaf8. 71 roots: 70 AsyncResult D1/D2 and AsyncResultBase D1/D2, 1,136 comparisons, 1,976 actual nonterminal releases, zero native rejects. Two excluded alias sets (AsyncResult<void*> and AsyncResult<HttpResponse>), actual getImpl / pointer inequality / atomic release path with initialized nonnull Internal and null parent +0x68. No parent-detach/remove, terminal release or unwind claim.
+- Four targeted batch archives independently downloaded, SHA-256 and CRC checked, 125 distinct previously unmodeled dynamic starts confirmed against catalog 164 and each other; 2,000 comparisons. Base: 16, 256 cases, 480 vptr writes, 27 retained exclusions; vector: 31, 496 cases, 558 synthetic trait target entries and 372 lock/free/unlock each; SmartPtr: 7, 112 cases, 88 nonterminal releases, two alias exclusions; AsyncResult: 71, 1,136 cases, 1,976 releases, two alias exclusions. Regression runs 48985423563, 48985593878, 48986124739, 48986490069 all passed. Projected 26,953/48,120 (56.01%), 21,167 remaining, 16,981 semantic, 17,202 machine unchanged. New verifier pins all four archives plus catalog 164, independently rederives/replays exact ELF fixtures, validates compiled verdicts, structural exclusions and deduplicated coverage. Official baseline remains catalog 164 pending consolidated run.
+- Next: 97 allocate-and-copy roots (aa3171e65b9735ee16d60cf495a7e04f7231c8a6eda33bb002d77fb527572cf8), 146 AsyncResultBatch copy constructors, 82 boost indirect invoker roots require exact concrete callback target proof; 29 EntityComponent D0 require actual OnRemove/VariantDB and refcount/TLS paths. Remaining 38 RefCountedObject-based 112-byte roots include map/set/tree and complex members, plus 2 other base variants and 4 alias ambiguities across SmartPtr/AsyncResult. Do not retry 27 abstract/missing primary base roots without new concrete subobject proof. Three std allocator variants need distinct closure. No QoL changes.
 
 
 ### Verified base and vector member destruction
