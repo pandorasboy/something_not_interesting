@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """88 exact Boost small-object functor managers. Complete bounded operation
-set: copy/clone, destroy no-op, target RTTI, target address query, unknown op.
+set: copy/clone, destroy no-op, target RTTI (including unsigned operation >=4), target address query.
 Original GOT/RTTI/name identity plus explicit synthetic C-string comparison.
 No invocation, object lifetime, arbitrary type-info ABI or libc claim."""
 import argparse,collections,csv,hashlib,json,pathlib,struct,traceback
@@ -67,7 +67,7 @@ def fixture(image,va,raw,d,seed):
     rd=set();wr=set();slots={};extra={};closure={};cmp=None;endpoint=None
     if op in (0,1):
         rd|=sd.span(SRC,24);wr|=sd.span(base,24);expected[:24]=src[:24]
-    elif op==4:
+    elif op>=4:
         slots[d["typeinfo"]["slot"]]=d["typeinfo"]["va"];wr|=sd.span(base,10);sd.put(expected,0,type_at,8);sd.put(expected,8,0,2)
     elif op==3:
         rd|=sd.span(base,8)|sd.span(QUERY+8,8);wr|=sd.span(base,8)
@@ -122,7 +122,7 @@ def generate(a):
                 rejected.append(dict(va=va,name=n["name"],diagnostic=traceback.format_exc()));continue
             for vals,_ in cases:f.write(" ".join(f"{v:x}" for v in vals)+"\n")
             models.append(dict(va=va,name=n["name"],size=len(raws[va]),body_sha256=digest(raws[va]),model="BoostFunctorManagersModel::ManageSmallFunctor",descriptor=d,native_cases=CASES,case_evidence=[e for _,e in cases]))
-    report=dict(elf_sha256=mc.lift.SHA,source_catalog_artifact=CATALOG,inspection_artifact=INSPECTION,models=models,rejected=rejected,native_cases=len(models)*CASES,domain="bounded initialized disjoint 32-byte buffers and query type_info name pointer; exact 24-byte copy, no-op, concrete typeinfo store, target name identity or bounded synthetic strcmp with optional marker stripping; no callable invocation, object lifetime, libc or general RTTI ABI")
+    report=dict(elf_sha256=mc.lift.SHA,source_catalog_artifact=CATALOG,inspection_artifact=INSPECTION,models=models,rejected=rejected,native_cases=len(models)*CASES,domain="bounded initialized disjoint 32-byte buffers and query type_info name pointer; exact 24-byte copy, no-op, concrete typeinfo store for unsigned operations >=4, target name identity or bounded synthetic strcmp with optional marker stripping; no callable invocation, object lifetime, libc or general RTTI ABI")
     (a.out/"boost-functor-managers-evidence.json").write_text(json.dumps(report,indent=2)+"\n")
     for r in rejected[:10]:print("rejected",hex(r["va"]),r["diagnostic"])
     print(json.dumps(dict(models=len(models),native_cases=report["native_cases"],rejected=len(rejected))))
