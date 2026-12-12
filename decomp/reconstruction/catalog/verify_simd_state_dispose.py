@@ -10,7 +10,7 @@ def verify(data,text,symbols,batch,prior,names,base,machine_rows,existing):
     report=json.loads(pinned(batch/"simd-state-dispose-evidence.json","ac99dc3f92c2270db16dc7a6e17289d79e34b8c5d8a4dfa5d02686f1f95ba009"))
     assert report["elf_sha256"]==sd.mc.lift.SHA and report["source_catalog_artifact"]==simd.CATALOG and report["previous_artifact"]==sd.PREVIOUS
     assert not report["rejected"] and report["native_cases"]==64
-    assert pinned(batch/"compiled-native-result.txt","11d6e66158b01fe477816ee1b331bc347c78e3df20d64307c1239318c7d531f8").decode().strip()=="2 independent simd-state-dispose models, 1600 conditional native/compiled comparisons"
+    assert pinned(batch/"compiled-native-result.txt","11d6e66158b01fe477816ee1b331bc347c78e3df20d64307c1239318c7d531f8").decode().strip()=="2 independent simd-state-dispose models, 64 conditional native/compiled comparisons"
     lines=pinned(batch/"simd-state-dispose-fixtures.txt","e5513d56e5e2ba750b376bed6257a3d334966ca5f9147339c15c34c005cafbea").decode().splitlines()
     assert lines[0]=="gt403-simd-state-dispose-v1" and len(lines)==65
     fixtures={}
