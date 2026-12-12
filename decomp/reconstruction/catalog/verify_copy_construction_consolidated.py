@@ -125,4 +125,9 @@ def verify(data,text,symbols,inputs,inspection,closure,fde,names,base,machine_ro
     assert not set(out)&set(jobs)
     out.update(jobs)
     assert len(out)==653 and sum(r["native_cases"] for r in out.values())==10448
+    from verify_post_job_consolidated import verify as verify_post_job
+    more=verify_post_job(data,text,symbols,inputs,rank,native,prior,extra,names,base,machine_rows,{**existing,**out})
+    assert not set(out)&set(more)
+    out.update(more)
+    assert len(out)==725 and sum(r["native_cases"] for r in out.values())==11600
     return out
