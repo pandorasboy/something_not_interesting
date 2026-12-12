@@ -15,6 +15,9 @@ Pending trivial copy: 45 exact forwarders into direct memmove loops plus ten new
 
 - Second trivial copy run 48990378629 stopped before replay on duplicate underlying loop targets; regression 48990378614 passed. Actual inventory/rank shows 45 wrappers, 43 distinct loops (35 prior semantic, eight new); duplicate 0x1655e6c and 0x1685a74 each have two wrappers. Retain identical descriptor assertion and deduplicate only exact loop address. Revised cohort 53 distinct new roots/848 cases, four nontrivial exclusions. No failed-pass credit.
 
+
+- Pending pointer allocate-copy batch: 48 custom vector _M_allocate_and_copy roots plus 48 distinct 164-byte __uninitialized_copy_a raw-pointer loops. Re-derive all allocator arithmetic cohorts against pinned catalogs 160/162; run actual allocate, allocator identity, address-of, exact loop and ordered trait construct target entries. Explicit synthetic normally-returning snapshot at exact defined trait construct entry; source and destination bounded/disjoint, successful allocation and zero-length failed allocation cases only. Separate 48 normal-iterator loops and one std allocator route excluded. Intended 96 roots/1536 comparisons; no credit until pass.
+
 ## Historical catalog 164 baseline
 
 | Field | Verified value |
