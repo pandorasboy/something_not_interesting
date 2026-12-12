@@ -36,7 +36,14 @@ def derive(data,rank,prior,extra,native,inspection,atomic,previous,allocation,ol
         jv=es[44]["target_va"];j=jd[jv]
         aliases=r["aliases"];assert len(aliases)==2 and all(re.search(r"C[12]ERK",a) for a in aliases) and len({re.sub(r"C[12]E","C_E",a) for a in aliases})==1
         owner=r["name"].split("::JobAsyncWait(",1)[0];assert j["point"]["owner"]==owner.replace("JobAsyncWait<","JobAsync<",1)
-        assert es[128]["symbol"].endswith("D2Ev") and native[es[128]["target_va"]]["semantic_model"]
+        # The typed base destructor is an explicitly excluded unwind-only
+        # edge. The void* specialization is still unmodeled; prove its exact
+        # defined symbol and matching owner, but do not execute or credit it.
+        dv=es[128]["target_va"];dn=native[dv]
+        assert es[128]["symbol"].endswith("D2Ev") and es[128]["symbol"] in [a for _,a in symbols[dv]]
+        assert dn["defined_symbol"]=="1" and dn["name"]==j["point"]["owner"]+"::~JobAsync()"
+        if not dn["semantic_model"]:
+            assert (v,dv)==(0x151efbc,0x144d33c) and not dn["machine_lift"]
         w,l=struct.unpack_from("<II",b,52);assert w&0x9f00001f==0x90000001 and l&0xffc003ff==0xf9400021
         imm=mc.lift.sign_value((((w>>5)&0x7ffff)<<2)|((w>>29)&3),21);got=((v+52)&~4095)+(imm<<12)+8*((l>>10)&4095)
         gp=exact_pointer(image,got,p.vt);assert gp and gp["binding"]!="external_symbol_identity"
