@@ -1,0 +1,63 @@
+name: Exact inherited thread-base state destruction and disposal
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/thread_base_dispose.py'
+      - 'decomp/reconstruction/semantic/shared_state_dispose.py'
+      - 'decomp/reconstruction/include/gt403/thread_base_dispose.hpp'
+      - 'decomp/reconstruction/include/gt403/scalar_state_dispose.hpp'
+      - 'decomp/reconstruction/semantic/scalar_state_dispose.py'
+      - 'decomp/reconstruction/tests/thread_base_dispose_native.cpp'
+      - '.github/workflows/reconstruction-thread-base-dispose.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  thread-base-dispose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16608945300 765fdbc6c9a454f564bbb01f1728fbfa54f79c66cb0f548c6e389470d996e7a6 catalog
+          fetch 16602001061 906b2570c85e023d8fc4dad92798e4aa67f315a5cd8af703b2959219f6fdd975 inspection
+
+
+      - name: Replay exact native local closures and compile named models
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/thread_base_dispose.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --inspection "$RUNNER_TEMP/inspection" --out "$RUNNER_TEMP/thread-base-dispose"
+          c++ -std=c++17 -O2 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/thread_base_dispose_native.cpp -o "$RUNNER_TEMP/thread-base-dispose-native"
+          "$RUNNER_TEMP/thread-base-dispose-native" "$RUNNER_TEMP/thread-base-dispose/thread-base-dispose-fixtures.txt" | tee "$RUNNER_TEMP/thread-base-dispose/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-thread-base-dispose
+          path: ${{ runner.temp }}/thread-base-dispose/
+          if-no-files-found: ignore
+          retention-days: 30
