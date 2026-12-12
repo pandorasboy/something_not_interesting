@@ -9,6 +9,9 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 Catalog 163 run 48976904042, code cf62cfe99b630c8b8f057026c62275d041a4b118, artifact 16618996117 (expiry 2027-01-11 13:19:03 UTC), ZIP SHA-256 6a0a18d82797c49ea197ffee71e8592169b0d28c52cacec5ebb81676f0022179, summary SHA-256 5d0382812a8be5472234833a6c1c8bdad17e2b97c2e942eda4ed8120206e2614, inventory 4997ceb68e0afd83c35f521d700557274bb2b4c9b1d40ce2875a6aaede6ebf03. Actual downloaded archive independently SHA/CRC checked; 48,120 unique defined dynamic starts, 26,565 modeled (55.21%), 21,555 remaining; 17,202 machine, 16,593 semantic, 9,384 other named semantic models, 26,576 incl non-dynamic. Regression 48976904074 success. Catalog 162 below is historical.
 Pending: 112 custom vector destruction roots and 112 distinct _Destroy loop roots. Execute original address-of, allocator reference, loop and complete prior base/deallocation closure; exact original trait-destroy target entry, synthetic normally returning nonmutating callback with explicit order and caller-saved clobber. No trait target-body, element lifetime or unwind claim. Three std::allocator roots excluded. Intended 224 roots/3,584 cases, no credit until native/compiled workflow success and archive verification.
 
+
+- Vector element destruction first run 48979923456 failed before replay at an address-of dependency-index lookup (56 exact 20-byte address-of leaves outside bounded inspection); regression 48979923341 passed. Re-derive full original leaf extent, symbol, exact register-only identity body and hash directly from the authorized ELF for every leaf, retaining indexed digest checks when available. No credit for the failed pass; revised targeted replay pending.
+
 ## Historical catalog 162 baseline
 
 | Field | Verified value |

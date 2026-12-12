@@ -55,7 +55,13 @@ def derive(data,rank,prior,extra,old,native):
         lr=deps[es[52]["target_va"]];lv=lr["va"];lb=body(lr);new(lr)
         assert len(lb)==80 and set(e["offset"] for e in lr["edges"])=={28,40}
         adr,trait=[e["binding"] for e in lr["edges"]]
-        ad=deps[adr["target_va"]];adb=body(ad);identity(ad,adb)
+        adv=adr["target_va"];adb=exact(adv)
+        # 56 address-of leaves lie outside the pinned inspection's bounded
+        # direct-dependency list. Re-derive extent, symbol and full leaf body.
+        assert adr["symbol"] in [a for _,a in symbols[adv]] and native[adv]["semantic_model"]=="NonOwningHelperModel::address_of"
+        ad=deps.get(adv,dict(va=adv,edges=[]))
+        if adv in deps:assert adb==body(ad)
+        identity(ad,adb)
         tv=trait["target_va"];tb=exact(tv)
         assert "__alloc_traits<" in native[tv]["name"] and ">::destroy(" in native[tv]["name"]
         assert trait["symbol"] in [a for _,a in symbols[tv]]
@@ -66,7 +72,7 @@ def derive(data,rank,prior,extra,old,native):
         for off in (36,52,60):bind(r,b,off,es[off])
         bind(lr,lb,28,adr);bind(lr,lb,40,trait)
         raw[va]=b;raw[lv]=lb;raw[ar["va"]]=ab;raw[ad["va"]]=adb;raw[tv]=tb
-        common=dict(bd[base],base=base,loop=lv,allocator_ref=ar["va"],address_of=ad["va"],trait_boundary=trait,trait_body_sha256=digest(tb),trait_body_size=len(tb),loop_sha256=digest(lb),loop_stride=stride,root_binding=es[52],allocator_binding=es[36],address_binding=adr,base_binding=es[60])
+        common=dict(bd[base],base=base,loop=lv,allocator_ref=ar["va"],address_of=ad["va"],address_of_sha256=digest(adb),trait_boundary=trait,trait_body_sha256=digest(tb),trait_body_size=len(tb),loop_sha256=digest(lb),loop_stride=stride,root_binding=es[52],allocator_binding=es[36],address_binding=adr,base_binding=es[60])
         assert va not in desc and lv not in desc
         rows[va]=r;rows[lv]=lr
         desc[va]=dict(common,full=True,additional_bodies=[base,*bd[base]["additional_bodies"],lv,ar["va"],ad["va"]])
