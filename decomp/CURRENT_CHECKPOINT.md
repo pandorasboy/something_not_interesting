@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 153 verified; catalog 154 and avatar-family batch pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 153 verified; catalogs 154/155 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -15,7 +15,7 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Catalog ZIP SHA-256 | `4bf3592c8e4083d220e7b536abcc928c42ad94887f9409cefc2c54508c98f1d9` (independently rehashed and CRC checked) |
 | Catalog artifact expiry | 2027-01-11 09:30:55 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 154 run 48959175240, commit `86c645234ea7f83f65aaf5a8b06a76732ecc348b` (346 independently verified roots); avatar deleting batch run 48959563429, commit `16a859dcf29dc78a0e2c49f939dcd01601262447` (up to 303 candidates, not verified). |
+| Pending integration or verification | Catalog 154 run 48959175240 (346 roots); catalog 155 run 48959937249, commit `ba0de424757a8aa2492e0404ab7c5424058d557c` (649 independently verified new roots total). |
 
 | Measure | Verified count |
 |---|---:|
@@ -30,6 +30,13 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 | Distinct bulk candidates / accepted / rejected | 2,145 / 1,924 / 221 |
 
 The catalog contains 57,572 native text entries and 23,953 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+
+### Verified 303 avatar-family models and catalog 155 consolidation
+
+The second bulk family completed successfully. Native/compiled run [48959563429](https://github.com/pandorasboy/something_not_interesting/actions/runs/48959563429) at `16a859dcf29dc78a0e2c49f939dcd01601262447` and regression 48959563328 passed. Artifact 16610053827 ZIP SHA `cf85b327c17fbd454c7db3c94bd6a6f1243e995d3f19702c9fc51494fe5c1c1d`, expiry 2027-01-11 09:47:46 UTC. Independently rehashed/CRC checked actual ZIP and evidence/fixtures/verdict; evidence `d36091da30dc0276b9a0f1358326566964d422f731c8f9c2f1e2d9e9fe5d2579`, fixtures `f5f2f031873de841626be3927b53bbceb6691ecdc874e6a4cdca706ff5265ed0`, verdict `5aadcb3602f3ae4d286d590aaa6a05957f5023241b524998a9fba6490c02a183`. 4,849 fixture lines including header, actual verdict "303 independent avatar-deleting-families models, 4848 conditional native/compiled comparisons". Zero structural rejects and zero native rejects. All 303 distinct starts defined and unmodeled in actual catalog 153, disjoint from all 346 bulk shared roots. Original individual exact D0 primary slot offset 8, concrete RTTI chain with unique zero-offset inheritance path to actual base, exact normalized 36-byte wrapper and two original defined PLT targets, 280 GenericAvatarRenderObject and 20 AvatarRenderObject roots. Three additional new stand-alone models 0xff07c8, 0xfcf6b0 and 0xfd0624, counted only after independent 16-case root replay. Full initialized 256-byte receiver, disjoint payloads and nodes, exact read/write sets and original trace; two image biases, eight bounded shapes and four owned-pointer masks at each bias (correlated with shape). 19,598 ordered synthetic free events: tree 34, base 34, generic 50, base D0 1,000 (20*50), generic D0 18,480 (280*66); all 4,800 deleting-destructor receiver frees are last; no post-free access. Actual allocator, unwind, arbitrary class layout and intermediate-observer equivalence not claimed. Details of exact common bodies and relocation slots in preceding section.
+
+Both bulk families collectively **649 distinct previously unmodeled starts, 10,384 native/compiled comparisons, zero native rejects**. Projected aggregate 24,591/48,120 (51.10%), 23,529 remaining, +1.349 percentage points vs 153, 531 above halfway, 17,202 machine and 14,619 semantic; 34,998 native machine cases unchanged. Catalog 154 (346 roots) run 48959175240 in progress at last observation; regression 48959175235 passed. Catalog 155 consolidation commit `ba0de424757a8aa2492e0404ab7c5424058d557c` run [48959937249](https://github.com/pandorasboy/something_not_interesting/actions/runs/48959937249) in progress last observation. Adds `verify_avatar_deleting_families.py` which pins original evidence, recompared verdict, independently rederives concrete primary slots/RTTI/dependencies, replays all 4,848 cases and checks exact ordered free counts and dedup. Both aggregates must be checked before promotion; official remains 153 at this checkpoint, independently verified roots are not lost. 
+Next: fetch actual 154/155 conclusions and independent catalog ZIP/CRC/hash/inventory. If failed, inspect precise job failure and repair without weakening evidence. Retain throughput-first strategy. Next shared allocator dependency inspection (398 allocateMemory / 203 deallocate) as preceding section, then 88 Boost functor managers, 76 EndClothingParticles, 223 copy-forwarding family and other shared vector dependencies. Do not inflate with zero-length-only allocation or unresolved callback paths; select highest verified payoff. No unrelated QoL changes.
 
 ### Catalog 153 verified and pivot to scalable exact native families
 
