@@ -335,5 +335,491 @@
     },
     "web_renderer_blob": "4e1636ce60baaf9e31d5e7436122e996caffb1f2",
     "cumulative_missing_paths": 265
+  },
+  "batch_005_apk_remainder": {
+    "archive_sha256": "68757ba56651d89ecf587d0fa429194b83f9651dc0d56da295dbd5f6d18fe2a8",
+    "files": 129,
+    "bytes": 12135830,
+    "zip_crc_failures": 0,
+    "wrapper": "Remaining folders from growtopia.zip that wasn't touched before/",
+    "dex": {
+      "classes.dex": {
+        "version": "037",
+        "strings": 55134,
+        "types": 10642,
+        "protos": 15571,
+        "fields": 25416,
+        "method_ids": 65525,
+        "class_defs": 8775,
+        "native_methods": 91,
+        "app_classes": [
+          {
+            "class": "Lcom/rtsoft/growtopia/AppGLSurfaceView;",
+            "super": "Landroid/opengl/GLSurfaceView;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/AppRenderer$1;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/AppRenderer$1ConsumeResponseListenerImpl;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/AppRenderer$2;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/AppRenderer$3;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/AppRenderer;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/AppsFlyerManager$1;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/AppsFlyerManager;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x1"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/BuildConfig;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/CSTSWebView;",
+            "super": "Landroid/webkit/WebView;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/CSTSWebViewClient$CSTSWebViewClientCallback;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x600"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/CSTSWebViewActivity;",
+            "super": "Landroid/app/Activity;",
+            "flags": "0x1"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/CSTSWebViewClient;",
+            "super": "Landroid/webkit/WebViewClient;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/HeightProvider$1;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/HeightProvider$HeightListener;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x601"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/HeightProvider;",
+            "super": "Landroid/widget/PopupWindow;",
+            "flags": "0x1"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/Main$1;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity;",
+            "super": "Landroid/app/Activity;",
+            "flags": "0x1"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/Main;",
+            "super": "Lcom/rtsoft/growtopia/SharedActivity;",
+            "flags": "0x1"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/PermissionActivity$1;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/PermissionActivity$2;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/PermissionActivity;",
+            "super": "Landroid/app/Activity;",
+            "flags": "0x1"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$attr;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$color;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$dimen;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$drawable;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$id;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$integer;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$layout;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$mipmap;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$raw;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$string;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$style;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$styleable;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R$xml;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/R;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x11"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$10;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$11;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$12;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$13;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$14;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$15$1;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$15;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$16;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$17$1;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$17;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$18;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$19;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$1;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$1ToastUIRunnable;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$2;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$3;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$4;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$5;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$6;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$7;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$8;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$9;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$MusicFadeOutThread;",
+            "super": "Ljava/lang/Thread;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedActivity$MyLicenseCheckerCallback;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedMultiTouchInput$TouchInfo;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/SharedMultiTouchInput;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x1"
+          },
+          {
+            "class": "Lcom/rtsoft/growtopia/WrapSharedMultiTouchInput;",
+            "super": "Ljava/lang/Object;",
+            "flags": "0x0"
+          }
+        ],
+        "package_groups": {
+          "com/google/android": 5579,
+          "com/tapjoy/internal": 470,
+          "com/appsflyer/internal": 201,
+          "android/support/v4": 178,
+          "kotlin/collections": 137,
+          "com/tapjoy": 136,
+          "kotlin": 112,
+          "kotlin/jvm/internal": 99,
+          "androidx/core/view": 92,
+          "androidx/media": 89,
+          "androidx/core/app": 85,
+          "kotlin/sequences": 85,
+          "com/android/billingclient": 81,
+          "androidx/fragment/app": 75,
+          "com/rtsoft/growtopia": 63,
+          "androidx/annotation": 54,
+          "androidx/lifecycle": 51,
+          "kotlin/reflect": 51,
+          "com/anzu/sdk": 47,
+          "androidx/core/content": 39,
+          "com/google/ads": 38,
+          "kotlin/io": 38,
+          "kotlin/ranges": 37,
+          "androidx/core/graphics": 34,
+          "com/appsflyer": 31
+        }
+      },
+      "classes2.dex": {
+        "version": "035",
+        "strings": 3284,
+        "types": 680,
+        "protos": 796,
+        "fields": 572,
+        "method_ids": 2939,
+        "class_defs": 475,
+        "native_methods": 0,
+        "app_classes": [],
+        "package_groups": {
+          "org/apache/http": 357,
+          "kotlin/text": 55,
+          "org/apache/commons": 31,
+          "kotlin/time": 20,
+          "kotlin/streams/jdk8": 6,
+          "kotlin/system": 2,
+          "org/intellij/lang": 2,
+          "kotlin/text/jdk8": 1,
+          "kotlin/time/jdk8": 1
+        }
+      }
+    },
+    "signature": {
+      "listed_entries": 2165,
+      "sf_manifest_digest_matches": true,
+      "supplied_entries": {
+        "match": 126,
+        "not_listed": 3
+      },
+      "asset_checks": {
+        "game(1).zip": {
+          "counts": {
+            "match": 719
+          },
+          "nonmatching_paths": []
+        },
+        "interface.zip": {
+          "counts": {
+            "match": 757
+          },
+          "nonmatching_paths": []
+        },
+        "shaders(2).zip": {
+          "counts": {
+            "match": 10
+          },
+          "nonmatching_paths": []
+        },
+        "supplierconfig.json": {
+          "status": "match"
+        }
+      },
+      "asset_path_list_sha256": "b517195ded9ffa219d770eb442f16bd5dfd9ede03db2cd66cb9e321a80ed7d7b",
+      "asset_path_count": 2036,
+      "manifest_path_groups": {
+        "AndroidManifest.xml": 1,
+        "androidsupportmultidexversion.txt": 1,
+        "assets": 2036,
+        "billing.properties": 1,
+        "classes.dex": 1,
+        "classes2.dex": 1,
+        "com": 2,
+        "kotlin": 7,
+        "lib": 3,
+        "res": 111,
+        "resources.arsc": 1
+      },
+      "pkcs7_detached_signature_valid": true,
+      "pkcs7_note": "certificate trust not evaluated; v2/v3 signing block unavailable",
+      "committed_asset_path_list_matches": true,
+      "audio_byte_comparison": "not repeated: original audio archive unavailable locally; signed path set matches, earlier SHA-256 validation retained"
+    },
+    "resource_packages": [
+      {
+        "id": 127,
+        "name": "com.rtsoft.growtopia",
+        "subchunks": {
+          "0x0001": 2,
+          "0x0202": 12,
+          "0x0201": 143
+        }
+      }
+    ],
+    "formats": {
+      "binary AXML": 55,
+      "PKCS7": 1,
+      "JAR manifest": 2,
+      "UTF-8": 2,
+      "DEX": 2,
+      "SDK data": 3,
+      "Kotlin builtins": 7,
+      "PNG": 56,
+      "ARSC": 1
+    },
+    "table_sha256": "98c1a81f813374e3939a6a5c476b078f36e7b86ac1ee3b0c23cc6b68509b26d2",
+    "inventory_sha256": "984c9ba1ea4daa0bc3c1d4277f38a0aa78d93b9a0e17dc5b60d2fb752a23f951",
+    "scoped_callsite_rows": 353,
+    "app_method_rows": 332,
+    "app_native_rows": 29,
+    "cumulative_apk": {
+      "files": 2165,
+      "bytes": 160234332,
+      "sha256": "d8148b0f00b34aa2496decd2c759284f51fbc0627fc8d3923f27cacc2be25b25",
+      "native_libs_excluded": 3,
+      "signature_metadata_files": 3
+    },
+    "transfer_digests": {
+      "APK_REMAINDER.tsv": "98c1a81f813374e3939a6a5c476b078f36e7b86ac1ee3b0c23cc6b68509b26d2",
+      "APK_REMAINDER_INVENTORY.tsv": "984c9ba1ea4daa0bc3c1d4277f38a0aa78d93b9a0e17dc5b60d2fb752a23f951",
+      "ANDROID_MANIFEST_METADATA.json": "25f72feb901580e1611d20b01370af895e02c3273d945ea3f0be2e7775ef9976",
+      "ANDROID_APP_METHODS.tsv": "bbfe00478f7d4a1275c154648cdb4710afeea32829b5d5f107e567cffc97bccb",
+      "ANDROID_SCOPED_CALLS.tsv": "833511eb04aa01217f6cfc34fc20f349c7287381ae0e7ac4211415b45b8dacbd",
+      "audit_apk_remainder.py": "8cb5ea21e71c632227a522719ba4c03db0a281946a02241b49e06e920a7cdfe6"
+    },
+    "java_source_decompilation": "not executed locally; JADX unavailable, pip install failed DNS; prior web-port JADX analysis independently corroborated by manifest and scoped bytecode method/call metadata",
+    "web_runtime_tested": false
+  },
+  "cumulative_apk_inventory": {
+    "files": 2165,
+    "bytes": 160234332,
+    "sha256": "d8148b0f00b34aa2496decd2c759284f51fbc0627fc8d3923f27cacc2be25b25",
+    "native_libs_excluded": 3,
+    "signature_metadata_files": 3
   }
 }

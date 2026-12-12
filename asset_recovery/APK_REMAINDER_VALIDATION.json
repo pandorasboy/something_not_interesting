@@ -428,7 +428,9 @@
       "resources.arsc": 1
     },
     "pkcs7_detached_signature_valid": true,
-    "pkcs7_note": "certificate trust not evaluated; v2/v3 signing block unavailable"
+    "pkcs7_note": "certificate trust not evaluated; v2/v3 signing block unavailable",
+    "committed_asset_path_list_matches": true,
+    "audio_byte_comparison": "not repeated: original audio archive unavailable locally; signed path set matches, earlier SHA-256 validation retained"
   },
   "resource_packages": [
     {
@@ -456,5 +458,22 @@
   "inventory_sha256": "984c9ba1ea4daa0bc3c1d4277f38a0aa78d93b9a0e17dc5b60d2fb752a23f951",
   "scoped_callsite_rows": 353,
   "app_method_rows": 332,
-  "app_native_rows": 29
+  "app_native_rows": 29,
+  "cumulative_apk": {
+    "files": 2165,
+    "bytes": 160234332,
+    "sha256": "d8148b0f00b34aa2496decd2c759284f51fbc0627fc8d3923f27cacc2be25b25",
+    "native_libs_excluded": 3,
+    "signature_metadata_files": 3
+  },
+  "transfer_digests": {
+    "APK_REMAINDER.tsv": "98c1a81f813374e3939a6a5c476b078f36e7b86ac1ee3b0c23cc6b68509b26d2",
+    "APK_REMAINDER_INVENTORY.tsv": "984c9ba1ea4daa0bc3c1d4277f38a0aa78d93b9a0e17dc5b60d2fb752a23f951",
+    "ANDROID_MANIFEST_METADATA.json": "25f72feb901580e1611d20b01370af895e02c3273d945ea3f0be2e7775ef9976",
+    "ANDROID_APP_METHODS.tsv": "bbfe00478f7d4a1275c154648cdb4710afeea32829b5d5f107e567cffc97bccb",
+    "ANDROID_SCOPED_CALLS.tsv": "833511eb04aa01217f6cfc34fc20f349c7287381ae0e7ac4211415b45b8dacbd",
+    "audit_apk_remainder.py": "8cb5ea21e71c632227a522719ba4c03db0a281946a02241b49e06e920a7cdfe6"
+  },
+  "java_source_decompilation": "not executed locally; JADX unavailable, pip install failed DNS; prior web-port JADX analysis independently corroborated by manifest and scoped bytecode method/call metadata",
+  "web_runtime_tested": false
 }
