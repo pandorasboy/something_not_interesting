@@ -1,28 +1,38 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 163 independently verified; vector destruction pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 163 independently verified; 263-root consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
+## Current verified baseline
 
-## Catalog 163 independently verified; new vector destruction batch pending
-Catalog 163 run 48976904042, code cf62cfe99b630c8b8f057026c62275d041a4b118, artifact 16618996117 (expiry 2027-01-11 13:19:03 UTC), ZIP SHA-256 6a0a18d82797c49ea197ffee71e8592169b0d28c52cacec5ebb81676f0022179, summary SHA-256 5d0382812a8be5472234833a6c1c8bdad17e2b97c2e942eda4ed8120206e2614, inventory 4997ceb68e0afd83c35f521d700557274bb2b4c9b1d40ce2875a6aaede6ebf03. Actual downloaded archive independently SHA/CRC checked; 48,120 unique defined dynamic starts, 26,565 modeled (55.21%), 21,555 remaining; 17,202 machine, 16,593 semantic, 9,384 other named semantic models, 26,576 incl non-dynamic. Regression 48976904074 success. Catalog 162 below is historical.
-Pending: 112 custom vector destruction roots and 112 distinct _Destroy loop roots. Execute original address-of, allocator reference, loop and complete prior base/deallocation closure; exact original trait-destroy target entry, synthetic normally returning nonmutating callback with explicit order and caller-saved clobber. No trait target-body, element lifetime or unwind claim. Three std::allocator roots excluded. Intended 224 roots/3,584 cases, no credit until native/compiled workflow success and archive verification.
+| Field | Verified value |
+|---|---|
+| Catalog 163 code | cf62cfe99b630c8b8f057026c62275d041a4b118 |
+| Run | [48976904042](https://github.com/pandorasboy/something_not_interesting/actions/runs/48976904042), success |
+| Artifact | 16618996117, expires 2027-01-11 13:19:03 UTC |
+| ZIP SHA-256 | 6a0a18d82797c49ea197ffee71e8592169b0d28c52cacec5ebb81676f0022179 |
+| Summary SHA-256 | 5d0382812a8be5472234833a6c1c8bdad17e2b97c2e942eda4ed8120206e2614 |
+| Inventory SHA-256 | 4997ceb68e0afd83c35f521d700557274bb2b4c9b1d40ce2875a6aaede6ebf03 |
+| Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
+
+Actual ZIP independently hashed, CRC checked, 48,120 distinct dynamic defined starts, 26,565 modeled (55.21%), 21,555 remaining; 17,202 machine, 16,593 semantic, 9,384 other named semantic, 26,576 incl non-dynamic.
+
+| Successful independent batch | Code commit | Native/compiled run | Artifact | New roots | Cases |
+|---|---|---|---|---:|---:|
+| Custom vector element iteration and destruction | 73ff41580736dd8ef000b302441e70abff66995a | 48980556815 | 16619517263 | 211 | 3376 |
+| Background and owned-buffer destruction | 96385c6395f69faf1d72c57517fcd1640567d6fb | 48980678322 | 16618729526 | 52 | 832 |
+| Total | | | | 263 | 4208 |
+
+Both independently SHA/CRC checked and disjoint from catalog 163. All successful batch regressions passed. 263 new conditional semantic roots; no machine promotions. Element destruction callbacks are explicit nonmutating normal-return boundaries, not element destructor body evidence.
 
 
-- Vector element destruction first run 48979923456 failed before replay at an address-of dependency-index lookup (56 exact 20-byte address-of leaves outside bounded inspection); regression 48979923341 passed. Re-derive full original leaf extent, symbol, exact register-only identity body and hash directly from the authorized ELF for every leaf, retaining indexed digest checks when available. No credit for the failed pass; revised targeted replay pending.
+### Successful vector element and background destructor batches
+- Vector code 73ff41580736dd8ef000b302441e70abff66995a, native/compiled run 48980556815 and regression 48980556787 success. Artifact 16619517263 ZIP d8141d4ee6dec91e56cf5264e004707a8f01f456d5e7bf0064a5d23675db6700 (expiry 2027-01-11 13:37:57 UTC). Evidence 255fd8f7fa0a00c7e5ab6db55f9643d52ba6f896dd3c4edbdb5ef9728141f12f, fixtures df4be95c6fe6f282a21dcb001e65d4d5caad3b6e53594c1b7d8ad13d9683775c, compiled verdict 8ef21e4aa9791bc27331c14cc1ef9df19efe82fc9397ef1ad24291e6c7e29fbf. 211 roots: 112 custom vector D1/D2 and 99 distinct new _Destroy loops; 3376 comparisons; 3798 normally returning synthetic trait destroy target entries; 1344 lock/free/unlock events each. Three std allocator roots and 13 previously machine modeled _Destroy loops excluded; those 13 reused only as original closure. No runtime rejects. Prior three failed runs 48979923456 (missing bounded index leaves), 48980080142 (13 machine overlaps), 48980278485 (hook variable shadowing) superseded; retain diagnostics, no credit.
+- Background code 96385c6395f69faf1d72c57517fcd1640567d6fb, native/compiled run 48980678322 and regression 48980678317 success. Artifact 16618729526 ZIP 932395126acd54e97faf6375bb22a9ed19eedf1c0c70a520cdec68b747bf6448 (expiry 2027-01-11 13:37:23 UTC). Evidence f5983bbbdbd6727f1ba75ecf1a951105f793dbcd1bacbeef6cb6e0202874f8ef, fixtures 7e5a83b907d11aec5c0607aa4114ced49d159eba0435beffe2b362bf1374cee2, compiled verdict 7aa278e06b886a1cea34c5994bc0bff399dd17eef635cfc8846341a79e153104. 52 roots: 30 standard vector D2 + 4 named FishList/ClientNPCList/Curve owned-buffer roots + 15 concrete Background_Customizable deleting wrappers + Background_Customizable D2, Background D2 and LoopingSound D1/D2. 832 comparisons, 896 ordered free events. Zero structural/native rejects. Real native base and sound closure, relocation-proven empty COW sentinel and nonterminal control decrement, bounded null textures/audio, empty logical ranges with optional allocated storage. No active texture/audio, nonempty string, nonempty vector element teardown, terminal shared ownership or real lifetime claims. Failed 48980483896 and unchanged retry 48980556828 superseded after exact name and address correction.
+- Both actual downloaded archives independently SHA-256/CRC checked; 263 distinct unmodeled defined starts in catalog 163, zero overlap between batches. Total 4208 comparisons. Projected 26,828/48,120 (55.75%), 21,292 remaining; 16,856 semantic, 17,202 machine unchanged. New consolidated verifier pins/re-derives and replays all fixtures and exact descriptors, checks compiled verdict digests, rejects duplicate roots and accounts for 13 reused machine roots. Official consolidated baseline 163 until corrected new run is successful and archive is independently verified.
+- Next: 75 D1/D2 roots sharing RefCountedObject D2 (0x1406230) within 149 destructor group c44930c21a058f1382cbc6a5a09b986166c05e2876d5de49cbeb5c3ddda0e6c7; 48 of those directly call 28-byte vector forwarders, seven 32-byte member wrappers, five SmartPtr 56-byte destructors; common actual vector and refcount closure can now be reused. Other 72 AsyncResultBase D2 roots require its deeper shared internal closure; two other base variants. 29 EntityComponent D0 roots need actual OnRemove/VariantDB and refcount/TLS paths. 97 allocate-and-copy methods remain promising; 3 std allocator vector roots/base/allocation/deallocation need separate exact closure. Prefer concrete indirect machine target proof where feasible. No QoL changes.
 
-
-- Revised vector workflow 48980080142 failed before replay on an already-modeled loop assertion; regression 48980080206 passed. Actual catalog 163 confirms 13 of 112 loop dependencies already have bulk_closed_local_binding machine credit; 99 loop roots remain unmodeled, plus all 112 outer custom destructor roots. Reuse 13 existing roots as closure, keep explicit exclusion rows, do not credit them. New intended cohort 211 roots, 3376 comparisons; 3 std allocator roots and 13 existing machine roots excluded. No credit until targeted pass.
-
-
-- New independent background/vector deletion batch: 34 simple std::vector null-guarded free tails, exact original Background_Customizable, Background and LoopingSound D1/D2, 15 deleting wrapper candidates with concrete primary vtable and zero-offset RTTI proof. Explicit null texture/audio slots, exact COW sentinel strings, null or nonterminal shared control count, empty logical vector ranges with optional disjoint allocated storage. Original destructor/allocator-delete closure; synthetic free only. No credit until targeted native/compiled pass; retain any structural exclusions.
-
-
-- Third vector targeted run 48980278485 derived all 211 unique new roots but failed native replay because the instruction hook shadowed the outer trait target variable with a local branch target. Regression 48980278497 passed. Rename local branch target, retaining all original instruction, trace, argument and callback checks; rerun. No failed-pass credit.
-
-
-- Background/vector first targeted run 48980483896 failed a name restriction: exact 16-byte buffer-release group has 30 std::vector D2 roots and four named FishList, ClientNPCList and Curve destructors. Include those exact named roots only after identical instruction/PLT proof; label ReleaseOwnedBuffer. Correct LoopingSound canonical address to 0xab7888 (11237512). No credit pending revised replay. Regression 48980483851 passed.
 
 ## Historical catalog 162 baseline
 
@@ -56,7 +66,7 @@ All successful targeted artifacts SHA/CRC independently checked, all 639 roots u
 
 
 ### Consolidation run 163
-- Code commit `cf62cfe99b630c8b8f057026c62275d041a4b118`; whole-catalog run [48976904042](https://github.com/pandorasboy/something_not_interesting/actions/runs/48976904042) in progress at handoff. Consolidated semantic regression [48976904074](https://github.com/pandorasboy/something_not_interesting/actions/runs/48976904074) completed successfully. Catalog 162 remains the independently verified consolidated baseline until run 163 succeeds and its inventory is independently checked. The 639 new targeted roots and 10,224 comparisons have already passed separately; projected totals are not yet a verified catalog result.
+- Code commit `cf62cfe99b630c8b8f057026c62275d041a4b118`; whole-catalog run [48976904042](https://github.com/pandorasboy/something_not_interesting/actions/runs/48976904042) in progress at handoff. Consolidated semantic regression [48976904074](https://github.com/pandorasboy/something_not_interesting/actions/runs/48976904074) completed successfully. Catalog 163 has since succeeded and been independently verified (see current baseline above). The 639 new targeted roots and 10,224 comparisons have already passed separately; projected totals are not yet a verified catalog result.
 - Next resume: inspect run 163, independently check archive SHA/CRC, summary/inventory and distinct-start counts; then prioritize concrete custom vector element destruction/34 simple delete tails and named game destructors. Preserve all conditional boundary limitations.
 
 ## Historical catalog 160 baseline and consolidated replay
