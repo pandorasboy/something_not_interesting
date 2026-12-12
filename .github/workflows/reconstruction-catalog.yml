@@ -343,7 +343,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/catalog-venv"
-          "$RUNNER_TEMP/catalog-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/catalog-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4 capstone==5.0.3
           "$RUNNER_TEMP/catalog-venv/bin/python" decomp/reconstruction/catalog/build.py \
             --elf "$RUNNER_TEMP/catalog-input/libgrowtopia.so" \
             --baseline "$RUNNER_TEMP/catalog-input/baseline/gt403-decomp.tar.gz" \

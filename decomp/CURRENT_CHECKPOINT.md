@@ -32,6 +32,9 @@ All artifacts independently archive-verified. 182 of 198 ContainerAllocator meth
 - Remaining allocator candidates: 16 ContainerAllocator different prologue/suffix and 15 vector targets (12 other container shapes, three std::allocator). No QoL changes. Next inspect only the exact rejected allocation shapes, then rank from newly consolidated catalog and pursue machine-lift rejection families alongside named game methods.
 
 
+
+- Catalog integration dependency correction: pin capstone==5.0.3 in the catalog virtualenv as in the successful targeted workflows, required for independent affine and capacity constant proof re-derivation. Catalog 161 (48970551441) launched before this correction; use the corrected successor catalog, not a result without the pinned dependency.
+
 ## 1. Latest verified state (historical catalog 158 record)
 
 | Field | Value |
