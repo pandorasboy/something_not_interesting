@@ -135,4 +135,9 @@ def verify(data,text,symbols,inputs,inspection,closure,fde,names,base,machine_ro
     assert not set(out)&set(more)
     out.update(more)
     assert len(out)==814 and sum(r["native_cases"] for r in out.values())==13024
+    from verify_typed_async_consolidated import verify as verify_typed
+    more=verify_typed(data,text,symbols,inputs,rank,native,prior,extra,names,base,machine_rows,{**existing,**out})
+    assert not set(out)&set(more)
+    out.update(more)
+    assert len(out)==951 and sum(r["native_cases"] for r in out.values())==15216
     return out
