@@ -24,6 +24,9 @@ Pending trivial copy: 45 exact forwarders into direct memmove loops plus ten new
 - Inspection-only copy-constructor-dependency-inspection.json SHA ac5f49e06b766ee01271c9e46f15786c66a103444274379b64e857ff0a43ef6b; 1,362 exact bounded helper extents and one extent rejection. No new credit. 71 of 72 112-byte constructor base edges share AsyncResultBase C2 (0x1407a04); 69 distinct AsyncResult C1/C2 inner roots, 71 distinct outer roots including 69 AsyncResultInternal, two AsyncResultBatch; one unrelated IdentityErrorHandler/SessionErrorHandler pair excluded. Original SmartPtr copy, atomic compare/exchange and nonoverflowing reference increments are now directly inspectable.
 - Pointer allocate-copy first run 48990857350 failed before replay on missing asm import; regression 48990857313 passed. Add explicit import, unchanged proofs, rerun. No credit for pending 96 roots.
 
+
+- Pending copy constructor batch: 71 outer 56-byte roots (69 AsyncResultInternal, two AsyncResultBatch) with 69 distinct AsyncResult 112-byte inner C1/C2 constructors. Other 75 outer candidates not included (other base/body shape). Require exact GOT, class identity and zero-offset RTTI path, actual AsyncResultBase C2 and both original SmartPtr atomic copy/increment and exchange closures, null or distinct positive nonoverflowing counts, source/dest disjoint. No credit for helper machine rows or inspection; no concurrency, unwind, allocation or arbitrary lifetime claims. Up to 140 new roots/2240 comparisons; retain exact structural exclusions.
+
 ## Historical catalog 164 baseline
 
 | Field | Verified value |
