@@ -88,3 +88,12 @@ Six pinned UI source files scanned for quoted exact interface/ filenames (not an
 - Cumulative ASSET_INVENTORY.tsv now 2,036 files / 148,098,502 bytes, SHA-256 45927e1c82338f51f08b9be999873a37bec6bca39b4bf2dfaf00111c172d493b. Prior inventory and new byte table both digest-verified. User states all asset folders have been supplied; APK completeness still not independently established. Supplied archive collection phase complete. Integration phase open (trusted items.dat base, stage all originals, run actual browser/wasm build, resolve runtime paths, exact draw/animation and font parity).
 
 Retain all four ZIPs and standalone config externally. Use the existing staging tool for the ZIPs, plus copy the exact standalone config at its verified APK-relative location (provisionally root); validate all staged hashes against the cumulative manifest. Trusted developer base with full items.dat remains necessary for existing port extraction/build workflow. Do not use missing resource substitutions to claim parity.
+
+### Reproduce final supplied batch
+
+    python3 asset_recovery/audit_shaders.py /external/shaders.zip /external/supplierconfig.json --out /external/shader-audit
+    python3 -m unittest discover -s asset_recovery -p 'test_audit_shaders.py' -v
+    python3 asset_recovery/verify_shader_egl.py /external/shaders.zip /external/supplierconfig.json --report /external/shader-egl.json
+    python3 asset_recovery/verify_shader_browser.py /external/shaders.zip /external/supplierconfig.json --report /external/shader-browser.json
+
+Audit and three regression tests, Mesa compile/link tests, and Chromium context availability probe executed locally. The browser probe could not create a context; rerun in GPU-enabled environment. The audit output SHADERS.tsv and SHADERS_INVENTORY.tsv match committed digests; locally generated audit-only SHADERS_VALIDATION.json is augmented in the repository with integration evidence. Do not commit extracted GLSL, original config or original binaries.
