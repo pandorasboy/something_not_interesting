@@ -15,7 +15,7 @@ import lift_virtual as virt
 import lift_calls as calls
 import provenance_batch as prov
 from elf_image import Image
-from type_layout import relocation
+from type_layout import relocation,typeinfo_records
 lift=calls.lift
 CATALOG=16561875958
 PREFIX="std::_Sp_counted_ptr_inplace<"
@@ -55,6 +55,7 @@ def pattern(ws):
 
 def derive(image,text,symbols,native):
     tables,stats=virt.primary_tables(image,set(symbols))
+    types={r['symbol']:r for r in typeinfo_records(image)[0]}
     starts=sorted(symbols);next_start=dict(zip(starts,starts[1:]))
     available={};candidates={};rejected=[]
     def body(va,limit):
@@ -101,8 +102,28 @@ def derive(image,text,symbols,native):
         target_names=[n for _,n in symbols[target]]
         demangled=virt.demangle(target_names)
         short=owner.split("::")[-1].split("<")[0]
+        chain=[];target_owner=owner
         if not any(n.startswith(owner+"::~"+short+"(") for n in demangled.values()):
-            deny("target_not_exact_named_pointee_destructor",target=target);continue
+            # 144 original slots resolve to the same inherited AvROState
+            # destructor. Prove the single-inheritance RTTI chain and the
+            # identical base primary destructor slot before admitting them.
+            base=tables.get("AvROState")
+            if target!=0x1038564 or base is None or not any(n.startswith("AvROState::~AvROState(") for n in demangled.values()):
+                deny("target_not_exact_named_pointee_destructor",target=target);continue
+            base_slot=base["slots"].get(0)
+            if not base_slot or base_slot["target_va"]!=target or base["rtti_evidence"]=="null_rtti":
+                deny("unproved_base_primary_destructor",target=target);continue
+            name="_ZTI"+t["vtable_symbol"][4:];base_name="_ZTI"+base["vtable_symbol"][4:]
+            while name!=base_name and len(chain)<8:
+                rec=types.get(name)
+                if rec is None or rec["kind"]!="single" or len(rec["bases"])!=1:break
+                chain.append(rec);name=rec["bases"][0]["typeinfo"]["symbol"]
+            if name!=base_name or base_name not in types:
+                deny("unproved_single_inheritance_to_AvROState",target=target);continue
+            chain.append(types[base_name])
+            target_owner="AvROState"
+            assert leaf==[0xd65f03c0]
+
         if target in candidates or va in available:deny("overlapping_candidate_dependency",target=target);continue
         available[target]=row(target,leaf,leafops,[])
         vb={k:v for k,v in t.items() if k!="slots"};vb["slots"]=[slot]
@@ -111,7 +132,7 @@ def derive(image,text,symbols,native):
             embedded_receiver=dict(offset=16,owner=owner,control_owner=control["owner"],
               control_vtable=control["vtable_symbol"],control_address_point=control["address_point"],
               control_slots=[s for s in control["slots"].values() if s["target_va"]==va],
-              target_va=target,slot_offset=0))
+              target_va=target,slot_offset=0,target_owner=target_owner,rtti_chain=chain))
         candidates[va]=available[va]
     return available,candidates,rejected,stats
 
