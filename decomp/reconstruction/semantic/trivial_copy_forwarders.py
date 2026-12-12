@@ -20,7 +20,7 @@ def derive(data,rank,native):
     def exact(r):
         va=r["va"];size=r["size"]
         assert {n for n,_ in symbols[va]}=={size} and 4<=size<=1024 and size%4==0 and text[3]<=va<va+size<=text[3]+text[5] and va+size<=nxt.get(va,va+size)
-        b=image.file_bytes(va,size);assert digest(b)==r["body_sha256"] and sorted(a for _,a in symbols[va])==r["aliases"] and not r["candidate_relocated_adrp_ldr_references"]
+        b=image.file_bytes(va,size);assert digest(b)==r["body_sha256"] and sorted(a for _,a in symbols[va])==r["aliases"]
         return b
     def new(r):
         n=native[r["va"]];assert n["defined_symbol"]=="1" and not n["machine_lift"] and not n["semantic_model"] and n["name"]==r["name"]
@@ -31,11 +31,12 @@ def derive(data,rank,native):
         raw[rec["branch_va"]]=b"".join(int(w,16).to_bytes(4,"little") for w in rec["words"]);return rec
     g=groups[GROUP];assert len(g["members"])==49
     for r in g["members"]:
-        new(r);va=r["va"];b=exact(r);assert len(b)==56
+        new(r);va=r["va"];b=exact(r);assert len(b)==56 and not r["candidate_relocated_adrp_ldr_references"]
         ws=list(struct.unpack("<14I",b));ws[10]&=0xfc000000;assert digest(struct.pack("<14I",*ws))==GROUP
         w=binding(r,b,40,"defined_plt");loop=deps[w["target_va"]];lv=loop["va"];lb=exact(loop)
         if len(loop["edges"])!=1 or not loop["edges"][0]["binding"] or loop["edges"][0]["binding"]["symbol"]!="memmove":
             excluded.append(dict(va=va,name=r["name"],body_sha256=digest(b),loop=lv,loop_sha256=digest(lb),reason="not_direct_trivial_memmove_loop"));continue
+        assert not loop["candidate_relocated_adrp_ldr_references"]
         assert "__copy_move<false, true," in loop["name"] or "__copy_move_backward<false, true," in loop["name"]
         back="__copy_move_backward" in loop["name"];code=asm(lb,lv)
         assert code[:8]==[("stp","x29, x30, [sp, #-0x40]!"),("mov","x29, sp"),("str","x0, [x29, #0x28]"),("str","x1, [x29, #0x20]"),("str","x2, [x29, #0x18]"),("ldr","x1, [x29, #0x20]"),("ldr","x0, [x29, #0x28]"),("sub","x0, x1, x0")]
