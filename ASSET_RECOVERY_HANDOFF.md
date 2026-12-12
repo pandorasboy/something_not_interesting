@@ -15,3 +15,9 @@ Next: inspect the next supplied archive, re-run cumulative inventory, compare re
 Run regression tests: `python3 -m unittest discover -s asset_recovery -p 'test_*.py' -v`. Optional audio verification: `python3 asset_recovery/audio_decode.py /external/staged-audio --report /external/ffmpeg.json`; `python3 asset_recovery/browser_decode.py /external/staged-audio --report /external/chromium.json` (Playwright plus Chromium required). Use Python 3.10+. The staging tool accepts multiple ZIPs, strips an optional outer assets/ wrapper for the virtual filesystem, rejects conflicting original paths and overlays only into a fresh output directory; explicit --base is copied, never modified. Use inventory output outside source and staged assets. The FFmpeg wrapper follows the command used for batch validation; wrapper itself not yet run in this session.
 
 Full inventory table now committed; regenerate from the external original archive and compare byte-for-byte to ASSET_INVENTORY.tsv. Preserve batch-specific provenance and regenerate cumulative rows as new archives arrive.
+
+Recreate the item mapping and missing list from the pinned web checkout:
+
+    python3 asset_recovery/audit_item_audio.py --web-root /external/web-port --inventory ASSET_INVENTORY.tsv --mapping /external/ITEM_ASSET_MAPPING.tsv --missing /external/MISSING_ASSETS.tsv
+
+Use cmp with committed tables; note that the Python reproducer has been fixture-tested, while the actual full input was parsed independently in the connector. Before claiming complete runtime audio coverage, audit direct code literals, dynamically constructed paths, download/cache behavior and actual playback in a full browser client.

@@ -54,5 +54,10 @@
     "synthetic_test_methods_passed": 2
   },
   "ffmpeg_codec_counts_verified": true,
-  "path_status_file": "asset_recovery/AUDIO_BATCH_001_PATH_STATUS.tsv"
+  "path_status_file": "asset_recovery/AUDIO_BATCH_001_PATH_STATUS.tsv",
+  "item_mapping_reproducer": {
+    "synthetic_test_methods_passed": 1,
+    "root_database_validation": "actual bytes parsed independently in connector JavaScript; local Python reproducer tested on synthetic records only",
+    "exhaustive_runtime_source_literal_audit": "not completed"
+  }
 }
