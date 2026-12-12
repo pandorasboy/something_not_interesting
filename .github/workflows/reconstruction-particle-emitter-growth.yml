@@ -1,0 +1,62 @@
+name: Exact emitter assignment with vector growth
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/particle_emitter_growth.py'
+      - 'decomp/reconstruction/include/gt403/particle_emitter_growth.hpp'
+      - 'decomp/reconstruction/tests/particle_emitter_growth_native.cpp'
+      - '.github/workflows/reconstruction-particle-emitter-growth.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  particle-emitter-growth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16561875958 b7eb31c98f56147e65cc3c27e5ee2f6e904100ab81205ef4ab0a9f5e2cef12d2 catalog
+          fetch 16552270995 449dbd257c10079c4c4d8415fd69d236380ea87204a060e9137e5c1bcfcd3551 inspection
+          fetch 16597761407 3c7a576df8685ab50988da77ecfd76d70260849174db0843e96cf6ed9df365ae growth
+          fetch 16558644025 7163713a0796a10a2e3b74899cf55ad9713f1a257451751bceb2648189e08eb5 previous
+
+
+      - name: Replay exact native local closures and compile named models
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/particle_emitter_growth.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --inspection "$RUNNER_TEMP/inspection" --growth "$RUNNER_TEMP/growth" --previous "$RUNNER_TEMP/previous" --out "$RUNNER_TEMP/particle-emitter-growth"
+          c++ -std=c++17 -O2 -fno-fast-math -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/particle_emitter_growth_native.cpp -o "$RUNNER_TEMP/particle-emitter-growth-native"
+          "$RUNNER_TEMP/particle-emitter-growth-native" "$RUNNER_TEMP/particle-emitter-growth/particle-emitter-growth-fixtures.txt" | tee "$RUNNER_TEMP/particle-emitter-growth/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-particle-emitter-growth
+          path: ${{ runner.temp }}/particle-emitter-growth/
+          if-no-files-found: ignore
+          retention-days: 30
