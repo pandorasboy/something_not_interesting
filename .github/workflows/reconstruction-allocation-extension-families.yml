@@ -1,0 +1,70 @@
+name: Remaining affine container and vector allocation
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/allocation_extension_families.py'
+      - 'decomp/reconstruction/semantic/allocator_families.py'
+      - 'decomp/reconstruction/semantic/allocation_growth_families.py'
+      - 'decomp/reconstruction/include/gt403/allocator_families.hpp'
+      - 'decomp/reconstruction/semantic/scale_family_evidence.py'
+      - 'decomp/reconstruction/semantic/bulk_shared_families.py'
+      - 'decomp/reconstruction/semantic/matrix_closure.py'
+      - 'decomp/reconstruction/include/gt403/allocation_extension_families.hpp'
+      - 'decomp/reconstruction/include/gt403/bulk_shared_families.hpp'
+      - 'decomp/reconstruction/tests/allocation_extension_families_native.cpp'
+      - '.github/workflows/reconstruction-allocation-extension-families.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  allocation-extension-families:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16614250682 64c4353ad92d79f0eb21b8946fbf370d3695b121c0f1d887a76394fbf44fc75c catalog
+          fetch 16609809024 817798fc2ee6521984833ebc837ba193e7d2518f607ba5b1f1af87ba1c842249 inspection
+          fetch 16611937084 d84b33cf59b54b96f343ad0de0a42ac5904111f4afb0e70870378db8d46b00fd closure
+          fetch 16611598812 48e0518d9043afaf43b656438b2ebb9421ed1b2cd9b2391362a5e5f602957901 fde
+
+
+
+      - name: Extract bounded exact original bodies
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4 capstone==5.0.3
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/allocation_extension_families.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --inspection "$RUNNER_TEMP/inspection" --closure "$RUNNER_TEMP/closure" --fde "$RUNNER_TEMP/fde" --out "$RUNNER_TEMP/allocation-extension-families"
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/allocation_extension_families_native.cpp -o "$RUNNER_TEMP/allocation-extension-families-native"
+          "$RUNNER_TEMP/allocation-extension-families-native" "$RUNNER_TEMP/allocation-extension-families/allocation-extension-families-fixtures.txt" | tee "$RUNNER_TEMP/allocation-extension-families/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-allocation-extension-families
+          path: ${{ runner.temp }}/allocation-extension-families/
+          if-no-files-found: ignore
+          retention-days: 30
