@@ -14,7 +14,7 @@ SIMPLE="78aacfb04c4ab7818b32dbecd480f732b1a998eb91178656723fffd427c780bf"
 DELETING="9f0eb8ce3d059e9dc15f4625e8dbb62ae0c847c2e65cd9b649c5f69adf70b659"
 CUSTOM=0xe5eb8c
 BG=0xe4ae38
-SOUND=0xab7898
+SOUND=0xab7888
 CTRL=0x900100
 BUFFERS=(0xa00100,0xb00100,0xc00100)
 SIZE=0x280
@@ -63,7 +63,7 @@ def derive(image,text,symbols,rank,native):
         return paths[0] if len(paths)==1 else None
     g=groups[SIMPLE];assert len(g["members"])==34
     for r in g["members"]:
-        new(r);va=r["va"];b=exact(r);assert len(b)==16 and "::~vector()" in r["name"] and "std::allocator<" in r["name"]
+        new(r);va=r["va"];b=exact(r);assert len(b)==16 and (("::~vector()" in r["name"] and "std::allocator<" in r["name"]) or r["name"] in ("FishList::~FishList()","ClientNPCList::~ClientNPCList()","Curve<CL_Vec2<float> >::~Curve()","Curve<float>::~Curve()"))
         ws=list(struct.unpack("<4I",b));assert ws[0]==0xf9400000 and ws[1]==0xb4000040 and ws[3]==0xd65f03c0
         delete=binding(r,b,8,"tail","_ZdlPv");assert delete["target_va"]==sd.DELETE
         ws[2]&=0xfc000000;assert digest(struct.pack("<4I",*ws))==SIMPLE
@@ -190,7 +190,7 @@ def generate(a):
             except Exception:
                 rejected.append(dict(va=va,name=rows[va]["name"],diagnostic=traceback.format_exc()));continue
             for vals,_ in cases:f.write(" ".join(f"{v:x}" for v in vals)+"\n")
-            models.append(dict(va=va,name=rows[va]["name"],size=len(raws[va]),body_sha256=digest(raws[va]),words=[f"{w:08x}" for w, in struct.iter_unpack("<I",raws[va])],model="BackgroundVectorDeleteFamiliesModel::"+("ReleaseVector" if d["kind"]==0 else "DestroyBackground"),descriptor=d,native_cases=16,case_evidence=[e for _,e in cases]))
+            models.append(dict(va=va,name=rows[va]["name"],size=len(raws[va]),body_sha256=digest(raws[va]),words=[f"{w:08x}" for w, in struct.iter_unpack("<I",raws[va])],model="BackgroundVectorDeleteFamiliesModel::"+("ReleaseOwnedBuffer" if d["kind"]==0 else "DestroyBackground"),descriptor=d,native_cases=16,case_evidence=[e for _,e in cases]))
     report=dict(elf_sha256=mc.lift.SHA,source_catalog_artifact=CATALOG,inspection_artifact=af.INSPECTION,common=common,sentinel=sentinel,structural_rejections=excluded,models=models,rejected=rejected,native_cases=len(models)*16,domain="simple vector buffer release; concrete background zero-offset deleting destructor and original base/LoopingSound destruction; null textures and audio channels, exact COW sentinel strings, null or positive nonterminal shared ownership, empty logical vectors with optional allocated backing; synthetic free only")
     (a.out/"background-vector-delete-families-evidence.json").write_text(json.dumps(report,separators=(",",":"))+"\n")
     for r in rejected[:5]:print("rejected",hex(r["va"]),r["diagnostic"])

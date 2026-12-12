@@ -21,6 +21,9 @@ Pending: 112 custom vector destruction roots and 112 distinct _Destroy loop root
 
 - Third vector targeted run 48980278485 derived all 211 unique new roots but failed native replay because the instruction hook shadowed the outer trait target variable with a local branch target. Regression 48980278497 passed. Rename local branch target, retaining all original instruction, trace, argument and callback checks; rerun. No failed-pass credit.
 
+
+- Background/vector first targeted run 48980483896 failed a name restriction: exact 16-byte buffer-release group has 30 std::vector D2 roots and four named FishList, ClientNPCList and Curve destructors. Include those exact named roots only after identical instruction/PLT proof; label ReleaseOwnedBuffer. Correct LoopingSound canonical address to 0xab7888 (11237512). No credit pending revised replay. Regression 48980483851 passed.
+
 ## Historical catalog 162 baseline
 
 | Field | Verified value |
