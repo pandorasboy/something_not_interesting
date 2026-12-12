@@ -39,14 +39,18 @@ def pattern(ws):
     if reg in (0,30,31):return None
     ops=[lift.decode(w) for w in ws[:-1]]
     if any(o is None for o in ops):return None
-    # pre-index load of the embedded vptr, or explicit add then load.
+    # The first exact run found 189 bodies with an intermediate x8
+    # vptr and final x1 target: f8410c08 f9400101 d61f0020.
+    # Prove both register identities, not an assumption that they alias.
     if len(ws)==3:
-        a=ops[0]
-        if tuple(a)!=("writeback",reg,0,16,64,"load",True):return None
+        a=ops[0];vptr=a[1]
+        if vptr in (0,30,31) or tuple(a)!=("writeback",vptr,0,16,64,"load",True):return None
     else:
-        if tuple(ops[0])!=("add",0,0,16,64) or tuple(ops[1])!=("load",reg,0,0,64):return None
+        if tuple(ops[0])!=("add",0,0,16,64):return None
+        vptr=ops[1][1]
+        if vptr in (0,30,31) or tuple(ops[1])!=("load",vptr,0,0,64):return None
     slot=ops[-1]
-    if len(slot)!=5 or tuple(slot[:3])!=("load",reg,reg) or slot[4]!=64 or slot[3]!=0:return None
+    if tuple(slot)!=("load",reg,vptr,0,64):return None
     return reg,ops
 
 def derive(image,text,symbols,native):
