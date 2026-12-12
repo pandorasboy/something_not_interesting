@@ -111,13 +111,14 @@
     "consolidated_game_tsv_sha256": "5e31f83caa963f6108fdd809969ed61524b33b80c9059a40e5d8d05d9bdcd746"
   },
   "cumulative_inventory": {
-    "files": 2025,
-    "uncompressed_bytes": 148093751,
-    "sha256": "3d1de36f5b1c6976c204ddc5d332a3957f7d2643903d6049e77f18dffdde2d21",
+    "files": 2036,
+    "uncompressed_bytes": 148098502,
+    "sha256": "45927e1c82338f51f08b9be999873a37bec6bca39b4bf2dfaf00111c172d493b",
     "batches": [
       "001-audio",
       "002-game",
-      "003-interface"
+      "003-interface",
+      "004-shaders-config"
     ]
   },
   "batch_003_interface": {
@@ -288,5 +289,51 @@
       "reconstructed/src/ui/settings_menus.cpp",
       "reconstructed/src/ui/game_menu.cpp"
     ]
+  },
+  "batch_004_shaders_config": {
+    "archive_sha256": "e8a440b75c290a58838ebd6b7ab39501956e2476469829c1dc96c849db6d2fb7",
+    "supplierconfig_sha256": "a017687549108f8d1aa190ce82479938521f09a018c405e3a1394b85d142a896",
+    "files": 11,
+    "bytes": 4751,
+    "shader_files": 10,
+    "pairs": 5,
+    "uniform_records": 22,
+    "shader_source_bytes": 4085,
+    "zip_crc_failures": 0,
+    "supplier_keys": [
+      "huawei",
+      "oppo",
+      "vivo",
+      "xiaomi"
+    ],
+    "config_path_assumption": "assets/supplierconfig.json; separate upload has no internal APK path",
+    "inventory_sha256": "4729ce82958f7d03dab298d131774362ff5c0712451384257ecba1f0d8dcf9a6",
+    "table_sha256": "679f4c0171ac5c5ee7dda0d4f4f6bb4510fcb0131acb875e83223df37dcd5699",
+    "item_db": {
+      "blob": "a26cfb1831aabfc021fc54422c9f6882af299eba",
+      "records": 16116,
+      "exact_eof": 1756076,
+      "shader_or_supplier_primary_extra_refs": 0
+    },
+    "reference_regression_tests_passed": 3,
+    "native_egl": {
+      "version": "OpenGL ES 3.2 Mesa 25.0.7-2",
+      "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "original_compiled": 9,
+      "original_linked_pairs": 4,
+      "failed_fragment": "NormalTexture.fs.bin",
+      "error": "No precision specified in this scope for type mat4[32]",
+      "precision_preamble_compiled": 10,
+      "precision_preamble_linked_pairs": 5,
+      "draw_tested": false
+    },
+    "browser": {
+      "chromium": "144.0.7559.96",
+      "webgl_context_available": false,
+      "webgl2_context_available": false,
+      "status": "blocked; no shader compile/link attempted in browser"
+    },
+    "web_renderer_blob": "4e1636ce60baaf9e31d5e7436122e996caffb1f2",
+    "cumulative_missing_paths": 265
   }
 }
