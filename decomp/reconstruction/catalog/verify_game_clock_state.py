@@ -664,7 +664,14 @@ def verify_emission_array(data,text,symbols,batch,names,base,machine_rows,existi
     return 160
 
 # Separate evidence domains: existing roots are extended, never counted again.
+import particle_math as pmat
+
 PARTICLE_BATCHES={
+    "particle-math":(pmat,"ParticleMathModel::",2,None,
+        "c450a268fb79d3174e2546b87e83cb43b4b81665de71afa4650e135603ec695f",
+        "1fa482582d36063362f39f692096be2b46163a203f3dc39edfa286f5a99109f3",
+        "d15dff4e88e930e1e5cd8e0883c2b1ef9842f3c5f03e80a3a963cdf908c84443",
+        "2 independent particle-math models, 64 native/compiled comparisons"),
     "particle-emission-203":(pe203,"ParticleEmission203Model::",1,192,
         "336c675857f80c9fb9c710cfc5b109f2bcaca93772ab8b7d2ccfa4f659a94796",
         "3120575cb93f8bdd68d6dd0a27babef6a4f6d215e897c07f8dd66fe1dd4f3b7c",
@@ -712,7 +719,7 @@ def verify_particle_batch(data,text,symbols,batch,names,base,machine_rows,existi
     mc.IMAGE_SYMBOLS=(text,symbols);mc.STUBS=mc.df.exact_stubs(image,symbols)
     starts=sorted(symbols);mc.NEXT_START=dict(zip(starts,starts[1:]))
     allowed={"particle-emission-203":set(),"particle-vector-growth":{"malloc","free"},
-             "particle-emitter-growth":{"malloc","free","memcpy"},"particle-random-shrink":{"rand"}}[kind]
+             "particle-emitter-growth":{"malloc","free","memcpy"},"particle-random-shrink":{"rand"},"particle-math":{"atan2f"}}[kind]
     result={}
     for va,r in evidence.items():
         a=va+base;name,op=mod.ROOTS[va];size=r["size"]
@@ -745,7 +752,7 @@ def verify_particle_batch(data,text,symbols,batch,names,base,machine_rows,existi
                     assert bind["kind"]=="import_plt" and bind["symbol"] in allowed
                     imports[bind["branch_va"]]=bind["symbol"]
                     callbacks.add("synthetic_import:"+bind["symbol"])
-            events=e.get("rng_import_events",e.get("heap_import_events",[]))
+            events=e.get("math_import_events",e.get("rng_import_events",e.get("heap_import_events",[])))
             assert {ev["plt"]:ev["symbol"] for ev in events}==imports
             assert all(ev["site"] in e["trace"] and ev["plt"] in e["trace"] and ev["synthetic_return"] in e["trace"] for ev in events)
             if kind=="particle-emission-203":
@@ -762,6 +769,14 @@ def verify_particle_batch(data,text,symbols,batch,names,base,machine_rows,existi
                 assert any(s>c for s,c in zip(sizes,caps))
                 assert events[0]["symbol"]=="memcpy" and events[0]["memory_size"]==85
                 assert [ev["argument"] for ev in events if ev["symbol"]=="malloc"]==[16*s for s,c in zip(sizes,caps) if s>c]
+            elif kind=="particle-math":
+                if op==0:
+                    assert not events and e["switch_proof"]["table_sha256"]=="8d6db318183108eadce69a087304d484952e1eb05cda439fe07a542d780939f9"
+                    objects.add("exact_HSV_relative_switch_six_sectors_and_grayscale")
+                else:
+                    assert len(events)==1 and events[0]["symbol"]=="atan2f" and events[0]["site"]==0xa5640c and events[0]["width"]==32
+                    assert events[0]["argument"]==e["result"][1:3]
+                    objects.add("finite_two_point_differences_and_explicit_atan2f_return")
             else:
                 assert len(events)==int(e["active"]) and (op!=0 or e["active"])
                 assert all(ev["owner"]==0xa57478 and ev["site"]==0xa5748c and ev["plt"]==0x970260 and 0<=ev["response"]<=0x7fffffff for ev in events)
@@ -776,9 +791,9 @@ def verify_particle_batch(data,text,symbols,batch,names,base,machine_rows,existi
                 old["game_state_local_closure"]=False
             old["conditional_objects"]=sorted(set(old["conditional_objects"])|objects)
         else:
-            objects.add("explicit_rand_response_no_rng_state")
+            if kind=="particle-random-shrink":objects.add("explicit_rand_response_no_rng_state")
             result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=False,
                 conditional_global=uses_app,conditional_objects=sorted(objects),game_state_immutable=uses_immutable,
-                guarded_fp_semantic=True,fp_domain="bounded finite binary32 inputs; FPCR 0; explicit synthetic rand response",
-                callbacks=sorted(callbacks),conditional_rng=True)
+                guarded_fp_semantic=True,fp_domain=("bounded finite binary32 inputs; FPCR 0; explicit synthetic rand response" if kind=="particle-random-shrink" else "bounded finite binary32 inputs; FPCR 0; original HSV or explicit synthetic atan2f response"),
+                callbacks=sorted(callbacks),conditional_rng=kind=="particle-random-shrink",conditional_external_math=kind=="particle-math" and op==1)
     return result
