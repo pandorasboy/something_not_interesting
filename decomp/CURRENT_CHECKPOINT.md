@@ -22,6 +22,9 @@ Catalog 160 code c5ab2498051a41cd79af1b227255482c815d7c4f; regression 4896594670
 - Commit 186e70aefc3baae04ea8a5efe2480ff28b246293; native run 48968416589 and semantic regression 48968416522 both success. Artifact 16613848984 SHA-256 e10f9d535de505fdd9355809ad337cf17ad3307457e2f72a6f0d076a8f882729, expires 2027-01-11 11:25:31 UTC; independently downloaded and checked SHA/CRC. Evidence 1eb9307d263bc385c05bb92766ea6049c5f07f1b85cf1ebe5a70a4c213604a69; fixtures 6ac10a32027adbf339809ad5e892acef938ad79284c358a5802d570405a9d41a; compiled verdict 2193984097542aeef6dde3903cd219c3fb082bcdd79b3e9e8aa7bb0366540fbb. 122 distinct previously unmodeled defined starts: 82 ContainerAllocator + 40 vector, 1,952 comparisons, zero native rejects, 73 structural exclusions. 1,464 malloc/lock/unlock events each, 1,220 successful allocations/memset, 244 failed allocations. 16 cases per root, two biases. No actual heap or concurrency behavior. Projected 25,585/48,120 (53.17%), catalog integration pending.
 - Next batch committed: allocation_extension_families.py, native C++ comparator and workflow. Tests remaining 116 container candidates and 73 vector candidates using exact body and relocation proofs, affine byte-count classification, explicit rejects, size bounded <=4096. No credit until CI and archive verification. Consolidate only successful batches.
 
+
+- Named game batch added: avatar_clothing_end_families.py and compiled C++ boundary model, 76 ranked EndClothingParticles candidates. Exact concrete primary vtable, zero-offset RTTI path, original base call/store and null vs exact actual virtual tail-entry, no execution or credit of the downstream target body. Pending native/compiled verification; no new coverage credit.
+
 ## 1. Latest verified state (historical catalog 158 record)
 
 | Field | Value |
