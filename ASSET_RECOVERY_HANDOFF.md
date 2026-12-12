@@ -40,3 +40,7 @@ Re-run the existing asset_stage.py with both external ZIPs to produce cumulative
     python3 asset_recovery/merge_game_metadata.py --bytes /external/game-audit/GAME.tsv --index asset_recovery/GAME.tsv --audio ASSET_INVENTORY.tsv --out /external/game-merged
 
 The audit and two synthetic test methods ran locally, including actual all-718 texture decode, RGB/RGBA fixtures, and malformed size/format cases. The join helper is syntax checked; the full join has not been executed. It verifies both byte-table and audio manifest digests, and rejects mismatched paths/dimensions before producing new files. Copy the two merged outputs into their corresponding branch locations after reviewing. Keep original ZIPs and staged binaries external. Do not run the merge again on already-merged inventory without adapting the pinned input check.
+
+Pinned web-port RTTEX and inflate sources plus three headers were reconstructed locally from connector text and checked against all five Git blob SHA-1s before compiling with C++20 GCC 14.2. All 718 supplied textures decoded successfully, matching independent Python zlib RGBA SHA-256 and stored/logical dimensions exactly. No decoder modification indicated. This is native execution of the actual web decoder sources, not Emscripten, GPU upload, browser rendering or gameplay testing.
+
+    python3 asset_recovery/verify_web_rttex.py /external/game.zip --web-root /external/web-port --report /external/game-decoder.json

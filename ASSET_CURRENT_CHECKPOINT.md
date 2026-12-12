@@ -23,3 +23,5 @@ Follow-up: folder-specific `asset_recovery/AUDIO.tsv` consolidates 549 verified 
 - Decoder source and native/web rendering models reviewed; no demonstrated decoder incompatibility for supplied RTTEX data. Existing browser decoder, upload, full visual behavior, item animation and server recovery not tested. Batch remains partial.
 
 Reference auditor and two fixture tests executed locally; reproducible scripts committed. Metadata merge helper syntax checked only; see handoff for exact commands and pinned digest checks.
+
+Pinned web-port RTTEX and inflate sources plus three headers were reconstructed locally from connector text and checked against all five Git blob SHA-1s before compiling with C++20 GCC 14.2. All 718 supplied textures decoded successfully, matching independent Python zlib RGBA SHA-256 and stored/logical dimensions exactly. No decoder modification indicated. This is native execution of the actual web decoder sources, not Emscripten, GPU upload, browser rendering or gameplay testing.

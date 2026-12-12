@@ -91,6 +91,22 @@
     "paths_referenced": 505,
     "browser_runtime_tested": false,
     "reference_test_methods_passed": 2,
-    "merge_helper_status": "syntax checked; actual full merge not performed in container"
+    "merge_helper_status": "syntax checked; actual full merge not performed in container",
+    "web_decoder_native": {
+      "method": "native C++20 pinned web-port decoder versus independent Python zlib RGBA SHA-256",
+      "archive_sha256": "e65610fe5f04d62a26c6b5ab581fc1515d6cbc159ed9998990fa75c4a5f3d5f7",
+      "source_blobs": {
+        "src/rendering/rttex.cpp": "dab6047d216bb58da71dd7c01f173e87f8b3547f",
+        "src/core/inflate.cpp": "03ceba7a94b87214660e8dacb34b845f6a59ddf8",
+        "include/rendering/rttex.hpp": "a7d87dd031dee16eedd6a69648dbae24b99a5327",
+        "include/core/inflate.hpp": "276224c076fa9d2c5a30aa402cb83388555b49af",
+        "include/core/error.hpp": "5b6720e46d045232d3b4cc790abd3414b7b51aa1"
+      },
+      "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+      "passed": 718,
+      "failed": 0,
+      "failures": [],
+      "browser_or_gpu_tested": false
+    }
   }
 }
