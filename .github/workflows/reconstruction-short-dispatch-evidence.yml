@@ -1,0 +1,56 @@
+name: Exact remaining short file and renderer dispatch evidence
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/short_dispatch_evidence.py'
+      - '.github/workflows/reconstruction-short-dispatch-evidence.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  short-dispatch-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorized ELF
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned archive identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16598779232 a708e46e02fa744e2c9284d24a0b1b18f0442ae48cfe342701fb07e4f62a5161 catalog
+          fetch 16507581458 3af635001c00d7e86401afe0b0a605b796218430dae974b52b8986aeaba7a74e previous
+
+
+      - name: Extract bounded exact original bodies
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4 capstone==5.0.3
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/short_dispatch_evidence.py \
+            --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --previous "$RUNNER_TEMP/previous" --out "$RUNNER_TEMP/short-dispatch"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-short-dispatch-evidence
+          path: ${{ runner.temp }}/short-dispatch/
+          if-no-files-found: ignore
+          retention-days: 30
