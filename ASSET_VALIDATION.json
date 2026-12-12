@@ -263,6 +263,17 @@
     "byte_metadata_transfer": "SHA-256 verified",
     "font_decoder_status": "independent parser; web RtFont loader source reviewed, not executed",
     "psd_scope": "Pillow composite only",
-    "item_mapping_status": "pending separate scoped reference join"
+    "item_mapping_status": "complete for exact interface/ extra fields in pinned database; dynamic paths not covered",
+    "items_dat_blob": "a26cfb1831aabfc021fc54422c9f6882af299eba",
+    "items_dat_records": 16116,
+    "items_dat_exact_eof": true,
+    "item_extra_rows": 273,
+    "item_extra_present": 191,
+    "item_extra_absent": 82,
+    "item_extra_distinct": 251,
+    "item_extra_distinct_present": 170,
+    "missing_item_paths": 81,
+    "consolidated_rows": 838,
+    "consolidated_interface_git_blob": "54dd202f1c114da074d4230ffffb765dd3b9ae28"
   }
 }

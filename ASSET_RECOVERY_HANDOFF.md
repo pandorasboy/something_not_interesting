@@ -70,3 +70,7 @@ Reproduce Batch 003 byte validation (Python 3.10+, Pillow, C++20 for native comp
     python3 asset_recovery/verify_interface_rttex.py /external/interface.zip --web-root /external/web-port --report /external/interface-decoder.json
 
 Compare INTERFACE_BYTES.tsv and INTERFACE_INVENTORY.tsv with committed copies; use asset_stage.py with all three original ZIPs to reproduce the cumulative inventory. Do not commit original assets.
+
+### Batch 003 item reference join complete (supersedes pending mapping status)
+
+Full pinned Legacy v5 items.dat independently parsed through exact EOF: 273 interface/ extra references, 191 present, 82 absent; 81 distinct absent item paths. Consolidated INTERFACE.tsv has 838 rows (757 supplied + 81 absent). Exact spelling/case preserved. No CDN availability claim. Original binaries remain external. Browser UI integration, actual RtFont execution and full runtime rendering remain deferred.
