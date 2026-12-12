@@ -169,8 +169,8 @@ def fixture(va,d,seed,raw,edges,slots,bindings):
         if prev is not None:
             pw=code[prev]
             if pw&0x7c000000==0x14000000:
-                target=prev+4*lift.sign_value(pw&0x3ffffff,26)
-                if pc!=target or (pw&0x80000000 and edges.get(prev)!=target):return fail(("direct_edge",hex(prev),hex(pc)))
+                branch_target=prev+4*lift.sign_value(pw&0x3ffffff,26)
+                if pc!=branch_target or (pw&0x80000000 and edges.get(prev)!=branch_target):return fail(("direct_edge",hex(prev),hex(pc)))
                 if pw&0x80000000:links.append(bias+prev+4)
             elif pw==0xd65f03c0:
                 if not links or at!=links.pop():return fail(("return",hex(prev),hex(pc)))

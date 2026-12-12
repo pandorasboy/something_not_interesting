@@ -18,6 +18,9 @@ Pending: 112 custom vector destruction roots and 112 distinct _Destroy loop root
 
 - New independent background/vector deletion batch: 34 simple std::vector null-guarded free tails, exact original Background_Customizable, Background and LoopingSound D1/D2, 15 deleting wrapper candidates with concrete primary vtable and zero-offset RTTI proof. Explicit null texture/audio slots, exact COW sentinel strings, null or nonterminal shared control count, empty logical vector ranges with optional disjoint allocated storage. Original destructor/allocator-delete closure; synthetic free only. No credit until targeted native/compiled pass; retain any structural exclusions.
 
+
+- Third vector targeted run 48980278485 derived all 211 unique new roots but failed native replay because the instruction hook shadowed the outer trait target variable with a local branch target. Regression 48980278497 passed. Rename local branch target, retaining all original instruction, trace, argument and callback checks; rerun. No failed-pass credit.
+
 ## Historical catalog 162 baseline
 
 | Field | Verified value |
