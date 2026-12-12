@@ -665,8 +665,14 @@ def verify_emission_array(data,text,symbols,batch,names,base,machine_rows,existi
 
 # Separate evidence domains: existing roots are extended, never counted again.
 import particle_math as pmat
+import random_range_int as rri
 
 PARTICLE_BATCHES={
+    "random-range-int":(rri,"RandomRangeIntModel::",1,None,
+        "6e32fd5835e5eb865fa903c930877ed8a7d4bc7b2f21b61905da4cbec2db4b14",
+        "6b277d647e344bb3de590c5bfba70beddafd7c566069055e3dda94c3c94f498e",
+        "603600975c13916761f58e2f3eb2e65a78571d79a07295e2ff95b1f9f79f9027",
+        "1 independent random-range-int model, 32 conditional native/compiled comparisons"),
     "particle-math":(pmat,"ParticleMathModel::",2,None,
         "c450a268fb79d3174e2546b87e83cb43b4b81665de71afa4650e135603ec695f",
         "1fa482582d36063362f39f692096be2b46163a203f3dc39edfa286f5a99109f3",
@@ -719,7 +725,7 @@ def verify_particle_batch(data,text,symbols,batch,names,base,machine_rows,existi
     mc.IMAGE_SYMBOLS=(text,symbols);mc.STUBS=mc.df.exact_stubs(image,symbols)
     starts=sorted(symbols);mc.NEXT_START=dict(zip(starts,starts[1:]))
     allowed={"particle-emission-203":set(),"particle-vector-growth":{"malloc","free"},
-             "particle-emitter-growth":{"malloc","free","memcpy"},"particle-random-shrink":{"rand"},"particle-math":{"atan2f"}}[kind]
+             "particle-emitter-growth":{"malloc","free","memcpy"},"particle-random-shrink":{"rand"},"particle-math":{"atan2f"},"random-range-int":{"rand"}}[kind]
     result={}
     for va,r in evidence.items():
         a=va+base;name,op=mod.ROOTS[va];size=r["size"]
@@ -777,6 +783,11 @@ def verify_particle_batch(data,text,symbols,batch,names,base,machine_rows,existi
                     assert len(events)==1 and events[0]["symbol"]=="atan2f" and events[0]["site"]==0xa5640c and events[0]["width"]==32
                     assert events[0]["argument"]==e["result"][1:3]
                     objects.add("finite_two_point_differences_and_explicit_atan2f_return")
+            elif kind=="random-range-int":
+                assert va==0xa57440 and len(events)==int(vals[3]!=vals[4])==int(e["active"])
+                assert all(ev["owner"]==va and ev["site"]==0xa57458 and ev["plt"]==0x970260 and ev["response"]==vals[5] for ev in events)
+                assert not e["reads"] and not e["writes"] and not e["immutable"] and not e["tls"] and e["fpsr"]==0
+                objects.add("signed_int32_representable_difference_and_sum_equal_bounds_skip_rand")
             else:
                 assert len(events)==int(e["active"]) and (op!=0 or e["active"])
                 assert all(ev["owner"]==0xa57478 and ev["site"]==0xa5748c and ev["plt"]==0x970260 and 0<=ev["response"]<=0x7fffffff for ev in events)
@@ -791,9 +802,9 @@ def verify_particle_batch(data,text,symbols,batch,names,base,machine_rows,existi
                 old["game_state_local_closure"]=False
             old["conditional_objects"]=sorted(set(old["conditional_objects"])|objects)
         else:
-            if kind=="particle-random-shrink":objects.add("explicit_rand_response_no_rng_state")
+            if kind in ("particle-random-shrink","random-range-int"):objects.add("explicit_rand_response_no_rng_state")
             result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=False,
                 conditional_global=uses_app,conditional_objects=sorted(objects),game_state_immutable=uses_immutable,
-                guarded_fp_semantic=True,fp_domain=("bounded finite binary32 inputs; FPCR 0; explicit synthetic rand response" if kind=="particle-random-shrink" else "bounded finite binary32 inputs; FPCR 0; original HSV or explicit synthetic atan2f response"),
-                callbacks=sorted(callbacks),conditional_rng=kind=="particle-random-shrink",conditional_external_math=kind=="particle-math" and op==1)
+                guarded_fp_semantic=kind!="random-range-int",fp_domain=("" if kind=="random-range-int" else "bounded finite binary32 inputs; FPCR 0; explicit synthetic rand response" if kind=="particle-random-shrink" else "bounded finite binary32 inputs; FPCR 0; original HSV or explicit synthetic atan2f response"),
+                callbacks=sorted(callbacks),conditional_rng=kind in ("particle-random-shrink","random-range-int"),conditional_external_math=kind=="particle-math" and op==1)
     return result
