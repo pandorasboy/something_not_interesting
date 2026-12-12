@@ -1,0 +1,43 @@
+{
+  "batch": "001-audio",
+  "archive": "audio.zip",
+  "archive_sha256": "4f5b51bf4c5365bb013a903d9d44b2b146854f61d0878c7e5714bb46538b7c4a",
+  "files": 549,
+  "uncompressed_bytes": 56423146,
+  "zip_crc_failures": 0,
+  "decode_failures": 0,
+  "formats": {
+    "wav": 496,
+    "ogg": 53
+  },
+  "codecs": {
+    "pcm_s16le": 487,
+    "pcm_u8": 9,
+    "vorbis": 53
+  },
+  "duplicate_path_count": 0,
+  "case_collision_count": 0,
+  "duplicate_content_excess": 8,
+  "path_list_sha256": "61184f97d4b83d181561b149da666f3bcfd43953408595ab619d85f3e37f82be",
+  "full_manifest_sha256": "8e8bdd22066d06dc0241f5f0744babfb7ea20d24ae51c72abf1f2b784db6cb2a",
+  "inventory_committed": "path index; regenerate full per-file SHA-256/size/CRC manifest from pinned archive using asset_stage.py",
+  "native_commit": "dd2d6b124cd593407d21222f6b5a6780907e369b",
+  "web_commit": "6692a8ed6bda9864f9d63d3a6d07743b5d6e94be",
+  "items_dat_blob": "a26cfb1831aabfc021fc54422c9f6882af299eba",
+  "items_dat_version": 5,
+  "items_dat_bytes": 1756076,
+  "items_dat_records": 16116,
+  "items_dat_exact_eof": true,
+  "distinct_texture_strings": 48,
+  "distinct_extra_file_strings": 1043,
+  "direct_audio_item_rows": 339,
+  "direct_audio_present": 332,
+  "direct_audio_absent": 7,
+  "note_item_ids": 30,
+  "note_staff_rows": 420,
+  "note_missing_rows": 0,
+  "unique_missing_paths": 6,
+  "browser_build": "not run",
+  "browser_decode": "not run",
+  "archive_provenance": "user supplied extracted audio; APK identity not independently verified"
+}

@@ -1,0 +1,7 @@
+resolved_path	item_ids	status	evidence
+audio/DiscoFever.wav	12990	absent_supplied_audio	items.dat extra_file or AdvanceSong; no CDN availability claim
+audio/LightningGuitar.wav	12992	absent_supplied_audio	items.dat extra_file or AdvanceSong; no CDN availability claim
+audio/centaurlegs.wav	13120	absent_supplied_audio	items.dat extra_file or AdvanceSong; no CDN availability claim
+audio/lala_theme.wav	13188	absent_supplied_audio	items.dat extra_file or AdvanceSong; no CDN availability claim
+audio/ogg/thriller.ogg	12778	absent_supplied_audio	items.dat extra_file or AdvanceSong; no CDN availability claim
+audio/spell.wav	10654,11136	absent_supplied_audio	items.dat extra_file or AdvanceSong; no CDN availability claim

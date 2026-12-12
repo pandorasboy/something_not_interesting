@@ -1,0 +1,760 @@
+item_id	evidence_field	item_type	requested_path	resolved_path	items_dat_extra_file_hash	items_dat_extra_param	status	record_offset
+62	items.dat:extra_file	12	audio/mp3/boombox.mp3	audio/ogg/boombox.ogg	1265177340	400	present	6364
+64	items.dat:extra_file	12	audio/mp3/old_timey.mp3	audio/ogg/old_timey.ogg	912813198	400	present	6584
+106	items.dat:extra_file	11	audio/toilet_flush.wav	audio/toilet_flush.wav	2600119391	3500	present	11064
+114	items.dat:extra_file	12	audio/mp3/loop_disco.mp3	audio/ogg/loop_disco.ogg	1767457050	100	present	11918
+194	items.dat:extra_file	7	audio/trampoline.wav	audio/trampoline.wav	3421422344	400	present	20304
+220	items.dat:extra_file	12	audio/mp3/naughty_princess.mp3	audio/ogg/naughty_princess.ogg	3382167111	200	present	23033
+226	items.dat:extra_file	12	audio/mp3/signal_jammer.mp3	audio/ogg/signal_jammer.ogg	1430959101	150	present	23690
+230	items.dat:extra_file	11	audio/shower.wav	audio/shower.wav	3732220325	1000	present	24155
+246	items.dat:extra_file	12	audio/mp3/music_box.mp3	audio/ogg/music_box.ogg	1181094351	400	present	25860
+254	items.dat:extra_file	12	audio/mp3/loopport_dubstep.mp3	audio/ogg/loopport_dubstep.ogg	2774969894	400	present	26723
+286	items.dat:extra_file	12	audio/fire.wav	audio/fire.wav	776922512	100	present	30181
+300	items.dat:extra_file	11	audio/quack.wav	audio/quack.wav	3243295501	600	present	31658
+320	items.dat:extra_file	11	audio/boom.wav	audio/boom.wav	1901307652	600	present	33781
+328	items.dat:extra_file	22	audio/pop.wav	audio/pop.wav	3526364974	10000	present	34647
+368	items.dat:extra_file	8	audio/splat.wav	audio/splat.wav	2498381232	10	present	38850
+382	items.dat:extra_file	26	audio/teleport.wav	audio/teleport.wav	2252206137	200	present	40316
+386	items.dat:extra_file	8	audio/eat.wav	audio/eat.wav	1462121305	10	present	40758
+392	items.dat:extra_file	17	audio/love_in.wav	audio/love_in.wav	3699048719	10	present	41394
+398	items.dat:extra_file	12	audio/sizzle.wav	audio/sizzle.wav	1258308798	200	present	42054
+406	items.dat:extra_file	8	audio/eat.wav	audio/eat.wav	1462121305	10	present	42870
+410	items.dat:extra_file	27	audio/teleport.wav	audio/teleport.wav	2252206137	100	present	43297
+456	items.dat:extra_file	36	audio/bell.wav	audio/bell.wav	2982341720	2800	present	48304
+480	items.dat:extra_file	12	audio/mp3/jazz_loop.mp3	audio/ogg/jazz_loop.ogg	3514398627	150	present	50822
+526	items.dat:extra_file	24	audio/pinball.wav	audio/pinball.wav	1380869118	100	present	55830
+544	items.dat:extra_file	26	audio/teleport.wav	audio/teleport.wav	2252206137	200	present	57754
+546	items.dat:extra_file	26	audio/teleport.wav	audio/teleport.wav	2252206137	200	present	57983
+594	items.dat:extra_file	20	audio/arrow_thwip.wav	audio/arrow_thwip.wav	4150917391	200	present	63081
+624	items.dat:extra_file	7	audio/trampoline.wav	audio/trampoline.wav	3421422344	400	present	66282
+696	items.dat:extra_file	12	audio/fire.wav	audio/fire.wav	776922512	100	present	73954
+714	items.dat:extra_file	12	audio/mp3/cumbia.mp3	audio/ogg/cumbia.ogg	2710833210	200	present	75867
+722	items.dat:extra_file	8	audio/cumbia_horns.wav	audio/cumbia_horns.wav	1481650989	200	present	76705
+756	items.dat:extra_file	11	audio/slot_start.wav	audio/slot_start.wav	2789018681	2000	present	80334
+758	items.dat:extra_file	11	audio/wheel.wav	audio/wheel.wav	8256480	1800	present	80563
+768	items.dat:extra_file	20	audio/shotgun.wav	audio/shotgun.wav	3493372581	100	present	81647
+786	items.dat:extra_file	12	audio/mp3/unspeakable.mp3	audio/ogg/unspeakable.ogg	1380741818	400	present	83567
+822	items.dat:extra_file	8	audio/splash.wav	audio/splash.wav	663050773	10	present	87540
+842	items.dat:extra_file	12	audio/mp3/hula.mp3	audio/ogg/hula.ogg	2545355334	400	present	89644
+866	items.dat:extra_file	38	audio/moo.wav	audio/moo.wav	1292024183	1000	present	92170
+872	items.dat:extra_file	38	audio/chicken.wav	audio/chicken.wav	3953663008	1000	present	92799
+928	items.dat:extra_file	38	audio/bubble_boil.wav	audio/bubble_boil.wav	518989257	500	present	98870
+974	items.dat:extra_file	11	audio/obelisk.wav	audio/obelisk.wav	2768923223	15000	present	103754
+976	items.dat:extra_file	43	audio/sungate.wav	audio/sungate.wav	1572007748	300	present	103970
+1002	items.dat:extra_file	7	audio/trampoline.wav	audio/trampoline.wav	3421422344	400	present	106732
+1008	items.dat:extra_file	38	audio/bleep_fail.wav	audio/bleep_fail.wav	3866392224	300	present	107365
+1044	items.dat:extra_file	38	audio/moo.wav	audio/moo.wav	1292024183	1000	present	111240
+1048	items.dat:extra_file	12	audio/mp3/campfire.mp3	audio/ogg/campfire.ogg	4193644022	170	present	111661
+1162	items.dat:extra_file	9	audio/forcefield.wav	audio/forcefield.wav	2853280911	200	present	123854
+1196	items.dat:extra_file	12	audio/mp3/loonysong.mp3	audio/ogg/loonysong.ogg	3103835878	100	present	127608
+1276	items.dat:extra_file	12	audio/mp3/signal_jammer.mp3	audio/ogg/signal_jammer.ogg	1430959101	150	present	136446
+1278	items.dat:extra_file	12	audio/mp3/signal_jammer.mp3	audio/ogg/signal_jammer.ogg	1430959101	150	present	136682
+1300	items.dat:extra_file	36	audio/bell.wav	audio/bell.wav	2982341720	2800	present	139106
+1434	items.dat:extra_file	11	audio/cash_register.wav	audio/cash_register.wav	24311062	600	present	153549
+1448	items.dat:extra_file	12	audio/mp3/western.mp3	audio/ogg/western.ogg	3244838515	300	present	155129
+1596	items.dat:extra_file	12	audio/mp3/about_theme.mp3	audio/ogg/about_theme.ogg	272225447	600	present	171536
+1632	items.dat:extra_file	38	audio/bubble_boil.wav	audio/bubble_boil.wav	518989257	300	present	175371
+1636	items.dat:extra_file	38	audio/donthitme.wav	audio/donthitme.wav	3336292013	300	present	175798
+1724	items.dat:extra_file	11	audio/drumloop.wav	audio/drumloop.wav	548741468	1800	present	185423
+1754	items.dat:extra_file	12	audio/mp3/battle_theme_loop.mp3	audio/ogg/battle_theme_loop.ogg	4237958222	300	present	188666
+1770	items.dat:extra_file	27	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	190406
+1774	items.dat:extra_file	7	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	190848
+1832	items.dat:extra_file	27	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	197197
+1942	items.dat:extra_file	12	audio/mp3/funtime.mp3	audio/ogg/funtime.ogg	1263037526	300	present	209207
+1980	items.dat:extra_file	20	audio/slash.wav	audio/slash.wav	3681200673	0	present	213503
+2282	items.dat:extra_file	12	audio/mp3/you_row.mp3	audio/ogg/you_row.ogg	2747440609	200	present	247285
+2516	items.dat:extra_file	7	audio/trampoline.wav	audio/trampoline.wav	3421422344	400	present	273638
+2798	items.dat:extra_file	38	audio/splash.wav	audio/splash.wav	663050773	200	present	305756
+2858	items.dat:extra_file	12	audio/fire.wav	audio/fire.wav	776922512	100	present	312062
+2964	items.dat:extra_file	12	audio/rain_loop.wav	audio/rain_loop.wav	1060078736	100	present	323597
+2968	items.dat:extra_file	11	audio/splash.wav	audio/splash.wav	663050773	1000	present	324036
+3044	items.dat:extra_file	38	audio/gate_open.wav	audio/gate_open.wav	1850523646	200	present	332087
+3088	items.dat:extra_file	12	audio/mp3/theme3.mp3	audio/ogg/theme3.ogg	3162658540	60	present	337002
+3108	items.dat:extra_file	20	audio/ch_start.wav	audio/ch_start.wav	3326474237	10	present	339178
+3110	items.dat:extra_file	8	audio/ch_slash.wav	audio/ch_slash.wav	5460694	100	present	339417
+3116	items.dat:extra_file	26	audio/oracle.wav	audio/oracle.wav	2343301164	200	present	340082
+3126	items.dat:extra_file	9	audio/mlaunch.wav	audio/mlaunch.wav	1842064201	200	present	341201
+3270	items.dat:extra_file	17	audio/hiss2.wav	audio/hiss2.wav	2177112990	2000	present	356943
+3280	items.dat:extra_file	69	audio/switch2.wav	audio/switch2.wav	1403011929	100	present	358065
+3284	items.dat:extra_file	70	audio/hiss4.wav	audio/hiss4.wav	4114488036	3000	present	358496
+3286	items.dat:extra_file	31	audio/hiss3.wav	audio/hiss3.wav	2326243361	2000	present	358716
+3300	items.dat:extra_file	20	audio/mp3/you_row.mp3	audio/ogg/you_row.ogg	2747440609	200	present	360292
+3412	items.dat:extra_file	69	audio/hiss4.wav	audio/hiss4.wav	4114488036	1000	present	372608
+3496	items.dat:extra_file	17	audio/hiss2.wav	audio/hiss2.wav	2177112990	2000	present	381705
+3498	items.dat:extra_file	17	audio/hiss4.wav	audio/hiss4.wav	4114488036	1000	present	381933
+3512	items.dat:extra_file	20	audio/mp3/loop_disco.mp3	audio/ogg/loop_disco.ogg	1767457050	200	present	383411
+3594	items.dat:extra_file	20	audio/clatter.wav	audio/clatter.wav	1345520170	100	present	392256
+3616	items.dat:extra_file	12	audio/mp3/scary1.mp3	audio/ogg/scary1.ogg	1816409949	150	present	394611
+3888	items.dat:extra_file	38	audio/baa.wav	audio/baa.wav	1857443837	1000	present	423881
+4260	items.dat:extra_file	20	audio/mp3/tsirhc.mp3	audio/ogg/tsirhc.ogg	962513663	100	present	463717
+4380	items.dat:extra_file	12	audio/mp3/doctor.mp3	audio/ogg/doctor.ogg	3987150865	250	present	476851
+4392	items.dat:extra_file	7	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	478155
+4394	items.dat:extra_file	7	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	478396
+4396	items.dat:extra_file	7	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	478643
+4398	items.dat:extra_file	7	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	478870
+4400	items.dat:extra_file	7	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	479099
+4520	items.dat:extra_file	26	audio/spell1.wav	audio/spell1.wav	974667541	200	present	492679
+4624	items.dat:extra_file	7	audio/trampoline.wav	audio/trampoline.wav	3421422344	400	present	503800
+4758	items.dat:extra_file	12	audio/tsktsk.wav	audio/tsktsk.wav	763795481	400	present	518067
+4992	items.dat:extra_file	12	audio/mp3/signal_jammer.mp3	audio/ogg/signal_jammer.ogg	1430959101	300	present	543060
+5106	items.dat:extra_file	17	audio/mp3/windchimes.mp3	audio/ogg/windchimes.ogg	0	400	present	555264
+5198	items.dat:extra_file	17	audio/lil_hiss.wav	audio/lil_hiss.wav	611141084	24	present	565031
+5210	items.dat:extra_file	17	audio/chicken2.wav	audio/chicken2.wav	2299593199	0	present	566398
+5242	items.dat:extra_file	17	audio/mp3/death_metal_radio.mp3	audio/ogg/death_metal_radio.ogg	596213994	400	present	569878
+5244	items.dat:extra_file	17	audio/plastic_ghost.wav	audio/plastic_ghost.wav	2226648065	400	present	570120
+5248	items.dat:extra_file	17	audio/scream.wav	audio/scream.wav	431222481	5000	present	570565
+5364	items.dat:extra_file	17	audio/jack_in_the_box.wav	audio/jack_in_the_box.wav	3443248345	1000	present	582848
+5384	items.dat:extra_file	17	audio/jelly_squelch.wav	audio/jelly_squelch.wav	574376470	400	present	584983
+5386	items.dat:extra_file	17	audio/jelly_squelch.wav	audio/jelly_squelch.wav	574376470	400	present	585217
+5388	items.dat:extra_file	17	audio/jelly_squelch.wav	audio/jelly_squelch.wav	574376470	400	present	585451
+5390	items.dat:extra_file	17	audio/jelly_squelch.wav	audio/jelly_squelch.wav	574376470	400	present	585685
+5392	items.dat:extra_file	17	audio/jelly_squelch.wav	audio/jelly_squelch.wav	574376470	400	present	585919
+5402	items.dat:extra_file	17	audio/cracker_bang.wav	audio/cracker_bang.wav	3782921584	400	present	586997
+5404	items.dat:extra_file	17	audio/cracker_bang.wav	audio/cracker_bang.wav	3782921584	400	present	587230
+5658	items.dat:extra_file	17	audio/mp3/love_birds.mp3	audio/ogg/love_birds.ogg	0	300	present	614943
+5666	items.dat:extra_file	17	audio/switch2.wav	audio/switch2.wav	1403011929	300	present	615811
+5732	items.dat:extra_file	17	audio/harp.wav	audio/harp.wav	2579935280	2000	present	622841
+5768	items.dat:extra_file	17	audio/cracker_bang_2.wav	audio/cracker_bang_2.wav	4111911090	100	present	626712
+5990	items.dat:extra_file	17	audio/bell.wav	audio/bell.wav	2982341720	2800	present	650794
+6054	items.dat:extra_file	17	audio/pinata_lasso.wav	audio/pinata_lasso.wav	2063141987	200	present	657622
+6066	items.dat:extra_file	17	audio/boo_ghost_be_gone.wav	audio/boo_ghost_be_gone.wav	2623335008	4000	present	658910
+6076	items.dat:extra_file	17	audio/boo_pke_warning_light.wav	audio/boo_pke_warning_light.wav	494248471	100	present	660024
+6082	items.dat:extra_file	17	audio/boo_ghost_trap.wav	audio/boo_ghost_trap.wav	1835201335	500	present	660744
+6084	items.dat:extra_file	17	audio/boo_power_node.wav	audio/boo_power_node.wav	2081445318	100	present	660979
+6090	items.dat:extra_file	17	audio/boo_ghost_trap.wav	audio/boo_ghost_trap.wav	1835201335	500	present	661636
+6100	items.dat:extra_file	17	audio/fire.wav	audio/fire.wav	776922512	200	present	662789
+6158	items.dat:extra_file	17	audio/shower.wav	audio/shower.wav	3732220325	1000	present	668978
+6170	items.dat:extra_file	17	audio/fire.wav	audio/fire.wav	776922512	200	present	670260
+6282	items.dat:extra_file	17	audio/mp3/signal_jammer.mp3	audio/ogg/signal_jammer.ogg	1430959101	300	present	682119
+6300	items.dat:extra_file	17	audio/mp3/disco.mp3	audio/ogg/disco.ogg	0	200	present	684091
+6306	items.dat:extra_file	17	audio/pop.wav	audio/pop.wav	3526364974	400	present	684802
+6350	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	200	present	689558
+6358	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	200	present	690417
+6368	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	200	present	691487
+6382	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	200	present	692979
+6392	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	694049
+6412	items.dat:extra_file	17	audio/sizzle.wav	audio/sizzle.wav	1258308798	100	present	696177
+6550	items.dat:extra_file	17	audio/airy03.wav	audio/airy03.wav	3525258335	1	present	710775
+6552	items.dat:extra_file	17	audio/spark.wav	audio/spark.wav	234411136	1	present	711002
+6554	items.dat:extra_file	17	audio/thunderclap.wav	audio/thunderclap.wav	3437395579	1	present	711228
+6556	items.dat:extra_file	17	audio/machinegun.wav	audio/machinegun.wav	3438317600	1	present	711460
+6558	items.dat:extra_file	17	audio/metalwingz.wav	audio/metalwingz.wav	3802125284	1	present	711691
+6560	items.dat:extra_file	17	audio/buster.wav	audio/buster.wav	1690775407	1	present	711922
+6562	items.dat:extra_file	17	audio/thousandSlash.wav	audio/thousandSlash.wav	3805215397	1	present	712149
+6780	items.dat:extra_file	17	audio/mp3/dabstep.mp3	audio/ogg/dabstep.ogg	0	200	present	736062
+6804	items.dat:extra_file	17	audio/pop.wav	audio/pop.wav	3526364974	400	present	738661
+6854	items.dat:extra_file	17	audio/mp3/digital_rain.mp3	audio/ogg/digital_rain.ogg	0	42	present	744037
+6874	items.dat:extra_file	17	audio/gauntlet_death.wav	audio/gauntlet_death.wav	2493720250	200	present	746238
+6878	items.dat:extra_file	17	audio/gauntlet_spawn.wav	audio/gauntlet_spawn.wav	862952189	200	present	746684
+6892	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	1000	present	748185
+6992	items.dat:extra_file	17	audio/jelly_squelch.wav	audio/jelly_squelch.wav	574376470	400	present	759300
+7088	items.dat:extra_file	17	audio/punch_miss.wav	audio/punch_miss.wav	3046919146	100	present	769499
+7098	items.dat:extra_file	17	audio/mlaunch.wav	audio/mlaunch.wav	1842064201	200	present	770574
+7146	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	200	present	775846
+7160	items.dat:extra_file	17	audio/pinball.wav	audio/pinball.wav	1380869118	100	present	777375
+7294	items.dat:extra_file	17	audio/toilet_flush.wav	audio/toilet_flush.wav	2600119391	3500	present	791752
+7296	items.dat:extra_file	17	audio/engine.wav	audio/engine.wav	893590239	0	present	791985
+7298	items.dat:extra_file	17	audio/engine.wav	audio/engine.wav	893590239	0	present	792212
+7342	items.dat:extra_file	17	audio/thanksgiving.wav	audio/thanksgiving.wav	3858589170	200	present	796934
+7348	items.dat:extra_file	17	audio/gobble.wav	audio/gobble.wav	3255918795	0	present	797635
+7368	items.dat:extra_file	17	audio/gobble.wav	audio/gobble.wav	3255918795	200	present	799761
+7384	items.dat:extra_file	17	audio/jet_engine01.wav	audio/jet_engine01.wav	2999329796	0	present	801611
+7406	items.dat:extra_file	17	audio/arrow_thwip.wav	audio/arrow_thwip.wav	4150917391	100	present	803954
+7440	items.dat:extra_file	17	audio/jelly_squelch.wav	audio/jelly_squelch.wav	574376470	400	present	807737
+7442	items.dat:extra_file	17	audio/jelly_squelch.wav	audio/jelly_squelch.wav	574376470	400	present	807971
+7518	items.dat:extra_file	17	audio/engine.wav	audio/engine.wav	893590239	0	present	816158
+7530	items.dat:extra_file	17	audio/engine.wav	audio/engine.wav	893590239	0	present	817440
+7552	items.dat:extra_file	17	audio/machinegun.wav	audio/machinegun.wav	3438317600	1	present	820000
+7586	items.dat:extra_file	17	audio/buster.wav	audio/buster.wav	1690775407	2500	present	823795
+7646	items.dat:extra_file	17	audio/slashquick.wav	audio/slashquick.wav	3681200673	2500	present	830250
+7656	items.dat:extra_file	17	audio/airy01.wav	audio/airy01.wav	1521644894	1	present	831391
+7660	items.dat:extra_file	17	audio/launch.wav	audio/launch.wav	2214638660	100	present	831829
+7666	items.dat:extra_file	17	audio/airy02.wav	audio/airy02.wav	4092022768	1	present	832538
+7670	items.dat:extra_file	17	audio/mp3/upbeat.mp3	audio/ogg/upbeat.ogg	0	150	present	832976
+7688	items.dat:extra_file	17	audio/prayer_wheel.wav	audio/prayer_wheel.wav	2316154650	8000	present	834912
+7738	items.dat:extra_file	17	audio/wing_flap.wav	audio/wing_flap.wav	4004062314	200	present	840408
+7744	items.dat:extra_file	17	audio/realitytear.wav	audio/realitytear.wav	3863864361	200	present	841060
+7870	items.dat:extra_file	17	audio/fire.wav	audio/fire.wav	776922512	100	present	854676
+7882	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	400	present	855956
+7918	items.dat:extra_file	17	audio/engine.wav	audio/engine.wav	893590239	50	present	859774
+7938	items.dat:extra_file	17	audio/pop.wav	audio/pop.wav	3526364974	400	present	861900
+7976	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	200	present	865922
+7992	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	867625
+7996	items.dat:extra_file	17	audio/mp3/bagpipes.mp3	audio/ogg/bagpipes.ogg	0	200	present	868065
+8002	items.dat:extra_file	17	audio/coin_flip.wav	audio/coin_flip.wav	905523096	400	present	868742
+8062	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	875181
+8354	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	200	present	906319
+8432	items.dat:extra_file	17	audio/galac_mini.wav	audio/galac_mini.wav	4187768993	3000	present	914650
+8434	items.dat:extra_file	17	audio/galac_mini.wav	audio/galac_mini.wav	4187768993	3000	present	914881
+8436	items.dat:extra_file	17	audio/galac_mini.wav	audio/galac_mini.wav	4187768993	3000	present	915112
+8438	items.dat:extra_file	17	audio/galac_mini.wav	audio/galac_mini.wav	4187768993	3000	present	915343
+8478	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	919704
+8508	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	922889
+8516	items.dat:extra_file	17	audio/wscream.wav	audio/wscream.wav	3367234166	20	present	923793
+8524	items.dat:extra_file	17	audio/mp3/spooky_tiki.mp3	audio/ogg/spooky_tiki.ogg	0	100	present	924677
+8910	items.dat:extra_file	17	audio/jet_engine01.wav	audio/jet_engine01.wav	2999329796	100	present	965813
+8946	items.dat:extra_file	17	audio/thunderclap.wav	audio/thunderclap.wav	3437395579	80	present	969680
+9026	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	978250
+9032	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	2000	present	978901
+9042	items.dat:extra_file	17	audio/babycry.wav	audio/babycry.wav	0	200	present	979971
+9046	items.dat:extra_file	17	audio/fire.wav	audio/fire.wav	776922512	100	present	980410
+9082	items.dat:extra_file	17	audio/hammer_rumble.wav	audio/hammer_rumble.wav	0	50	present	984375
+9116	items.dat:extra_file	17	audio/jet_engine02.wav	audio/jet_engine02.wav	0	50	present	988033
+9118	items.dat:extra_file	17	audio/jet_engine02.wav	audio/jet_engine02.wav	0	50	present	988266
+9120	items.dat:extra_file	17	audio/jet_engine02.wav	audio/jet_engine02.wav	0	50	present	988499
+9122	items.dat:extra_file	17	audio/jet_engine02.wav	audio/jet_engine02.wav	0	50	present	988732
+9126	items.dat:extra_file	17	audio/bell.wav	audio/bell.wav	2982341720	2800	present	989176
+9132	items.dat:extra_file	17	audio/gobble.wav	audio/gobble.wav	3255918795	50	present	989823
+9136	items.dat:extra_file	17	audio/galac_mini.wav	audio/galac_mini.wav	4187768993	200	present	990261
+9138	items.dat:extra_file	17	audio/galac_mini.wav	audio/galac_mini.wav	4187768993	200	present	990492
+9176	items.dat:extra_file	17	audio/punch_glass.wav	audio/punch_glass.wav	0	2500	present	994611
+9190	items.dat:extra_file	17	audio/mlaunch.wav	audio/mlaunch.wav	1842064201	200	present	996126
+9198	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	997033
+9224	items.dat:extra_file	17	audio/twinkling_lights.wav	audio/twinkling_lights.wav	2404402949	1000	present	999858
+10066	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	200	present	1089186
+10152	items.dat:extra_file	17	audio/mp3/mooncakemelody.mp3	audio/ogg/mooncakemelody.ogg	0	200	present	1098650
+10210	items.dat:extra_file	17	audio/mlaunch.wav	audio/mlaunch.wav	1842064201	200	present	1105100
+10232	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	200	present	1107481
+10446	items.dat:extra_file	17	audio/twinkling_lights.wav	audio/twinkling_lights.wav	2404402949	1000	present	1130909
+10482	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	1134890
+10518	items.dat:extra_file	17	audio/mp3/jinglebellsmusicbox.mp3	audio/ogg/jinglebellsmusicbox.ogg	0	200	present	1138928
+10568	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	1144353
+10652	items.dat:extra_file	17	audio/harp.wav	audio/harp.wav	2579935280	200	present	1153739
+10654	items.dat:extra_file	17	audio/spell.wav	audio/spell.wav	0	200	absent_supplied_audio	1153966
+10660	items.dat:extra_file	17	audio/eat.wav	audio/eat.wav	1462121305	10	present	1154671
+10696	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	1158630
+10714	items.dat:extra_file	17	audio/thwoop.wav	audio/thwoop.wav	0	200	present	1160588
+10742	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	1163691
+10816	items.dat:extra_file	17	audio/mp3/panflutemelody.mp3	audio/ogg/panflutemelody.ogg	0	200	present	1171708
+10820	items.dat:extra_file	17	audio/sizzle.wav	audio/sizzle.wav	1258308798	100	present	1172162
+10886	items.dat:extra_file	17	audio/punch_organic.wav	audio/punch_organic.wav	0	200	present	1179337
+10890	items.dat:extra_file	17	audio/morty_ears.wav	audio/morty_ears.wav	0	200	present	1179786
+10912	items.dat:extra_file	17	audio/mp3/pineapple_record_player.mp3	audio/ogg/pineapple_record_player.ogg	0	400	present	1182402
+10952	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	200	present	1186737
+10954	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	200	present	1186965
+10956	items.dat:extra_file	17	audio/morty_ears.wav	audio/morty_ears.wav	0	100	present	1187193
+10958	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	200	present	1187426
+10960	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	200	present	1187654
+10988	items.dat:extra_file	17	audio/eat.wav	audio/eat.wav	1462121305	10	present	1190651
+11000	items.dat:extra_file	17	audio/click_8bit.wav	audio/click_8bit.wav	0	8	present	1192009
+11002	items.dat:extra_file	17	audio/gauntlet_death.wav	audio/gauntlet_death.wav	2493720250	10	present	1192242
+11020	items.dat:extra_file	17	audio/punch_miss.wav	audio/punch_miss.wav	3046919146	100	present	1194390
+11052	items.dat:extra_file	17	audio/morty_ears.wav	audio/morty_ears.wav	0	100	present	1198004
+11058	items.dat:extra_file	17	audio/bell.wav	audio/bell.wav	2982341720	2000	present	1198759
+11084	items.dat:extra_file	17	audio/morty_ears.wav	audio/morty_ears.wav	0	200	present	1201806
+11116	items.dat:extra_file	17	audio/morty_ears.wav	audio/morty_ears.wav	0	200	present	1205719
+11118	items.dat:extra_file	17	audio/fireball.wav	audio/fireball.wav	0	0	present	1205952
+11136	items.dat:extra_file	17	audio/spell.wav	audio/spell.wav	0	200	absent_supplied_audio	1208002
+11140	items.dat:extra_file	17	audio/morty_ears.wav	audio/morty_ears.wav	0	200	present	1208443
+11142	items.dat:extra_file	17	audio/morty_ears.wav	audio/morty_ears.wav	0	200	present	1208676
+11158	items.dat:extra_file	17	audio/arrow_thwip.wav	audio/arrow_thwip.wav	4150917391	200	present	1210475
+11162	items.dat:extra_file	17	audio/gunshot.wav	audio/gunshot.wav	0	100	present	1210968
+11232	items.dat:extra_file	17	audio/jet_engine02.wav	audio/jet_engine02.wav	0	2500	present	1218993
+11238	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	200	present	1219700
+11240	items.dat:extra_file	17	audio/arrow_thwip.wav	audio/arrow_thwip.wav	4150917391	100	present	1219928
+11248	items.dat:extra_file	17	audio/arrow_thwip.wav	audio/arrow_thwip.wav	4150917391	200	present	1220801
+11250	items.dat:extra_file	17	audio/arrow_thwip.wav	audio/arrow_thwip.wav	4150917391	50	present	1221035
+11284	items.dat:extra_file	17	audio/punch_miss.wav	audio/punch_miss.wav	3046919146	1	present	1224726
+11292	items.dat:extra_file	17	audio/lightning.wav	audio/lightning.wav	0	100	present	1225652
+11306	items.dat:extra_file	17	audio/morty_ears.wav	audio/morty_ears.wav	0	200	present	1227250
+11308	items.dat:extra_file	17	audio/morty_ears.wav	audio/morty_ears.wav	0	200	present	1227483
+11310	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	200	present	1227716
+11312	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	200	present	1227944
+11316	items.dat:extra_file	17	audio/fireball.wav	audio/fireball.wav	0	100	present	1228385
+11324	items.dat:extra_file	17	audio/fireball.wav	audio/fireball.wav	0	1500	present	1229330
+11346	items.dat:extra_file	17	audio/mp3/spooky_organ.mp3	audio/ogg/spooky_organ.ogg	0	400	present	1231766
+11368	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	400	present	1234233
+11372	items.dat:extra_file	17	audio/mp3/bar_music.mp3	audio/ogg/bar_music.ogg	0	600	present	1234703
+11458	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	200	present	1244215
+11464	items.dat:extra_file	17	audio/mlaunch.wav	audio/mlaunch.wav	1842064201	200	present	1244919
+11472	items.dat:extra_file	17	audio/twinkling_lights.wav	audio/twinkling_lights.wav	2404402949	1000	present	1245842
+11506	items.dat:extra_file	17	audio/flame_go.wav	audio/flame_go.wav	0	200	present	1249595
+11508	items.dat:extra_file	17	audio/flame_go.wav	audio/flame_go.wav	0	200	present	1249826
+11512	items.dat:extra_file	17	audio/mp3/globe_music.mp3	audio/ogg/globe_music.ogg	0	200	present	1250315
+11536	items.dat:extra_file	17	audio/TechnoBeatbox.wav	audio/TechnoBeatbox.wav	0	200	present	1253132
+11548	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	1	present	1254508
+11552	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	1	present	1254949
+11558	items.dat:extra_file	17	audio/gunshot.wav	audio/gunshot.wav	0	200	present	1255603
+11568	items.dat:extra_file	17	audio/mp3/loop_disco.mp3	audio/ogg/loop_disco.ogg	1767457050	100	present	1256685
+11602	items.dat:extra_file	17	audio/fire.wav	audio/fire.wav	776922512	100	present	1260466
+11616	items.dat:extra_file	17	audio/goggles.wav	audio/goggles.wav	0	200	present	1262039
+11618	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	1262269
+11630	items.dat:extra_file	17	audio/slashquick.wav	audio/slashquick.wav	3681200673	1	present	1263635
+11674	items.dat:extra_file	17	audio/romanticjazz.wav	audio/romanticjazz.wav	0	1000	present	1268591
+11704	items.dat:extra_file	17	audio/buster.wav	audio/buster.wav	1690775407	200	present	1271849
+11706	items.dat:extra_file	17	audio/buster.wav	audio/buster.wav	1690775407	200	present	1272078
+11710	items.dat:extra_file	17	audio/arrow_thwip.wav	audio/arrow_thwip.wav	4150917391	200	present	1272520
+11718	items.dat:extra_file	17	audio/aibellharp.wav	audio/aibellharp.wav	0	100	present	1273440
+11720	items.dat:extra_file	17	audio/flame_go.wav	audio/flame_go.wav	0	200	present	1273673
+11738	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	1275684
+11776	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	1280117
+11786	items.dat:extra_file	17	audio/arrow_thwip.wav	audio/arrow_thwip.wav	4150917391	200	present	1281328
+11900	items.dat:extra_file	17	audio/mp3/harmonipan2022.mp3	audio/ogg/harmonipan2022.ogg	0	400	present	1293939
+12014	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	200	present	1306346
+12016	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	100	present	1306574
+12018	items.dat:extra_file	17	audio/morty_ears.wav	audio/morty_ears.wav	0	1	present	1306802
+12020	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	1	present	1307035
+12022	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	100	present	1307263
+12024	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	200	present	1307491
+12196	items.dat:extra_file	17	audio/mp3/blenderbop.mp3	audio/ogg/blenderbop.ogg	0	200	present	1326305
+12230	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	100	present	1330187
+12232	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	1	present	1330415
+12240	items.dat:extra_file	17	audio/punch_miss.wav	audio/punch_miss.wav	3046919146	100	present	1331336
+12242	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	100	present	1331569
+12246	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	100	present	1332010
+12248	items.dat:extra_file	17	audio/slash.wav	audio/slash.wav	3681200673	100	present	1332238
+12302	items.dat:extra_file	17	audio/lightning.wav	audio/lightning.wav	0	1	present	1338151
+12350	items.dat:extra_file	17	audio/lightning.wav	audio/lightning.wav	0	100	present	1343330
+12374	items.dat:extra_file	17	audio/punch_miss.wav	audio/punch_miss.wav	3046919146	100	present	1345953
+12536	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	1363703
+12538	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	1363936
+12640	items.dat:extra_file	17	audio/laser.wav	audio/laser.wav	2415974936	100	present	1374996
+12676	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	1379044
+12778	items.dat:extra_file	17	audio/mp3/thriller.mp3	audio/ogg/thriller.ogg	0	200	absent_supplied_audio	1390184
+12782	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	200	present	1390632
+12790	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	100	present	1391529
+12792	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	400	present	1391760
+12940	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	1408366
+12948	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	1409236
+12986	items.dat:extra_file	17	audio/twinkling_lights.wav	audio/twinkling_lights.wav	2404402949	1000	present	1413422
+12990	items.dat:extra_file	17	audio/DiscoFever.wav	audio/DiscoFever.wav	0	2200	absent_supplied_audio	1413874
+12992	items.dat:extra_file	17	audio/LightningGuitar.wav	audio/LightningGuitar.wav	2528688062	1000	absent_supplied_audio	1414107
+13058	items.dat:extra_file	17	audio/flame_go.wav	audio/flame_go.wav	0	200	present	1421531
+13060	items.dat:extra_file	17	audio/drumloop.wav	audio/drumloop.wav	548741468	200	present	1421762
+13114	items.dat:extra_file	17	audio/burn.wav	audio/burn.wav	0	100	present	1428094
+13116	items.dat:extra_file	17	audio/arrow_thwip.wav	audio/arrow_thwip.wav	4150917391	200	present	1428321
+13120	items.dat:extra_file	17	audio/centaurlegs.wav	audio/centaurlegs.wav	0	1610	absent_supplied_audio	1428768
+13136	items.dat:extra_file	17	audio/burn.wav	audio/burn.wav	0	100	present	1430493
+13188	items.dat:extra_file	17	audio/lala_theme.wav	audio/lala_theme.wav	0	2600	absent_supplied_audio	1436066
+13302	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	400	present	1448859
+13304	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	400	present	1449092
+13342	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	1453209
+13366	items.dat:extra_file	17	audio/slashquick.wav	audio/slashquick.wav	3681200673	1	present	1455783
+13388	items.dat:extra_file	17	audio/trampoline.wav	audio/trampoline.wav	3421422344	400	present	1458221
+13390	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	1458454
+13412	items.dat:extra_file	17	audio/gunshot.wav	audio/gunshot.wav	0	1	present	1460836
+13414	items.dat:extra_file	17	audio/gunshot.wav	audio/gunshot.wav	0	1	present	1461066
+13470	items.dat:extra_file	17	audio/teleport.wav	audio/teleport.wav	2252206137	400	present	1467363
+16002	items.dat:extra_file	11	audio/donthitme.wav	audio/donthitme.wav	3336292013	1000	present	1742655
+16020	items.dat:extra_file	38	audio/punch_organic.wav	audio/punch_organic.wav	0	1000	present	1744715
+16024	items.dat:extra_file	38	audio/gate_open.wav	audio/gate_open.wav	1850523646	800	present	1745222
+414	AdvanceSong:staff_row=0		audio/notes/bass_24.wav	audio/notes/bass_24.wav			present	
+414	AdvanceSong:staff_row=1		audio/notes/bass_22.wav	audio/notes/bass_22.wav			present	
+414	AdvanceSong:staff_row=2		audio/notes/bass_20.wav	audio/notes/bass_20.wav			present	
+414	AdvanceSong:staff_row=3		audio/notes/bass_18.wav	audio/notes/bass_18.wav			present	
+414	AdvanceSong:staff_row=4		audio/notes/bass_17.wav	audio/notes/bass_17.wav			present	
+414	AdvanceSong:staff_row=5		audio/notes/bass_15.wav	audio/notes/bass_15.wav			present	
+414	AdvanceSong:staff_row=6		audio/notes/bass_13.wav	audio/notes/bass_13.wav			present	
+414	AdvanceSong:staff_row=7		audio/notes/bass_12.wav	audio/notes/bass_12.wav			present	
+414	AdvanceSong:staff_row=8		audio/notes/bass_10.wav	audio/notes/bass_10.wav			present	
+414	AdvanceSong:staff_row=9		audio/notes/bass_8.wav	audio/notes/bass_8.wav			present	
+414	AdvanceSong:staff_row=10		audio/notes/bass_6.wav	audio/notes/bass_6.wav			present	
+414	AdvanceSong:staff_row=11		audio/notes/bass_5.wav	audio/notes/bass_5.wav			present	
+414	AdvanceSong:staff_row=12		audio/notes/bass_3.wav	audio/notes/bass_3.wav			present	
+414	AdvanceSong:staff_row=13		audio/notes/bass_1.wav	audio/notes/bass_1.wav			present	
+416	AdvanceSong:staff_row=0		audio/notes/bass_25.wav	audio/notes/bass_25.wav			present	
+416	AdvanceSong:staff_row=1		audio/notes/bass_23.wav	audio/notes/bass_23.wav			present	
+416	AdvanceSong:staff_row=2		audio/notes/bass_21.wav	audio/notes/bass_21.wav			present	
+416	AdvanceSong:staff_row=3		audio/notes/bass_19.wav	audio/notes/bass_19.wav			present	
+416	AdvanceSong:staff_row=4		audio/notes/bass_18.wav	audio/notes/bass_18.wav			present	
+416	AdvanceSong:staff_row=5		audio/notes/bass_16.wav	audio/notes/bass_16.wav			present	
+416	AdvanceSong:staff_row=6		audio/notes/bass_14.wav	audio/notes/bass_14.wav			present	
+416	AdvanceSong:staff_row=7		audio/notes/bass_13.wav	audio/notes/bass_13.wav			present	
+416	AdvanceSong:staff_row=8		audio/notes/bass_11.wav	audio/notes/bass_11.wav			present	
+416	AdvanceSong:staff_row=9		audio/notes/bass_9.wav	audio/notes/bass_9.wav			present	
+416	AdvanceSong:staff_row=10		audio/notes/bass_7.wav	audio/notes/bass_7.wav			present	
+416	AdvanceSong:staff_row=11		audio/notes/bass_6.wav	audio/notes/bass_6.wav			present	
+416	AdvanceSong:staff_row=12		audio/notes/bass_4.wav	audio/notes/bass_4.wav			present	
+416	AdvanceSong:staff_row=13		audio/notes/bass_2.wav	audio/notes/bass_2.wav			present	
+418	AdvanceSong:staff_row=0		audio/notes/bass_23.wav	audio/notes/bass_23.wav			present	
+418	AdvanceSong:staff_row=1		audio/notes/bass_21.wav	audio/notes/bass_21.wav			present	
+418	AdvanceSong:staff_row=2		audio/notes/bass_19.wav	audio/notes/bass_19.wav			present	
+418	AdvanceSong:staff_row=3		audio/notes/bass_17.wav	audio/notes/bass_17.wav			present	
+418	AdvanceSong:staff_row=4		audio/notes/bass_16.wav	audio/notes/bass_16.wav			present	
+418	AdvanceSong:staff_row=5		audio/notes/bass_14.wav	audio/notes/bass_14.wav			present	
+418	AdvanceSong:staff_row=6		audio/notes/bass_12.wav	audio/notes/bass_12.wav			present	
+418	AdvanceSong:staff_row=7		audio/notes/bass_11.wav	audio/notes/bass_11.wav			present	
+418	AdvanceSong:staff_row=8		audio/notes/bass_9.wav	audio/notes/bass_9.wav			present	
+418	AdvanceSong:staff_row=9		audio/notes/bass_7.wav	audio/notes/bass_7.wav			present	
+418	AdvanceSong:staff_row=10		audio/notes/bass_5.wav	audio/notes/bass_5.wav			present	
+418	AdvanceSong:staff_row=11		audio/notes/bass_4.wav	audio/notes/bass_4.wav			present	
+418	AdvanceSong:staff_row=12		audio/notes/bass_2.wav	audio/notes/bass_2.wav			present	
+418	AdvanceSong:staff_row=13		audio/notes/bass_0.wav	audio/notes/bass_0.wav			present	
+420	AdvanceSong:staff_row=0		audio/notes/piano_24.wav	audio/notes/piano_24.wav			present	
+420	AdvanceSong:staff_row=1		audio/notes/piano_22.wav	audio/notes/piano_22.wav			present	
+420	AdvanceSong:staff_row=2		audio/notes/piano_20.wav	audio/notes/piano_20.wav			present	
+420	AdvanceSong:staff_row=3		audio/notes/piano_18.wav	audio/notes/piano_18.wav			present	
+420	AdvanceSong:staff_row=4		audio/notes/piano_17.wav	audio/notes/piano_17.wav			present	
+420	AdvanceSong:staff_row=5		audio/notes/piano_15.wav	audio/notes/piano_15.wav			present	
+420	AdvanceSong:staff_row=6		audio/notes/piano_13.wav	audio/notes/piano_13.wav			present	
+420	AdvanceSong:staff_row=7		audio/notes/piano_12.wav	audio/notes/piano_12.wav			present	
+420	AdvanceSong:staff_row=8		audio/notes/piano_10.wav	audio/notes/piano_10.wav			present	
+420	AdvanceSong:staff_row=9		audio/notes/piano_8.wav	audio/notes/piano_8.wav			present	
+420	AdvanceSong:staff_row=10		audio/notes/piano_6.wav	audio/notes/piano_6.wav			present	
+420	AdvanceSong:staff_row=11		audio/notes/piano_5.wav	audio/notes/piano_5.wav			present	
+420	AdvanceSong:staff_row=12		audio/notes/piano_3.wav	audio/notes/piano_3.wav			present	
+420	AdvanceSong:staff_row=13		audio/notes/piano_1.wav	audio/notes/piano_1.wav			present	
+422	AdvanceSong:staff_row=0		audio/notes/piano_25.wav	audio/notes/piano_25.wav			present	
+422	AdvanceSong:staff_row=1		audio/notes/piano_23.wav	audio/notes/piano_23.wav			present	
+422	AdvanceSong:staff_row=2		audio/notes/piano_21.wav	audio/notes/piano_21.wav			present	
+422	AdvanceSong:staff_row=3		audio/notes/piano_19.wav	audio/notes/piano_19.wav			present	
+422	AdvanceSong:staff_row=4		audio/notes/piano_18.wav	audio/notes/piano_18.wav			present	
+422	AdvanceSong:staff_row=5		audio/notes/piano_16.wav	audio/notes/piano_16.wav			present	
+422	AdvanceSong:staff_row=6		audio/notes/piano_14.wav	audio/notes/piano_14.wav			present	
+422	AdvanceSong:staff_row=7		audio/notes/piano_13.wav	audio/notes/piano_13.wav			present	
+422	AdvanceSong:staff_row=8		audio/notes/piano_11.wav	audio/notes/piano_11.wav			present	
+422	AdvanceSong:staff_row=9		audio/notes/piano_9.wav	audio/notes/piano_9.wav			present	
+422	AdvanceSong:staff_row=10		audio/notes/piano_7.wav	audio/notes/piano_7.wav			present	
+422	AdvanceSong:staff_row=11		audio/notes/piano_6.wav	audio/notes/piano_6.wav			present	
+422	AdvanceSong:staff_row=12		audio/notes/piano_4.wav	audio/notes/piano_4.wav			present	
+422	AdvanceSong:staff_row=13		audio/notes/piano_2.wav	audio/notes/piano_2.wav			present	
+424	AdvanceSong:staff_row=0		audio/notes/piano_23.wav	audio/notes/piano_23.wav			present	
+424	AdvanceSong:staff_row=1		audio/notes/piano_21.wav	audio/notes/piano_21.wav			present	
+424	AdvanceSong:staff_row=2		audio/notes/piano_19.wav	audio/notes/piano_19.wav			present	
+424	AdvanceSong:staff_row=3		audio/notes/piano_17.wav	audio/notes/piano_17.wav			present	
+424	AdvanceSong:staff_row=4		audio/notes/piano_16.wav	audio/notes/piano_16.wav			present	
+424	AdvanceSong:staff_row=5		audio/notes/piano_14.wav	audio/notes/piano_14.wav			present	
+424	AdvanceSong:staff_row=6		audio/notes/piano_12.wav	audio/notes/piano_12.wav			present	
+424	AdvanceSong:staff_row=7		audio/notes/piano_11.wav	audio/notes/piano_11.wav			present	
+424	AdvanceSong:staff_row=8		audio/notes/piano_9.wav	audio/notes/piano_9.wav			present	
+424	AdvanceSong:staff_row=9		audio/notes/piano_7.wav	audio/notes/piano_7.wav			present	
+424	AdvanceSong:staff_row=10		audio/notes/piano_5.wav	audio/notes/piano_5.wav			present	
+424	AdvanceSong:staff_row=11		audio/notes/piano_4.wav	audio/notes/piano_4.wav			present	
+424	AdvanceSong:staff_row=12		audio/notes/piano_2.wav	audio/notes/piano_2.wav			present	
+424	AdvanceSong:staff_row=13		audio/notes/piano_0.wav	audio/notes/piano_0.wav			present	
+426	AdvanceSong:staff_row=0		audio/notes/drum_0.wav	audio/notes/drum_0.wav			present	
+426	AdvanceSong:staff_row=1		audio/notes/drum_1.wav	audio/notes/drum_1.wav			present	
+426	AdvanceSong:staff_row=2		audio/notes/drum_2.wav	audio/notes/drum_2.wav			present	
+426	AdvanceSong:staff_row=3		audio/notes/drum_3.wav	audio/notes/drum_3.wav			present	
+426	AdvanceSong:staff_row=4		audio/notes/drum_4.wav	audio/notes/drum_4.wav			present	
+426	AdvanceSong:staff_row=5		audio/notes/drum_5.wav	audio/notes/drum_5.wav			present	
+426	AdvanceSong:staff_row=6		audio/notes/drum_6.wav	audio/notes/drum_6.wav			present	
+426	AdvanceSong:staff_row=7		audio/notes/drum_0.wav	audio/notes/drum_0.wav			present	
+426	AdvanceSong:staff_row=8		audio/notes/drum_1.wav	audio/notes/drum_1.wav			present	
+426	AdvanceSong:staff_row=9		audio/notes/drum_2.wav	audio/notes/drum_2.wav			present	
+426	AdvanceSong:staff_row=10		audio/notes/drum_3.wav	audio/notes/drum_3.wav			present	
+426	AdvanceSong:staff_row=11		audio/notes/drum_4.wav	audio/notes/drum_4.wav			present	
+426	AdvanceSong:staff_row=12		audio/notes/drum_5.wav	audio/notes/drum_5.wav			present	
+426	AdvanceSong:staff_row=13		audio/notes/drum_6.wav	audio/notes/drum_6.wav			present	
+4192	AdvanceSong:staff_row=0		audio/notes/spooky_24.wav	audio/notes/spooky_24.wav			present	
+4192	AdvanceSong:staff_row=1		audio/notes/spooky_22.wav	audio/notes/spooky_22.wav			present	
+4192	AdvanceSong:staff_row=2		audio/notes/spooky_20.wav	audio/notes/spooky_20.wav			present	
+4192	AdvanceSong:staff_row=3		audio/notes/spooky_18.wav	audio/notes/spooky_18.wav			present	
+4192	AdvanceSong:staff_row=4		audio/notes/spooky_17.wav	audio/notes/spooky_17.wav			present	
+4192	AdvanceSong:staff_row=5		audio/notes/spooky_15.wav	audio/notes/spooky_15.wav			present	
+4192	AdvanceSong:staff_row=6		audio/notes/spooky_13.wav	audio/notes/spooky_13.wav			present	
+4192	AdvanceSong:staff_row=7		audio/notes/spooky_12.wav	audio/notes/spooky_12.wav			present	
+4192	AdvanceSong:staff_row=8		audio/notes/spooky_10.wav	audio/notes/spooky_10.wav			present	
+4192	AdvanceSong:staff_row=9		audio/notes/spooky_8.wav	audio/notes/spooky_8.wav			present	
+4192	AdvanceSong:staff_row=10		audio/notes/spooky_6.wav	audio/notes/spooky_6.wav			present	
+4192	AdvanceSong:staff_row=11		audio/notes/spooky_5.wav	audio/notes/spooky_5.wav			present	
+4192	AdvanceSong:staff_row=12		audio/notes/spooky_3.wav	audio/notes/spooky_3.wav			present	
+4192	AdvanceSong:staff_row=13		audio/notes/spooky_1.wav	audio/notes/spooky_1.wav			present	
+4634	AdvanceSong:staff_row=0		audio/notes/sax_24.wav	audio/notes/sax_24.wav			present	
+4634	AdvanceSong:staff_row=1		audio/notes/sax_22.wav	audio/notes/sax_22.wav			present	
+4634	AdvanceSong:staff_row=2		audio/notes/sax_20.wav	audio/notes/sax_20.wav			present	
+4634	AdvanceSong:staff_row=3		audio/notes/sax_18.wav	audio/notes/sax_18.wav			present	
+4634	AdvanceSong:staff_row=4		audio/notes/sax_17.wav	audio/notes/sax_17.wav			present	
+4634	AdvanceSong:staff_row=5		audio/notes/sax_15.wav	audio/notes/sax_15.wav			present	
+4634	AdvanceSong:staff_row=6		audio/notes/sax_13.wav	audio/notes/sax_13.wav			present	
+4634	AdvanceSong:staff_row=7		audio/notes/sax_12.wav	audio/notes/sax_12.wav			present	
+4634	AdvanceSong:staff_row=8		audio/notes/sax_10.wav	audio/notes/sax_10.wav			present	
+4634	AdvanceSong:staff_row=9		audio/notes/sax_8.wav	audio/notes/sax_8.wav			present	
+4634	AdvanceSong:staff_row=10		audio/notes/sax_6.wav	audio/notes/sax_6.wav			present	
+4634	AdvanceSong:staff_row=11		audio/notes/sax_5.wav	audio/notes/sax_5.wav			present	
+4634	AdvanceSong:staff_row=12		audio/notes/sax_3.wav	audio/notes/sax_3.wav			present	
+4634	AdvanceSong:staff_row=13		audio/notes/sax_1.wav	audio/notes/sax_1.wav			present	
+4636	AdvanceSong:staff_row=0		audio/notes/sax_25.wav	audio/notes/sax_25.wav			present	
+4636	AdvanceSong:staff_row=1		audio/notes/sax_23.wav	audio/notes/sax_23.wav			present	
+4636	AdvanceSong:staff_row=2		audio/notes/sax_21.wav	audio/notes/sax_21.wav			present	
+4636	AdvanceSong:staff_row=3		audio/notes/sax_19.wav	audio/notes/sax_19.wav			present	
+4636	AdvanceSong:staff_row=4		audio/notes/sax_18.wav	audio/notes/sax_18.wav			present	
+4636	AdvanceSong:staff_row=5		audio/notes/sax_16.wav	audio/notes/sax_16.wav			present	
+4636	AdvanceSong:staff_row=6		audio/notes/sax_14.wav	audio/notes/sax_14.wav			present	
+4636	AdvanceSong:staff_row=7		audio/notes/sax_13.wav	audio/notes/sax_13.wav			present	
+4636	AdvanceSong:staff_row=8		audio/notes/sax_11.wav	audio/notes/sax_11.wav			present	
+4636	AdvanceSong:staff_row=9		audio/notes/sax_9.wav	audio/notes/sax_9.wav			present	
+4636	AdvanceSong:staff_row=10		audio/notes/sax_7.wav	audio/notes/sax_7.wav			present	
+4636	AdvanceSong:staff_row=11		audio/notes/sax_6.wav	audio/notes/sax_6.wav			present	
+4636	AdvanceSong:staff_row=12		audio/notes/sax_4.wav	audio/notes/sax_4.wav			present	
+4636	AdvanceSong:staff_row=13		audio/notes/sax_2.wav	audio/notes/sax_2.wav			present	
+4638	AdvanceSong:staff_row=0		audio/notes/sax_23.wav	audio/notes/sax_23.wav			present	
+4638	AdvanceSong:staff_row=1		audio/notes/sax_21.wav	audio/notes/sax_21.wav			present	
+4638	AdvanceSong:staff_row=2		audio/notes/sax_19.wav	audio/notes/sax_19.wav			present	
+4638	AdvanceSong:staff_row=3		audio/notes/sax_17.wav	audio/notes/sax_17.wav			present	
+4638	AdvanceSong:staff_row=4		audio/notes/sax_16.wav	audio/notes/sax_16.wav			present	
+4638	AdvanceSong:staff_row=5		audio/notes/sax_14.wav	audio/notes/sax_14.wav			present	
+4638	AdvanceSong:staff_row=6		audio/notes/sax_12.wav	audio/notes/sax_12.wav			present	
+4638	AdvanceSong:staff_row=7		audio/notes/sax_11.wav	audio/notes/sax_11.wav			present	
+4638	AdvanceSong:staff_row=8		audio/notes/sax_9.wav	audio/notes/sax_9.wav			present	
+4638	AdvanceSong:staff_row=9		audio/notes/sax_7.wav	audio/notes/sax_7.wav			present	
+4638	AdvanceSong:staff_row=10		audio/notes/sax_5.wav	audio/notes/sax_5.wav			present	
+4638	AdvanceSong:staff_row=11		audio/notes/sax_4.wav	audio/notes/sax_4.wav			present	
+4638	AdvanceSong:staff_row=12		audio/notes/sax_2.wav	audio/notes/sax_2.wav			present	
+4638	AdvanceSong:staff_row=13		audio/notes/sax_0.wav	audio/notes/sax_0.wav			present	
+5370	AdvanceSong:staff_row=0		audio/notes/festive_24.wav	audio/notes/festive_24.wav			present	
+5370	AdvanceSong:staff_row=1		audio/notes/festive_22.wav	audio/notes/festive_22.wav			present	
+5370	AdvanceSong:staff_row=2		audio/notes/festive_20.wav	audio/notes/festive_20.wav			present	
+5370	AdvanceSong:staff_row=3		audio/notes/festive_18.wav	audio/notes/festive_18.wav			present	
+5370	AdvanceSong:staff_row=4		audio/notes/festive_17.wav	audio/notes/festive_17.wav			present	
+5370	AdvanceSong:staff_row=5		audio/notes/festive_15.wav	audio/notes/festive_15.wav			present	
+5370	AdvanceSong:staff_row=6		audio/notes/festive_13.wav	audio/notes/festive_13.wav			present	
+5370	AdvanceSong:staff_row=7		audio/notes/festive_12.wav	audio/notes/festive_12.wav			present	
+5370	AdvanceSong:staff_row=8		audio/notes/festive_10.wav	audio/notes/festive_10.wav			present	
+5370	AdvanceSong:staff_row=9		audio/notes/festive_8.wav	audio/notes/festive_8.wav			present	
+5370	AdvanceSong:staff_row=10		audio/notes/festive_6.wav	audio/notes/festive_6.wav			present	
+5370	AdvanceSong:staff_row=11		audio/notes/festive_5.wav	audio/notes/festive_5.wav			present	
+5370	AdvanceSong:staff_row=12		audio/notes/festive_3.wav	audio/notes/festive_3.wav			present	
+5370	AdvanceSong:staff_row=13		audio/notes/festive_1.wav	audio/notes/festive_1.wav			present	
+5726	AdvanceSong:staff_row=0		audio/notes/flute_24.wav	audio/notes/flute_24.wav			present	
+5726	AdvanceSong:staff_row=1		audio/notes/flute_22.wav	audio/notes/flute_22.wav			present	
+5726	AdvanceSong:staff_row=2		audio/notes/flute_20.wav	audio/notes/flute_20.wav			present	
+5726	AdvanceSong:staff_row=3		audio/notes/flute_18.wav	audio/notes/flute_18.wav			present	
+5726	AdvanceSong:staff_row=4		audio/notes/flute_17.wav	audio/notes/flute_17.wav			present	
+5726	AdvanceSong:staff_row=5		audio/notes/flute_15.wav	audio/notes/flute_15.wav			present	
+5726	AdvanceSong:staff_row=6		audio/notes/flute_13.wav	audio/notes/flute_13.wav			present	
+5726	AdvanceSong:staff_row=7		audio/notes/flute_12.wav	audio/notes/flute_12.wav			present	
+5726	AdvanceSong:staff_row=8		audio/notes/flute_10.wav	audio/notes/flute_10.wav			present	
+5726	AdvanceSong:staff_row=9		audio/notes/flute_8.wav	audio/notes/flute_8.wav			present	
+5726	AdvanceSong:staff_row=10		audio/notes/flute_6.wav	audio/notes/flute_6.wav			present	
+5726	AdvanceSong:staff_row=11		audio/notes/flute_5.wav	audio/notes/flute_5.wav			present	
+5726	AdvanceSong:staff_row=12		audio/notes/flute_3.wav	audio/notes/flute_3.wav			present	
+5726	AdvanceSong:staff_row=13		audio/notes/flute_1.wav	audio/notes/flute_1.wav			present	
+5728	AdvanceSong:staff_row=0		audio/notes/flute_25.wav	audio/notes/flute_25.wav			present	
+5728	AdvanceSong:staff_row=1		audio/notes/flute_23.wav	audio/notes/flute_23.wav			present	
+5728	AdvanceSong:staff_row=2		audio/notes/flute_21.wav	audio/notes/flute_21.wav			present	
+5728	AdvanceSong:staff_row=3		audio/notes/flute_19.wav	audio/notes/flute_19.wav			present	
+5728	AdvanceSong:staff_row=4		audio/notes/flute_18.wav	audio/notes/flute_18.wav			present	
+5728	AdvanceSong:staff_row=5		audio/notes/flute_16.wav	audio/notes/flute_16.wav			present	
+5728	AdvanceSong:staff_row=6		audio/notes/flute_14.wav	audio/notes/flute_14.wav			present	
+5728	AdvanceSong:staff_row=7		audio/notes/flute_13.wav	audio/notes/flute_13.wav			present	
+5728	AdvanceSong:staff_row=8		audio/notes/flute_11.wav	audio/notes/flute_11.wav			present	
+5728	AdvanceSong:staff_row=9		audio/notes/flute_9.wav	audio/notes/flute_9.wav			present	
+5728	AdvanceSong:staff_row=10		audio/notes/flute_7.wav	audio/notes/flute_7.wav			present	
+5728	AdvanceSong:staff_row=11		audio/notes/flute_6.wav	audio/notes/flute_6.wav			present	
+5728	AdvanceSong:staff_row=12		audio/notes/flute_4.wav	audio/notes/flute_4.wav			present	
+5728	AdvanceSong:staff_row=13		audio/notes/flute_2.wav	audio/notes/flute_2.wav			present	
+5730	AdvanceSong:staff_row=0		audio/notes/flute_23.wav	audio/notes/flute_23.wav			present	
+5730	AdvanceSong:staff_row=1		audio/notes/flute_21.wav	audio/notes/flute_21.wav			present	
+5730	AdvanceSong:staff_row=2		audio/notes/flute_19.wav	audio/notes/flute_19.wav			present	
+5730	AdvanceSong:staff_row=3		audio/notes/flute_17.wav	audio/notes/flute_17.wav			present	
+5730	AdvanceSong:staff_row=4		audio/notes/flute_16.wav	audio/notes/flute_16.wav			present	
+5730	AdvanceSong:staff_row=5		audio/notes/flute_14.wav	audio/notes/flute_14.wav			present	
+5730	AdvanceSong:staff_row=6		audio/notes/flute_12.wav	audio/notes/flute_12.wav			present	
+5730	AdvanceSong:staff_row=7		audio/notes/flute_11.wav	audio/notes/flute_11.wav			present	
+5730	AdvanceSong:staff_row=8		audio/notes/flute_9.wav	audio/notes/flute_9.wav			present	
+5730	AdvanceSong:staff_row=9		audio/notes/flute_7.wav	audio/notes/flute_7.wav			present	
+5730	AdvanceSong:staff_row=10		audio/notes/flute_5.wav	audio/notes/flute_5.wav			present	
+5730	AdvanceSong:staff_row=11		audio/notes/flute_4.wav	audio/notes/flute_4.wav			present	
+5730	AdvanceSong:staff_row=12		audio/notes/flute_2.wav	audio/notes/flute_2.wav			present	
+5730	AdvanceSong:staff_row=13		audio/notes/flute_0.wav	audio/notes/flute_0.wav			present	
+6030	AdvanceSong:staff_row=0		audio/notes/spanish_guitar_24.wav	audio/notes/spanish_guitar_24.wav			present	
+6030	AdvanceSong:staff_row=1		audio/notes/spanish_guitar_22.wav	audio/notes/spanish_guitar_22.wav			present	
+6030	AdvanceSong:staff_row=2		audio/notes/spanish_guitar_20.wav	audio/notes/spanish_guitar_20.wav			present	
+6030	AdvanceSong:staff_row=3		audio/notes/spanish_guitar_18.wav	audio/notes/spanish_guitar_18.wav			present	
+6030	AdvanceSong:staff_row=4		audio/notes/spanish_guitar_17.wav	audio/notes/spanish_guitar_17.wav			present	
+6030	AdvanceSong:staff_row=5		audio/notes/spanish_guitar_15.wav	audio/notes/spanish_guitar_15.wav			present	
+6030	AdvanceSong:staff_row=6		audio/notes/spanish_guitar_13.wav	audio/notes/spanish_guitar_13.wav			present	
+6030	AdvanceSong:staff_row=7		audio/notes/spanish_guitar_12.wav	audio/notes/spanish_guitar_12.wav			present	
+6030	AdvanceSong:staff_row=8		audio/notes/spanish_guitar_10.wav	audio/notes/spanish_guitar_10.wav			present	
+6030	AdvanceSong:staff_row=9		audio/notes/spanish_guitar_8.wav	audio/notes/spanish_guitar_8.wav			present	
+6030	AdvanceSong:staff_row=10		audio/notes/spanish_guitar_6.wav	audio/notes/spanish_guitar_6.wav			present	
+6030	AdvanceSong:staff_row=11		audio/notes/spanish_guitar_5.wav	audio/notes/spanish_guitar_5.wav			present	
+6030	AdvanceSong:staff_row=12		audio/notes/spanish_guitar_3.wav	audio/notes/spanish_guitar_3.wav			present	
+6030	AdvanceSong:staff_row=13		audio/notes/spanish_guitar_1.wav	audio/notes/spanish_guitar_1.wav			present	
+6032	AdvanceSong:staff_row=0		audio/notes/spanish_guitar_25.wav	audio/notes/spanish_guitar_25.wav			present	
+6032	AdvanceSong:staff_row=1		audio/notes/spanish_guitar_23.wav	audio/notes/spanish_guitar_23.wav			present	
+6032	AdvanceSong:staff_row=2		audio/notes/spanish_guitar_21.wav	audio/notes/spanish_guitar_21.wav			present	
+6032	AdvanceSong:staff_row=3		audio/notes/spanish_guitar_19.wav	audio/notes/spanish_guitar_19.wav			present	
+6032	AdvanceSong:staff_row=4		audio/notes/spanish_guitar_18.wav	audio/notes/spanish_guitar_18.wav			present	
+6032	AdvanceSong:staff_row=5		audio/notes/spanish_guitar_16.wav	audio/notes/spanish_guitar_16.wav			present	
+6032	AdvanceSong:staff_row=6		audio/notes/spanish_guitar_14.wav	audio/notes/spanish_guitar_14.wav			present	
+6032	AdvanceSong:staff_row=7		audio/notes/spanish_guitar_13.wav	audio/notes/spanish_guitar_13.wav			present	
+6032	AdvanceSong:staff_row=8		audio/notes/spanish_guitar_11.wav	audio/notes/spanish_guitar_11.wav			present	
+6032	AdvanceSong:staff_row=9		audio/notes/spanish_guitar_9.wav	audio/notes/spanish_guitar_9.wav			present	
+6032	AdvanceSong:staff_row=10		audio/notes/spanish_guitar_7.wav	audio/notes/spanish_guitar_7.wav			present	
+6032	AdvanceSong:staff_row=11		audio/notes/spanish_guitar_6.wav	audio/notes/spanish_guitar_6.wav			present	
+6032	AdvanceSong:staff_row=12		audio/notes/spanish_guitar_4.wav	audio/notes/spanish_guitar_4.wav			present	
+6032	AdvanceSong:staff_row=13		audio/notes/spanish_guitar_2.wav	audio/notes/spanish_guitar_2.wav			present	
+6034	AdvanceSong:staff_row=0		audio/notes/spanish_guitar_23.wav	audio/notes/spanish_guitar_23.wav			present	
+6034	AdvanceSong:staff_row=1		audio/notes/spanish_guitar_21.wav	audio/notes/spanish_guitar_21.wav			present	
+6034	AdvanceSong:staff_row=2		audio/notes/spanish_guitar_19.wav	audio/notes/spanish_guitar_19.wav			present	
+6034	AdvanceSong:staff_row=3		audio/notes/spanish_guitar_17.wav	audio/notes/spanish_guitar_17.wav			present	
+6034	AdvanceSong:staff_row=4		audio/notes/spanish_guitar_16.wav	audio/notes/spanish_guitar_16.wav			present	
+6034	AdvanceSong:staff_row=5		audio/notes/spanish_guitar_14.wav	audio/notes/spanish_guitar_14.wav			present	
+6034	AdvanceSong:staff_row=6		audio/notes/spanish_guitar_12.wav	audio/notes/spanish_guitar_12.wav			present	
+6034	AdvanceSong:staff_row=7		audio/notes/spanish_guitar_11.wav	audio/notes/spanish_guitar_11.wav			present	
+6034	AdvanceSong:staff_row=8		audio/notes/spanish_guitar_9.wav	audio/notes/spanish_guitar_9.wav			present	
+6034	AdvanceSong:staff_row=9		audio/notes/spanish_guitar_7.wav	audio/notes/spanish_guitar_7.wav			present	
+6034	AdvanceSong:staff_row=10		audio/notes/spanish_guitar_5.wav	audio/notes/spanish_guitar_5.wav			present	
+6034	AdvanceSong:staff_row=11		audio/notes/spanish_guitar_4.wav	audio/notes/spanish_guitar_4.wav			present	
+6034	AdvanceSong:staff_row=12		audio/notes/spanish_guitar_2.wav	audio/notes/spanish_guitar_2.wav			present	
+6034	AdvanceSong:staff_row=13		audio/notes/spanish_guitar_0.wav	audio/notes/spanish_guitar_0.wav			present	
+6808	AdvanceSong:staff_row=0		audio/notes/violin_24.wav	audio/notes/violin_24.wav			present	
+6808	AdvanceSong:staff_row=1		audio/notes/violin_22.wav	audio/notes/violin_22.wav			present	
+6808	AdvanceSong:staff_row=2		audio/notes/violin_20.wav	audio/notes/violin_20.wav			present	
+6808	AdvanceSong:staff_row=3		audio/notes/violin_18.wav	audio/notes/violin_18.wav			present	
+6808	AdvanceSong:staff_row=4		audio/notes/violin_17.wav	audio/notes/violin_17.wav			present	
+6808	AdvanceSong:staff_row=5		audio/notes/violin_15.wav	audio/notes/violin_15.wav			present	
+6808	AdvanceSong:staff_row=6		audio/notes/violin_13.wav	audio/notes/violin_13.wav			present	
+6808	AdvanceSong:staff_row=7		audio/notes/violin_12.wav	audio/notes/violin_12.wav			present	
+6808	AdvanceSong:staff_row=8		audio/notes/violin_10.wav	audio/notes/violin_10.wav			present	
+6808	AdvanceSong:staff_row=9		audio/notes/violin_8.wav	audio/notes/violin_8.wav			present	
+6808	AdvanceSong:staff_row=10		audio/notes/violin_6.wav	audio/notes/violin_6.wav			present	
+6808	AdvanceSong:staff_row=11		audio/notes/violin_5.wav	audio/notes/violin_5.wav			present	
+6808	AdvanceSong:staff_row=12		audio/notes/violin_3.wav	audio/notes/violin_3.wav			present	
+6808	AdvanceSong:staff_row=13		audio/notes/violin_1.wav	audio/notes/violin_1.wav			present	
+6810	AdvanceSong:staff_row=0		audio/notes/violin_25.wav	audio/notes/violin_25.wav			present	
+6810	AdvanceSong:staff_row=1		audio/notes/violin_23.wav	audio/notes/violin_23.wav			present	
+6810	AdvanceSong:staff_row=2		audio/notes/violin_21.wav	audio/notes/violin_21.wav			present	
+6810	AdvanceSong:staff_row=3		audio/notes/violin_19.wav	audio/notes/violin_19.wav			present	
+6810	AdvanceSong:staff_row=4		audio/notes/violin_18.wav	audio/notes/violin_18.wav			present	
+6810	AdvanceSong:staff_row=5		audio/notes/violin_16.wav	audio/notes/violin_16.wav			present	
+6810	AdvanceSong:staff_row=6		audio/notes/violin_14.wav	audio/notes/violin_14.wav			present	
+6810	AdvanceSong:staff_row=7		audio/notes/violin_13.wav	audio/notes/violin_13.wav			present	
+6810	AdvanceSong:staff_row=8		audio/notes/violin_11.wav	audio/notes/violin_11.wav			present	
+6810	AdvanceSong:staff_row=9		audio/notes/violin_9.wav	audio/notes/violin_9.wav			present	
+6810	AdvanceSong:staff_row=10		audio/notes/violin_7.wav	audio/notes/violin_7.wav			present	
+6810	AdvanceSong:staff_row=11		audio/notes/violin_6.wav	audio/notes/violin_6.wav			present	
+6810	AdvanceSong:staff_row=12		audio/notes/violin_4.wav	audio/notes/violin_4.wav			present	
+6810	AdvanceSong:staff_row=13		audio/notes/violin_2.wav	audio/notes/violin_2.wav			present	
+6812	AdvanceSong:staff_row=0		audio/notes/violin_23.wav	audio/notes/violin_23.wav			present	
+6812	AdvanceSong:staff_row=1		audio/notes/violin_21.wav	audio/notes/violin_21.wav			present	
+6812	AdvanceSong:staff_row=2		audio/notes/violin_19.wav	audio/notes/violin_19.wav			present	
+6812	AdvanceSong:staff_row=3		audio/notes/violin_17.wav	audio/notes/violin_17.wav			present	
+6812	AdvanceSong:staff_row=4		audio/notes/violin_16.wav	audio/notes/violin_16.wav			present	
+6812	AdvanceSong:staff_row=5		audio/notes/violin_14.wav	audio/notes/violin_14.wav			present	
+6812	AdvanceSong:staff_row=6		audio/notes/violin_12.wav	audio/notes/violin_12.wav			present	
+6812	AdvanceSong:staff_row=7		audio/notes/violin_11.wav	audio/notes/violin_11.wav			present	
+6812	AdvanceSong:staff_row=8		audio/notes/violin_9.wav	audio/notes/violin_9.wav			present	
+6812	AdvanceSong:staff_row=9		audio/notes/violin_7.wav	audio/notes/violin_7.wav			present	
+6812	AdvanceSong:staff_row=10		audio/notes/violin_5.wav	audio/notes/violin_5.wav			present	
+6812	AdvanceSong:staff_row=11		audio/notes/violin_4.wav	audio/notes/violin_4.wav			present	
+6812	AdvanceSong:staff_row=12		audio/notes/violin_2.wav	audio/notes/violin_2.wav			present	
+6812	AdvanceSong:staff_row=13		audio/notes/violin_0.wav	audio/notes/violin_0.wav			present	
+7218	AdvanceSong:staff_row=0		audio/notes/lyre_24.wav	audio/notes/lyre_24.wav			present	
+7218	AdvanceSong:staff_row=1		audio/notes/lyre_22.wav	audio/notes/lyre_22.wav			present	
+7218	AdvanceSong:staff_row=2		audio/notes/lyre_20.wav	audio/notes/lyre_20.wav			present	
+7218	AdvanceSong:staff_row=3		audio/notes/lyre_18.wav	audio/notes/lyre_18.wav			present	
+7218	AdvanceSong:staff_row=4		audio/notes/lyre_17.wav	audio/notes/lyre_17.wav			present	
+7218	AdvanceSong:staff_row=5		audio/notes/lyre_15.wav	audio/notes/lyre_15.wav			present	
+7218	AdvanceSong:staff_row=6		audio/notes/lyre_13.wav	audio/notes/lyre_13.wav			present	
+7218	AdvanceSong:staff_row=7		audio/notes/lyre_12.wav	audio/notes/lyre_12.wav			present	
+7218	AdvanceSong:staff_row=8		audio/notes/lyre_10.wav	audio/notes/lyre_10.wav			present	
+7218	AdvanceSong:staff_row=9		audio/notes/lyre_8.wav	audio/notes/lyre_8.wav			present	
+7218	AdvanceSong:staff_row=10		audio/notes/lyre_6.wav	audio/notes/lyre_6.wav			present	
+7218	AdvanceSong:staff_row=11		audio/notes/lyre_5.wav	audio/notes/lyre_5.wav			present	
+7218	AdvanceSong:staff_row=12		audio/notes/lyre_3.wav	audio/notes/lyre_3.wav			present	
+7218	AdvanceSong:staff_row=13		audio/notes/lyre_1.wav	audio/notes/lyre_1.wav			present	
+7220	AdvanceSong:staff_row=0		audio/notes/lyre_25.wav	audio/notes/lyre_25.wav			present	
+7220	AdvanceSong:staff_row=1		audio/notes/lyre_23.wav	audio/notes/lyre_23.wav			present	
+7220	AdvanceSong:staff_row=2		audio/notes/lyre_21.wav	audio/notes/lyre_21.wav			present	
+7220	AdvanceSong:staff_row=3		audio/notes/lyre_19.wav	audio/notes/lyre_19.wav			present	
+7220	AdvanceSong:staff_row=4		audio/notes/lyre_18.wav	audio/notes/lyre_18.wav			present	
+7220	AdvanceSong:staff_row=5		audio/notes/lyre_16.wav	audio/notes/lyre_16.wav			present	
+7220	AdvanceSong:staff_row=6		audio/notes/lyre_14.wav	audio/notes/lyre_14.wav			present	
+7220	AdvanceSong:staff_row=7		audio/notes/lyre_13.wav	audio/notes/lyre_13.wav			present	
+7220	AdvanceSong:staff_row=8		audio/notes/lyre_11.wav	audio/notes/lyre_11.wav			present	
+7220	AdvanceSong:staff_row=9		audio/notes/lyre_9.wav	audio/notes/lyre_9.wav			present	
+7220	AdvanceSong:staff_row=10		audio/notes/lyre_7.wav	audio/notes/lyre_7.wav			present	
+7220	AdvanceSong:staff_row=11		audio/notes/lyre_6.wav	audio/notes/lyre_6.wav			present	
+7220	AdvanceSong:staff_row=12		audio/notes/lyre_4.wav	audio/notes/lyre_4.wav			present	
+7220	AdvanceSong:staff_row=13		audio/notes/lyre_2.wav	audio/notes/lyre_2.wav			present	
+7222	AdvanceSong:staff_row=0		audio/notes/lyre_23.wav	audio/notes/lyre_23.wav			present	
+7222	AdvanceSong:staff_row=1		audio/notes/lyre_21.wav	audio/notes/lyre_21.wav			present	
+7222	AdvanceSong:staff_row=2		audio/notes/lyre_19.wav	audio/notes/lyre_19.wav			present	
+7222	AdvanceSong:staff_row=3		audio/notes/lyre_17.wav	audio/notes/lyre_17.wav			present	
+7222	AdvanceSong:staff_row=4		audio/notes/lyre_16.wav	audio/notes/lyre_16.wav			present	
+7222	AdvanceSong:staff_row=5		audio/notes/lyre_14.wav	audio/notes/lyre_14.wav			present	
+7222	AdvanceSong:staff_row=6		audio/notes/lyre_12.wav	audio/notes/lyre_12.wav			present	
+7222	AdvanceSong:staff_row=7		audio/notes/lyre_11.wav	audio/notes/lyre_11.wav			present	
+7222	AdvanceSong:staff_row=8		audio/notes/lyre_9.wav	audio/notes/lyre_9.wav			present	
+7222	AdvanceSong:staff_row=9		audio/notes/lyre_7.wav	audio/notes/lyre_7.wav			present	
+7222	AdvanceSong:staff_row=10		audio/notes/lyre_5.wav	audio/notes/lyre_5.wav			present	
+7222	AdvanceSong:staff_row=11		audio/notes/lyre_4.wav	audio/notes/lyre_4.wav			present	
+7222	AdvanceSong:staff_row=12		audio/notes/lyre_2.wav	audio/notes/lyre_2.wav			present	
+7222	AdvanceSong:staff_row=13		audio/notes/lyre_0.wav	audio/notes/lyre_0.wav			present	
+10528	AdvanceSong:staff_row=0		audio/notes/electric_guitar_24.wav	audio/notes/electric_guitar_24.wav			present	
+10528	AdvanceSong:staff_row=1		audio/notes/electric_guitar_22.wav	audio/notes/electric_guitar_22.wav			present	
+10528	AdvanceSong:staff_row=2		audio/notes/electric_guitar_20.wav	audio/notes/electric_guitar_20.wav			present	
+10528	AdvanceSong:staff_row=3		audio/notes/electric_guitar_18.wav	audio/notes/electric_guitar_18.wav			present	
+10528	AdvanceSong:staff_row=4		audio/notes/electric_guitar_17.wav	audio/notes/electric_guitar_17.wav			present	
+10528	AdvanceSong:staff_row=5		audio/notes/electric_guitar_15.wav	audio/notes/electric_guitar_15.wav			present	
+10528	AdvanceSong:staff_row=6		audio/notes/electric_guitar_13.wav	audio/notes/electric_guitar_13.wav			present	
+10528	AdvanceSong:staff_row=7		audio/notes/electric_guitar_12.wav	audio/notes/electric_guitar_12.wav			present	
+10528	AdvanceSong:staff_row=8		audio/notes/electric_guitar_10.wav	audio/notes/electric_guitar_10.wav			present	
+10528	AdvanceSong:staff_row=9		audio/notes/electric_guitar_8.wav	audio/notes/electric_guitar_8.wav			present	
+10528	AdvanceSong:staff_row=10		audio/notes/electric_guitar_6.wav	audio/notes/electric_guitar_6.wav			present	
+10528	AdvanceSong:staff_row=11		audio/notes/electric_guitar_5.wav	audio/notes/electric_guitar_5.wav			present	
+10528	AdvanceSong:staff_row=12		audio/notes/electric_guitar_3.wav	audio/notes/electric_guitar_3.wav			present	
+10528	AdvanceSong:staff_row=13		audio/notes/electric_guitar_1.wav	audio/notes/electric_guitar_1.wav			present	
+10530	AdvanceSong:staff_row=0		audio/notes/electric_guitar_25.wav	audio/notes/electric_guitar_25.wav			present	
+10530	AdvanceSong:staff_row=1		audio/notes/electric_guitar_23.wav	audio/notes/electric_guitar_23.wav			present	
+10530	AdvanceSong:staff_row=2		audio/notes/electric_guitar_21.wav	audio/notes/electric_guitar_21.wav			present	
+10530	AdvanceSong:staff_row=3		audio/notes/electric_guitar_19.wav	audio/notes/electric_guitar_19.wav			present	
+10530	AdvanceSong:staff_row=4		audio/notes/electric_guitar_18.wav	audio/notes/electric_guitar_18.wav			present	
+10530	AdvanceSong:staff_row=5		audio/notes/electric_guitar_16.wav	audio/notes/electric_guitar_16.wav			present	
+10530	AdvanceSong:staff_row=6		audio/notes/electric_guitar_14.wav	audio/notes/electric_guitar_14.wav			present	
+10530	AdvanceSong:staff_row=7		audio/notes/electric_guitar_13.wav	audio/notes/electric_guitar_13.wav			present	
+10530	AdvanceSong:staff_row=8		audio/notes/electric_guitar_11.wav	audio/notes/electric_guitar_11.wav			present	
+10530	AdvanceSong:staff_row=9		audio/notes/electric_guitar_9.wav	audio/notes/electric_guitar_9.wav			present	
+10530	AdvanceSong:staff_row=10		audio/notes/electric_guitar_7.wav	audio/notes/electric_guitar_7.wav			present	
+10530	AdvanceSong:staff_row=11		audio/notes/electric_guitar_6.wav	audio/notes/electric_guitar_6.wav			present	
+10530	AdvanceSong:staff_row=12		audio/notes/electric_guitar_4.wav	audio/notes/electric_guitar_4.wav			present	
+10530	AdvanceSong:staff_row=13		audio/notes/electric_guitar_2.wav	audio/notes/electric_guitar_2.wav			present	
+10532	AdvanceSong:staff_row=0		audio/notes/electric_guitar_23.wav	audio/notes/electric_guitar_23.wav			present	
+10532	AdvanceSong:staff_row=1		audio/notes/electric_guitar_21.wav	audio/notes/electric_guitar_21.wav			present	
+10532	AdvanceSong:staff_row=2		audio/notes/electric_guitar_19.wav	audio/notes/electric_guitar_19.wav			present	
+10532	AdvanceSong:staff_row=3		audio/notes/electric_guitar_17.wav	audio/notes/electric_guitar_17.wav			present	
+10532	AdvanceSong:staff_row=4		audio/notes/electric_guitar_16.wav	audio/notes/electric_guitar_16.wav			present	
+10532	AdvanceSong:staff_row=5		audio/notes/electric_guitar_14.wav	audio/notes/electric_guitar_14.wav			present	
+10532	AdvanceSong:staff_row=6		audio/notes/electric_guitar_12.wav	audio/notes/electric_guitar_12.wav			present	
+10532	AdvanceSong:staff_row=7		audio/notes/electric_guitar_11.wav	audio/notes/electric_guitar_11.wav			present	
+10532	AdvanceSong:staff_row=8		audio/notes/electric_guitar_9.wav	audio/notes/electric_guitar_9.wav			present	
+10532	AdvanceSong:staff_row=9		audio/notes/electric_guitar_7.wav	audio/notes/electric_guitar_7.wav			present	
+10532	AdvanceSong:staff_row=10		audio/notes/electric_guitar_5.wav	audio/notes/electric_guitar_5.wav			present	
+10532	AdvanceSong:staff_row=11		audio/notes/electric_guitar_4.wav	audio/notes/electric_guitar_4.wav			present	
+10532	AdvanceSong:staff_row=12		audio/notes/electric_guitar_2.wav	audio/notes/electric_guitar_2.wav			present	
+10532	AdvanceSong:staff_row=13		audio/notes/electric_guitar_0.wav	audio/notes/electric_guitar_0.wav			present	
+10828	AdvanceSong:staff_row=0		audio/notes/mexican_trumpet_24.wav	audio/notes/mexican_trumpet_24.wav			present	
+10828	AdvanceSong:staff_row=1		audio/notes/mexican_trumpet_22.wav	audio/notes/mexican_trumpet_22.wav			present	
+10828	AdvanceSong:staff_row=2		audio/notes/mexican_trumpet_20.wav	audio/notes/mexican_trumpet_20.wav			present	
+10828	AdvanceSong:staff_row=3		audio/notes/mexican_trumpet_18.wav	audio/notes/mexican_trumpet_18.wav			present	
+10828	AdvanceSong:staff_row=4		audio/notes/mexican_trumpet_17.wav	audio/notes/mexican_trumpet_17.wav			present	
+10828	AdvanceSong:staff_row=5		audio/notes/mexican_trumpet_15.wav	audio/notes/mexican_trumpet_15.wav			present	
+10828	AdvanceSong:staff_row=6		audio/notes/mexican_trumpet_13.wav	audio/notes/mexican_trumpet_13.wav			present	
+10828	AdvanceSong:staff_row=7		audio/notes/mexican_trumpet_12.wav	audio/notes/mexican_trumpet_12.wav			present	
+10828	AdvanceSong:staff_row=8		audio/notes/mexican_trumpet_10.wav	audio/notes/mexican_trumpet_10.wav			present	
+10828	AdvanceSong:staff_row=9		audio/notes/mexican_trumpet_8.wav	audio/notes/mexican_trumpet_8.wav			present	
+10828	AdvanceSong:staff_row=10		audio/notes/mexican_trumpet_6.wav	audio/notes/mexican_trumpet_6.wav			present	
+10828	AdvanceSong:staff_row=11		audio/notes/mexican_trumpet_5.wav	audio/notes/mexican_trumpet_5.wav			present	
+10828	AdvanceSong:staff_row=12		audio/notes/mexican_trumpet_3.wav	audio/notes/mexican_trumpet_3.wav			present	
+10828	AdvanceSong:staff_row=13		audio/notes/mexican_trumpet_1.wav	audio/notes/mexican_trumpet_1.wav			present	
+10830	AdvanceSong:staff_row=0		audio/notes/mexican_trumpet_25.wav	audio/notes/mexican_trumpet_25.wav			present	
+10830	AdvanceSong:staff_row=1		audio/notes/mexican_trumpet_23.wav	audio/notes/mexican_trumpet_23.wav			present	
+10830	AdvanceSong:staff_row=2		audio/notes/mexican_trumpet_21.wav	audio/notes/mexican_trumpet_21.wav			present	
+10830	AdvanceSong:staff_row=3		audio/notes/mexican_trumpet_19.wav	audio/notes/mexican_trumpet_19.wav			present	
+10830	AdvanceSong:staff_row=4		audio/notes/mexican_trumpet_18.wav	audio/notes/mexican_trumpet_18.wav			present	
+10830	AdvanceSong:staff_row=5		audio/notes/mexican_trumpet_16.wav	audio/notes/mexican_trumpet_16.wav			present	
+10830	AdvanceSong:staff_row=6		audio/notes/mexican_trumpet_14.wav	audio/notes/mexican_trumpet_14.wav			present	
+10830	AdvanceSong:staff_row=7		audio/notes/mexican_trumpet_13.wav	audio/notes/mexican_trumpet_13.wav			present	
+10830	AdvanceSong:staff_row=8		audio/notes/mexican_trumpet_11.wav	audio/notes/mexican_trumpet_11.wav			present	
+10830	AdvanceSong:staff_row=9		audio/notes/mexican_trumpet_9.wav	audio/notes/mexican_trumpet_9.wav			present	
+10830	AdvanceSong:staff_row=10		audio/notes/mexican_trumpet_7.wav	audio/notes/mexican_trumpet_7.wav			present	
+10830	AdvanceSong:staff_row=11		audio/notes/mexican_trumpet_6.wav	audio/notes/mexican_trumpet_6.wav			present	
+10830	AdvanceSong:staff_row=12		audio/notes/mexican_trumpet_4.wav	audio/notes/mexican_trumpet_4.wav			present	
+10830	AdvanceSong:staff_row=13		audio/notes/mexican_trumpet_2.wav	audio/notes/mexican_trumpet_2.wav			present	
+10832	AdvanceSong:staff_row=0		audio/notes/mexican_trumpet_23.wav	audio/notes/mexican_trumpet_23.wav			present	
+10832	AdvanceSong:staff_row=1		audio/notes/mexican_trumpet_21.wav	audio/notes/mexican_trumpet_21.wav			present	
+10832	AdvanceSong:staff_row=2		audio/notes/mexican_trumpet_19.wav	audio/notes/mexican_trumpet_19.wav			present	
+10832	AdvanceSong:staff_row=3		audio/notes/mexican_trumpet_17.wav	audio/notes/mexican_trumpet_17.wav			present	
+10832	AdvanceSong:staff_row=4		audio/notes/mexican_trumpet_16.wav	audio/notes/mexican_trumpet_16.wav			present	
+10832	AdvanceSong:staff_row=5		audio/notes/mexican_trumpet_14.wav	audio/notes/mexican_trumpet_14.wav			present	
+10832	AdvanceSong:staff_row=6		audio/notes/mexican_trumpet_12.wav	audio/notes/mexican_trumpet_12.wav			present	
+10832	AdvanceSong:staff_row=7		audio/notes/mexican_trumpet_11.wav	audio/notes/mexican_trumpet_11.wav			present	
+10832	AdvanceSong:staff_row=8		audio/notes/mexican_trumpet_9.wav	audio/notes/mexican_trumpet_9.wav			present	
+10832	AdvanceSong:staff_row=9		audio/notes/mexican_trumpet_7.wav	audio/notes/mexican_trumpet_7.wav			present	
+10832	AdvanceSong:staff_row=10		audio/notes/mexican_trumpet_5.wav	audio/notes/mexican_trumpet_5.wav			present	
+10832	AdvanceSong:staff_row=11		audio/notes/mexican_trumpet_4.wav	audio/notes/mexican_trumpet_4.wav			present	
+10832	AdvanceSong:staff_row=12		audio/notes/mexican_trumpet_2.wav	audio/notes/mexican_trumpet_2.wav			present	
+10832	AdvanceSong:staff_row=13		audio/notes/mexican_trumpet_0.wav	audio/notes/mexican_trumpet_0.wav			present	

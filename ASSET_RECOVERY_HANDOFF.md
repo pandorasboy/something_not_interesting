@@ -1,0 +1,13 @@
+# Asset recovery handoff
+
+Branch assets-4.03 is intentionally separate. Do not commit original asset ZIPs, staged game bytes or WebAssembly data packages containing them. Keep archives external. Next session must retain audio.zip and append subsequent archives to the cumulative stage; do not infer APK completeness.
+
+Reproduce batch 001 with Python 3.10+ from native repository root (staging tool added in following implementation commit):
+
+    python3 asset_recovery/asset_stage.py /external/audio.zip --verify-audio-batch --inventory /external/ASSET_INVENTORY.tsv --out /external/staged-audio
+
+For web build, use existing scripts/extract_web_assets.py in web port to construct a trusted developer base with correct full items.dat; use --base to copy/overlay verified input to a NEW staging directory. Pass -DGT_WEB_ASSETS_DIR=/external/staged-assets to the web CMake configuration. Clean build when changing asset tree. No existing source branches modified. Do not distribute build data without authorization.
+
+Mapping evidence: pinned web root items.dat, full Legacy v5 parser from reconstructed/src/items/items_dat.cpp; browser normalize in web/audio.js; reconstructed/src/rendering/music_notes_403.cpp and world_renderer.cpp (PickNoteFromY and AdvanceSong). Raw game hash field is not SHA-256 and not verified against decoded alternate formats. Note staff-row mapping is an existing port model, not a new native proof. Missing means absent from supplied ZIP, not confirmed CDN absence. Preserve exact paths including case. Recheck missing list after each archive; verify original native callsites and resource queue/cache behavior before assigning global missing status.
+
+Next: inspect the next supplied archive, re-run cumulative inventory, compare resource fields and exact sprite metadata, test existing decoders with real input, then browser smoke tests. No need to rebuild the port from scratch.
