@@ -1,10 +1,23 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 158 verified; catalogs 159/160 pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 160 verified; allocation growth candidate batch pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
-## 1. Latest verified state
+## Current verified catalog 160 and next pending allocation batch
+
+Catalogs 159 and 160 are **successful and independently archive-verified**. Downloaded both ZIPs through the connected GitHub artifact API; SHA-256 and every ZIP member CRC checked. Catalog 160 inventory independently counted 48,120 defined starts and 25,463 distinct modeled dynamic starts (52.92%), 22,657 remaining. 17,202 machine models, 15,491 semantic, 8,819 other named semantic models (catalog's actual field), 34,998 compiled native machine-oracle cases; 25,474 unique modeled entries including non-dynamic.
+
+| Catalog | Successful run | Artifact | ZIP SHA-256 | Summary SHA-256 | Inventory SHA-256 |
+|---|---|---|---|---|---|
+| 159 | 48965527730 | 16613901273 | cb174acabcb15da2a1fc91c9c4017df1ec4b1feab3961148c85899cc66487406 | 1de7603d31458364534fa74a92e5f7f54c912f2213cf54f2826302e9ed78d931 | f7685146676d08eeee3c8c4a89ec63038dba206985a94192e6d85d195a1d7366 |
+| 160 | 48965946701 | 16614250682 | 64c4353ad92d79f0eb21b8946fbf370d3695b121c0f1d887a76394fbf44fc75c | 7ac9cf2d8ae586e0e326e98bcf6b5a0a10633a2d048b7eed3c5e666c7bea322b | a1170be396e036b2e83b77f5209cde49f3fb7a7919948f9da4d15751cb98469b |
+
+Catalog 160 code c5ab2498051a41cd79af1b227255482c815d7c4f; regression 48965946702 success. Artifact expires 2027-01-11 11:16:35 UTC (159 expires 11:10:51 UTC). 159 25,350 modeled, 160 25,463; both match 604 + 113 previously independent roots. Older text below is historical.
+
+**Pending, no new coverage credit:** `.github/workflows/reconstruction-allocation-growth-families.yml` and `semantic/allocation_growth_families.py`, header and compiled test implement exact ranked allocation candidates: 82 ContainerAllocator methods (30 stride-48, 29 stride-8, 23 stride-16) and 40 matching vector roots (9/11/20 respectively). Catalog 160 confirms all 122 unmodeled, existing 40 traits and allocateMemory<void> 0x151b1e8 already modeled. Existing original allocator derivation and full trace/read-write/event checks reused in isolated adapted fixture; zero, truncated-zero, failed and successful synthetic allocation modes at two biases. The native/compiled workflow must pass before any promotion (1952 intended comparisons, not evidence yet). Check actual workflow run for this commit and read rejection diagnostics; repair independently, then independently verify archive and integrate with next allocation cohorts. 73 vector roots excluded here as other/unproven child shapes. Remaining inventory: 198 container, 113 vector (including three std::allocator), 107 capacity candidates before this pending work. No QoL changes.
+
+## 1. Latest verified state (historical catalog 158 record)
 
 | Field | Value |
 |---|---|
