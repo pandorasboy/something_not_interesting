@@ -57,3 +57,16 @@ Use these preserved inputs to reproduce the completed cumulative join (earlier c
     python3 asset_recovery/merge_game_metadata.py --bytes /external/game-audit/GAME.tsv --index asset_recovery/GAME_PATH_REFERENCES.tsv --audio asset_recovery/AUDIO_BATCH_001_INVENTORY.tsv --out /external/game-merged
 
 Compare generated GAME.tsv and ASSET_INVENTORY.tsv byte-for-byte against committed outputs. The merge helper's synthetic fixture passed, including rejection of dimension mismatches; full join was independently run in the connector with exact input digest verification.
+
+## Batch 003 — interface.zip (byte validation)
+
+- Archive SHA-256 98edf75ece71346771b091bf3118eed363abecb9086e9d6ff013882bba16d3da. 757 files / 53,842,569 bytes; all CRCs pass; 94 duplicate-content excess, no case collisions. 738 RTTEX textures pass independent reference and pinned C++ web decoder with pixel-exact SHA-256 agreement. Five RTFONT files independently parsed, 2,395 glyph records within atlas bounds, 3,775 kerning records in Ubisoft Sans. Five PSD composites decoded; layers untested. Eight text files and one JSON table inspected. Four font scripts and currencies.json contain non-UTF-8 bytes; lossless Latin-1 mapping for inspection only, original encoding not proven. Three synthetic tests passed. Browser UI and actual C++ RtFont execution not tested.
+- Exact byte table SHA-256 8324ce4670f68e0c13dd3d01cc0381ab17871137596940daa0be223609911fd7 verified after transfer. Cumulative ASSET_INVENTORY.tsv now 2,025 original files / 148,093,751 bytes, SHA-256 3d1de36f5b1c6976c204ddc5d332a3957f7d2643903d6049e77f18dffdde2d21. Item and runtime reference join follows separately. Original binaries remain external.
+
+Reproduce Batch 003 byte validation (Python 3.10+, Pillow, C++20 for native comparison):
+
+    python3 asset_recovery/audit_interface.py /external/interface.zip --out /external/interface-audit
+    python3 -m unittest discover -s asset_recovery -p 'test_audit_interface.py' -v
+    python3 asset_recovery/verify_interface_rttex.py /external/interface.zip --web-root /external/web-port --report /external/interface-decoder.json
+
+Compare INTERFACE_BYTES.tsv and INTERFACE_INVENTORY.tsv with committed copies; use asset_stage.py with all three original ZIPs to reproduce the cumulative inventory. Do not commit original assets.

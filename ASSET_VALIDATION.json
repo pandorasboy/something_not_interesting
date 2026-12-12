@@ -111,12 +111,158 @@
     "consolidated_game_tsv_sha256": "5e31f83caa963f6108fdd809969ed61524b33b80c9059a40e5d8d05d9bdcd746"
   },
   "cumulative_inventory": {
-    "files": 1268,
-    "uncompressed_bytes": 94251182,
-    "sha256": "f4be9e575159f0fabe22fdc1eadbb4a0a5b7aa19526617cc1dda2aefcde04eb9",
+    "files": 2025,
+    "uncompressed_bytes": 148093751,
+    "sha256": "3d1de36f5b1c6976c204ddc5d332a3957f7d2643903d6049e77f18dffdde2d21",
     "batches": [
       "001-audio",
-      "002-game"
+      "002-game",
+      "003-interface"
     ]
+  },
+  "batch_003_interface": {
+    "archive_sha256": "98edf75ece71346771b091bf3118eed363abecb9086e9d6ff013882bba16d3da",
+    "files": 757,
+    "uncompressed_bytes": 53842569,
+    "zip_crc_failures": 0,
+    "duplicate_content_excess": 94,
+    "case_collision_count": 0,
+    "formats": {
+      "RTPACK/RTTXTR": 738,
+      "JSON (legacy-8-bit)": 1,
+      "RTPACK/RTFONT/RTTXTR": 5,
+      "legacy-8-bit": 4,
+      "UTF-8": 4,
+      "PSD": 5
+    },
+    "statuses": {
+      "decoded_reference": 743,
+      "json_parsed": 1,
+      "text_decoded": 8,
+      "composite_decoded": 5
+    },
+    "path_sha256": "960d9e8c5b91b3f1f9a1b095557623a9b254d558a861519db1409b65d1aa9f3b",
+    "inventory_sha256": "a36e703f9a2255b0e8a91770fe5bee710ff22faca8157ed9a5b95dbf71be3eee",
+    "byte_table_sha256": "8324ce4670f68e0c13dd3d01cc0381ab17871137596940daa0be223609911fd7",
+    "fonts": {
+      "interface/font_century_gothic.rtfont": {
+        "line_height": 23,
+        "font_size": 23,
+        "first_char": 32,
+        "last_char_exclusive": 511,
+        "space_width": 6,
+        "glyph_count": 479,
+        "kerning_count": 0,
+        "state_count": 27,
+        "atlas_offset": 15696,
+        "unique_kerning_keys": 0,
+        "unique_kerning_pairs": 0,
+        "unique_color_codes": 27,
+        "atlas_width": 512,
+        "atlas_height": 256,
+        "rgba_sha256": "36cf9e0cadb37000242cbec78cbc876fba486a0a3d0edc25128ed996327ef3a0"
+      },
+      "interface/font_century_gothicx2.rtfont": {
+        "line_height": 30,
+        "font_size": 30,
+        "first_char": 32,
+        "last_char_exclusive": 511,
+        "space_width": 8,
+        "glyph_count": 479,
+        "kerning_count": 0,
+        "state_count": 27,
+        "atlas_offset": 15696,
+        "unique_kerning_keys": 0,
+        "unique_kerning_pairs": 0,
+        "unique_color_codes": 27,
+        "atlas_width": 512,
+        "atlas_height": 512,
+        "rgba_sha256": "3d4ae062cf172595798a67a4cccc4bead87dc652c44a4da54cfa37887a90d514"
+      },
+      "interface/font_century_gothic_big.rtfont": {
+        "line_height": 36,
+        "font_size": 36,
+        "first_char": 32,
+        "last_char_exclusive": 511,
+        "space_width": 8,
+        "glyph_count": 479,
+        "kerning_count": 0,
+        "state_count": 27,
+        "atlas_offset": 15696,
+        "unique_kerning_keys": 0,
+        "unique_kerning_pairs": 0,
+        "unique_color_codes": 27,
+        "atlas_width": 1024,
+        "atlas_height": 1024,
+        "rgba_sha256": "3693d83621bee2f87d0b20758d8f860572dbf5b359067f1318a985b5e2dcac6f"
+      },
+      "interface/font_century_gothic_bigx2.rtfont": {
+        "line_height": 80,
+        "font_size": 80,
+        "first_char": 32,
+        "last_char_exclusive": 511,
+        "space_width": 10,
+        "glyph_count": 479,
+        "kerning_count": 0,
+        "state_count": 27,
+        "atlas_offset": 15696,
+        "unique_kerning_keys": 0,
+        "unique_kerning_pairs": 0,
+        "unique_color_codes": 27,
+        "atlas_width": 1024,
+        "atlas_height": 1024,
+        "rgba_sha256": "2cad46e35a621e57b156acb027677e90c476a8212f271c491e905918376fabbf"
+      },
+      "interface/font_ubisoft_sans.rtfont": {
+        "line_height": 30,
+        "font_size": 30,
+        "first_char": 32,
+        "last_char_exclusive": 511,
+        "space_width": 8,
+        "glyph_count": 479,
+        "kerning_count": 3775,
+        "state_count": 4,
+        "atlas_offset": 38162,
+        "unique_kerning_keys": 3775,
+        "unique_kerning_pairs": 3775,
+        "unique_color_codes": 4,
+        "atlas_width": 512,
+        "atlas_height": 256,
+        "rgba_sha256": "27820a42b4b35323c4e3134b980c8544f1831d0709a7ce504098534a23de662f"
+      }
+    },
+    "text_metadata": {
+      "interface/currencies.json": "root=list; entries=25",
+      "interface/font_century_gothic.txt": "lines=52; encoding not inferred for legacy bytes",
+      "interface/font_century_gothicx2.txt": "lines=53; encoding not inferred for legacy bytes",
+      "interface/font_century_gothic_big.txt": "lines=52; encoding not inferred for legacy bytes",
+      "interface/font_century_gothic_bigx2.txt": "lines=52; encoding not inferred for legacy bytes",
+      "interface/font_ubisoft_sans.txt": "lines=20; encoding not inferred for legacy bytes",
+      "interface/rules.txt": "lines=22; encoding not inferred for legacy bytes",
+      "interface/rules_hd.txt": "lines=27; encoding not inferred for legacy bytes",
+      "interface/texture_conversion_flags.txt": "lines=1; encoding not inferred for legacy bytes"
+    },
+    "browser_runtime_tested": false,
+    "web_decoder_native": {
+      "method": "native C++20 pinned web-port decoder versus independent Python zlib RGBA SHA-256",
+      "archive_sha256": "98edf75ece71346771b091bf3118eed363abecb9086e9d6ff013882bba16d3da",
+      "source_blobs": {
+        "src/rendering/rttex.cpp": "dab6047d216bb58da71dd7c01f173e87f8b3547f",
+        "src/core/inflate.cpp": "03ceba7a94b87214660e8dacb34b845f6a59ddf8",
+        "include/rendering/rttex.hpp": "a7d87dd031dee16eedd6a69648dbae24b99a5327",
+        "include/core/inflate.hpp": "276224c076fa9d2c5a30aa402cb83388555b49af",
+        "include/core/error.hpp": "5b6720e46d045232d3b4cc790abd3414b7b51aa1"
+      },
+      "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+      "passed": 738,
+      "failed": 0,
+      "failures": [],
+      "browser_or_gpu_tested": false
+    },
+    "reference_regression_test_methods_passed": 3,
+    "byte_metadata_transfer": "SHA-256 verified",
+    "font_decoder_status": "independent parser; web RtFont loader source reviewed, not executed",
+    "psd_scope": "Pillow composite only",
+    "item_mapping_status": "pending separate scoped reference join"
   }
 }
