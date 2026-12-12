@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 146 verified; catalog 147 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 147 verified; catalogs 148 and 149 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,28 +8,49 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `cf7fcfa604ff1b0ce9270ed9fc1938eb9f3829d8` |
-| Catalog run | [48932347567](https://github.com/pandorasboy/something_not_interesting/actions/runs/48932347567), workflow run #146 |
-| Semantic regression | [48932347615](https://github.com/pandorasboy/something_not_interesting/actions/runs/48932347615), passed |
-| Catalog artifact | `16598779232`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `a708e46e02fa744e2c9284d24a0b1b18f0442ae48cfe342701fb07e4f62a5161` (independently rehashed and CRC checked) |
-| Catalog artifact expiry | 2027-01-11 04:59:15 UTC |
+| Verified catalog/code commit | `10dfd25e765234265bd82dac7df7a59bb3eae620` |
+| Catalog run | [48936398156](https://github.com/pandorasboy/something_not_interesting/actions/runs/48936398156), workflow run #147 |
+| Semantic regression | [48936398155](https://github.com/pandorasboy/something_not_interesting/actions/runs/48936398155), passed |
+| Catalog artifact | `16600597869`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `23193373e2c02e0075e778a413ec94c15b10c28fdefe1e5e5b9ddecd40b0e667` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-11 05:44:10 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 147 run 48936398156, integration `10dfd25e765234265bd82dac7df7a59bb3eae620` (51 independently verified semantic roots). Regression 48936398155 passed. |
+| Pending integration or verification | Catalog 148 run 48939537817 (10 new roots); catalog 149 run 48940263995, integration `a42cc6cf32c4235c37f6a5a45ec7a4b6ea121997` (all 39 new roots). Both regressions passed. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,834 (49.53%) |
-| Remaining defined dynamic starts | 24,286 |
+| Modeled defined dynamic starts | 23,885 (49.64%) |
+| Remaining defined dynamic starts | 24,235 |
 | Machine models (including terminal) | 17,202 (17,183 nonterminal, 19 terminal) |
-| Semantic models | 13,862 |
-| Other/non-library named semantic models | 7,776 |
+| Semantic models | 13,913 |
+| Other/non-library named semantic models | 7,802 |
 | Compiled native machine-oracle cases | 34,998 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 2,145 / 1,924 / 221 |
 
-The catalog contains 57,572 native text entries and 23,845 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,896 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+
+### Catalog 147 and concrete file read / ordered disposal follow-up
+
+Catalog 147 run [48936398156](https://github.com/pandorasboy/something_not_interesting/actions/runs/48936398156) at 10dfd25e765234265bd82dac7df7a59bb3eae620 and regression 48936398155 passed. Artifact 16600597869, ZIP SHA-256 `23193373e2c02e0075e778a413ec94c15b10c28fdefe1e5e5b9ddecd40b0e667`, expiry 2027-01-11 05:44:10 UTC. Independently downloaded, rehashed, CRC checked, counted 48,120 distinct defined dynamic starts and 23,885 modeled (49.64%), 24,235 remaining. 17,202 machine (17,183 returning, 19 terminal), 13,913 semantic, 7,802 other named semantic, 34,998 compiled machine cases, 219 actual immutable-data-backed models, 23,896 unique modeled text entries. Historical bulk partition 2,145/1,924/221. Native inventory SHA `1b791e91bf48f5a493f57eb6b14d46c5f7843a383ff7b2a700f59a0bb0509c95`, summary SHA `a864eeeaadb57454d13253aa886681cb5e773924eb707f95d7b79f34ca1f4510`. Supersedes catalog 146.
+
+| Independent batch | Code commit | Native/compiled run | Regression | Artifact | New roots / comparisons |
+|---|---|---|---|---|---|
+| File_Default read and fixed-size LoadFromFile | 80ee4823e92bfa4da93847b2800266d52a48e0ba | 48939215008 | 48939214849 | 16601697110 | 8 semantic / 256 |
+| HarvestJadeHat SIMD state destructor / embedded dispose | fd8bc2709e3653c2af8b015063f9c0440b6490cf | 48939356574 | 48939356526 | 16601488521 | 2 semantic / 64 |
+| Longer disposal inspection | 75b6714807f3ff4e4526d12fcb4c3c249a53f31d | 48939679497 | 48939679434 | 16602001061 | 0 / 0 |
+| Ordered multi-pointer state destruction / inline disposal | 6c3079836bb5e7ba8a2e73184615a8353de36daf | 48940017623 | 48940017561 | 16601977649 | 29 semantic / 1856 |
+
+All listed workflows and regressions passed. Matrix closure 48939214831, renderer virtual 48939214840 and remaining renderer vectors 48939214802 also passed after scoped file boundary extension. Independently rehashed and CRC checked all archives. Every new root is a previously unmodeled defined start in catalog 147, with separate disjoint root sets. **39 new bounded semantic roots, 2,176 native/compiled comparisons, no native rejections or duplicate/closure-only credit.** Machine count unchanged.
+
+- File read: `semantic/file_read.py`, `include/gt403/file_read.hpp`, `tests/file_read_native.cpp`, workflow `.github/workflows/reconstruction-file-read.yml`. Reuse exact short-dispatch inspection 16601095785 (ZIP `164c8b38fcef59b2c9e6fc4e80c7413e8030cb800d97e87c0a6919cb4bd628ae`, evidence `57413011586bfb57a18228837bdd420bf90b9f005d0aac0f487fdfc6721f2293`). 0xabba58 File_Default::ReadFile exact 36 bytes SHA `402990ff72e939c1bae1dde8dbdf512ee33a2018c896cc08643765a655aac192`; seven 48-byte LoadFromFile roots 0xa63d48..0xa63e68 stride 48, widths 4/4/1/4/8/12/16, exact primary slot +0x28 relocation, concrete File_Default RTTI and IFile base, initialized receiver. Original handle load +8 and null return 0, otherwise tail 0xabba70 -> fread PLT 0x96b7d0, JUMP_SLOT 31305656. Only scoped synthetic delivery 0..request bytes and item-count 0/1 with exact original X0 destination, X1 length 1..16, X2 count 1, X3 opaque handle and exact return site; wrappers return 1 regardless of item count. 32 cases/root (64 null handle, 192 import events overall; 72 zero-byte, 56 nonzero partial, 64 full), untouched destination suffix and complete receiver bytes checked; no real file I/O, libc implementation or arbitrary subclass/constructor equivalence. ZIP `8aef8551b4218b7876f14bff4cdea7b155b2ef70a17e7478832eef474e354c11`, expiry 2027-01-11 06:00:55 UTC; evidence `b82c0805f121e75a766df388a480dca3093cdfd27d7945441a959085c547a07f`, fixtures `d9b5b73e8deb8ea92dea2e120735a4a2bbaf8b6c83139ae33221716ef78f35e8`, verdict `182e4fd1ff4984b968547e785f8273e8811aff35ba7f4d3f4e72a969d4d6c4bf`.
+- SIMD disposal: `semantic/simd_state_dispose.py`, `tests/simd_state_dispose_native.cpp`, reuses independent scalar field model in `include/gt403/scalar_state_dispose.hpp`. Original rejected pair 0x1156978 (12 bytes SHA `9de081044d5a922a9773d5fdcd5a4620f6cf387d7b7e08b5fa5c99731a7424f8`) / 0x1156bf0 (56 bytes SHA `e0434f9e5c6a123f3c00ace9751a411a6e5bd2e7f48ef5ee646aacb18ef423f7`), exact words from 16597883914. Control slot, concrete primary slot 0 and two original GOT relocations: `_ZTVN26HarvestJadeHatRenderObject5StateE` at GOT 31438360, address point 30881992; `_ZTV14AnimationCurveIfE` at GOT 31449544, address point 30601816. FMOV 0x1156c0c, INS 0x1156c14, STR Q0 0x1156c18 writes 16 bytes into embedded/standalone state; owned pointer offset 24 and optional exact delete-wrapper/free tail. 32 cases/root, 32 null and 32 explicit free events, full original storage, read/write set and trace comparison. ZIP `63ead3770901209b0153867649cf212df07eca3c0aeddd815820cdb749904fe8`, expiry 2027-01-11 06:02:11 UTC; evidence `ac99dc3f92c2270db16dc7a6e17289d79e34b8c5d8a4dfa5d02686f1f95ba009`, fixtures `e5513d56e5e2ba750b376bed6257a3d334966ca5f9147339c15c34c005cafbea`, verdict `11d6e66158b01fe477816ee1b331bc347c78e3df20d64307c1239318c7d531f8`.
+- Longer inspection: `semantic/long_dispose_evidence.py`, workflow `.github/workflows/reconstruction-long-dispose-evidence.yml`, 33 remaining historical rejected roots (19 short dispatch with longer exact targets and 14 longer inline bodies), 26 bounded candidate primary-slot target bodies, 22 bounded direct dependencies, 5 excluded extents. For inline roots the recorded primary slot may be a non-destructor method; do not infer a destructor from slot numbering. Candidate ADRP/LDR GOT pairs are not yet dataflow proof. Artifact 16602001061 ZIP `906b2570c85e023d8fc4dad92798e4aa67f315a5cd8af703b2959219f6fdd975`, expiry 2027-01-11 06:05:54 UTC; evidence `37aefef46a7847d416ab676bb2a3f611cf30159e2b8fcbfd8f1667353cb7cb17`. Inspection only; zero root credit.
+- Multi-pointer disposal: `semantic/multi_state_dispose.py`, `include/gt403/multi_state_dispose.hpp`, `tests/multi_state_dispose_native.cpp`, workflow `.github/workflows/reconstruction-multi-state-dispose.yml`. Reuse 16602001061 exact bodies and relocation records, rederive control-table slot and (paired roots) concrete primary destructor slot, each exact GOT address and original table address point. Ten paired destructor/disposal classes: ClassDLoader 0x10802dc/0x107ff84; AstralAuraBase 0x10aaf24/0x10aa7fc; TinyTechnodrome 0x1120404/0x1120090; HarvestHood 0x1155d54/0x1155524; AuraAntlers 0x118c0b0/0x118bd40; FairyLightsWings 0x119ce2c/0x119cac8; BloodDragonPet 0x11ac728/0x11ac4e4; ScarfOfSeasons 0x11d2b8c/0x11d2b20; MechanicalAssistance 0x11e60a0/0x11e5ef4; NocturnalCrown 0x11f6978/0x11f66d0. Nine inline roots: AnimationCurve 0xfb86fc,0xfb9a1c; HelpingHand 0x1068710,0x1068a38,0x1068b88,0x1068c60,0x1068db0,0x1068f00,0x1069050. Explicit one to five disjoint owned-pointer fields, all null/non-null masks at two biases, 64 unique seed fixtures/root. Exact original ordered delete calls and tail through _ZdlPv PLT 0x96c880 -> original 4-byte 0x1776dc8 -> free PLT 0x94dac0, 2,592 ordered synthetic free events; no actual allocator, no arbitrary lifetime/refcount terminal release, no claim of intermediate observation equivalence. Compiled independent model checks final full 256-byte object storage and ordered free arguments; native verifies exact reads/writes and code trace, no post-free access. Zero native rejects. ZIP `2accc161d5f309de911fe9f67fc3b6dbed6fd7ab7a2c9d6e58f2ed77dc6f4fc3`, expiry 2027-01-11 06:09:49 UTC; evidence `2b6043b99c7b9574965d68ab72a1d583814063514599f950c75ab4aa303968b0`, fixtures `291da296094e8d16f1676fa9c430acdaf2985b687ccd9c3b1f503524e0adeb61`, verdict `b078804d5171646fcbad2e57da4cc7f9a74499f30547e196b061245def9e07d6`. Recovers 19 of the 33 remaining disposal roots, plus 10 destructors; 14 still unpromoted from original rejection backlog, excluding all previously recovered roots.
+- Consolidation: catalog 148 commit eb4af1d0a90188593f700608fbd0b84d11f286ba run [48939537817](https://github.com/pandorasboy/something_not_interesting/actions/runs/48939537817) in progress at last observation, regression 48939537854 passed. `verify_file_read.py` and `verify_simd_state_dispose.py` independently rederive and replay all 320 cases. Projected 23,895/48,120 (49.66%), 24,225 remaining. Catalog 149 commit a42cc6cf32c4235c37f6a5a45ec7a4b6ea121997 run [48940263995](https://github.com/pandorasboy/something_not_interesting/actions/runs/48940263995) in progress; regression 48940264043 passed. Adds `verify_multi_state_dispose.py` and pinned inspection/fixture/archive digests, rederives all 29 descriptors, replays 1,856 cases and verifies every mask at both biases, all ordered free events and dedup. Both aggregate workflows pending at final observation, keep catalog 147 official until actual success and ZIP/hash/CRC/inventory verification. Projected catalog 149 **23,924/48,120 (49.72%)**, 24,196 remaining; 17,202 machine, 13,952 semantic, 34,998 machine-oracle comparisons.
+
+Next actionable work: check 148/149 first, use latest successfully integrated and independently verified archive; diagnose exact failing assertion/log if either fails. Reuse longer-dispose inspection 16602001061: next two MasterMagic state destructor/disposal pairs 0x10af2a8/0x10aeda0 and 0x10affec/0x10afe44 (88-byte body, two owned pointers at +0x40/+0x28, two address points from same vtable at +0x10/+0x68 via FMOV/INS/STR Q; require original secondary address-point offset-to-top/RTTI relocation proof, do not assume +0x68 is a primary table). Then exact RiftWings 0x11959cc/0x1194c48 tree-erase dependencies, CrystalCrown 0x1124038/0x1123c48 and TransformItems 0x10829cc/0x1082960. Remaining 5 longer inline roots: FunctionObject, JsonString/JsonArray/JsonObject and deferred state. Renderer cleanup/update tails still unpromoted; use short-dispatch inspection 16601095785 for concrete targets and actual dependency closures. Preserve historical negative evidence and no QoL changes.
 
 ### Catalog 146 and scalar disposal / integer range follow-up
 
