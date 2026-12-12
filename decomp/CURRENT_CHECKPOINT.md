@@ -34,6 +34,10 @@ Both independently SHA/CRC checked and disjoint from catalog 163. All successful
 - Next: 75 D1/D2 roots sharing RefCountedObject D2 (0x1406230) within 149 destructor group c44930c21a058f1382cbc6a5a09b986166c05e2876d5de49cbeb5c3ddda0e6c7; 48 of those directly call 28-byte vector forwarders, seven 32-byte member wrappers, five SmartPtr 56-byte destructors; common actual vector and refcount closure can now be reused. Other 72 AsyncResultBase D2 roots require its deeper shared internal closure; two other base variants. 29 EntityComponent D0 roots need actual OnRemove/VariantDB and refcount/TLS paths. 97 allocate-and-copy methods remain promising; 3 std allocator vector roots/base/allocation/deallocation need separate exact closure. Prefer concrete indirect machine target proof where feasible. No QoL changes.
 
 
+### Consolidation run 164
+- Code commit `9a173d743b03576f9ebd69611b6d03466b213bd8`; whole-catalog run [48981041236](https://github.com/pandorasboy/something_not_interesting/actions/runs/48981041236) in_progress at handoff. Consolidated semantic regression [48981041252](https://github.com/pandorasboy/something_not_interesting/actions/runs/48981041252) in_progress. Catalog 163 remains the independently verified consolidated baseline until run 164 succeeds and its inventory is independently checked. The 263 new targeted roots and 4,208 comparisons have already passed separately; projected totals are not yet a verified catalog result.
+- Next resume: inspect run 164 and independently verify archive SHA/CRC, summary/inventory and distinct-start counts; target the 75 RefCountedObject-based D1/D2 methods using actual prior vector closure and named EntityComponent destruction. Preserve explicit conditional boundary limitations.
+
 ## Historical catalog 162 baseline
 
 | Field | Verified value |
