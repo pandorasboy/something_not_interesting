@@ -4,7 +4,7 @@ This repository contains the modified native source and build inputs. Unchanged 
 
 ## Installation
 
-1. Download the [4.03 tile-layout build](../../raw/android-4.03-music-opt-in/libosgtqol.so) or build it locally.
+1. Download the [4.03 tile-layout build](../../raw/android-4.03-stock-playback/libosgtqol.so) or build it locally.
 2. Select the original Growtopia 4.03 ARM64 APK and libosgtqol.so in [GrowSlopPatcher](https://github.com/cernodile/GrowSlopPatcher), patch, then install the resulting APK.
 
 There is only one deliverable, libosgtqol.so. The Android document-picker helper is compiled to DEX at build time and embedded in the ELF; it is loaded by the native library at runtime. No extra APK files, manifest changes, additional native libraries or custom patcher are required.
@@ -58,17 +58,6 @@ tiles, and sends no packets.
 With **Show sheets** enabled, wrench a preview-only Audio Rack to inspect and edit its five local note slots and volume. The Repeat Start and Repeat End forms show the imported staff row. Preview blocks use the corresponding 4.03 atlas at 136/255 alpha. Real foreground blocks and placed repeat gears retain priority.
 
 Tap BPM on the right-side picker to open a stock native text-entry dialog, then enter 20–200 and Apply BPM. Reset BPM restores the imported tempo. The 4.03 preview commands are /items, /effects, /weather, /music, and /tiles. Newer-client catalogs, bundled texture tooling and carrier previews are not included.
-
-## Music timing
-
-Enable **OSGT-QOL Settings → Performance → Log music timing (logcat)** to
-record frame cadence, stock song-clock overshoot, and local `/music` dispatch
-timing in Android's system log. Read it with `adb logcat -s OSGTMusicTiming:I`.
-
-Enable **Optimize in-world music (this session)** to reuse resolved sheet
-sample paths after entering a world. Each launch starts with the option off.
-Stock playback handles note order, tempo, and repeats. The performance log
-also reports native and cached lookup times while the optimization is active.
 
 ## Local build
 
