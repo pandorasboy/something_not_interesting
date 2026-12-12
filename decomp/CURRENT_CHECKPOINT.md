@@ -1,10 +1,15 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 163 independently verified; 263-root consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 164 independently verified; base destructor batch pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
-## Current verified baseline
+
+## Catalog 164 independently verified; base destructor chain batch pending
+Catalog 164 run 48981041236, code 9a173d743b03576f9ebd69611b6d03466b213bd8, artifact 16619828167 (expires 2027-01-11 14:05:29 UTC). Actual ZIP SHA-256 2ab78ba460e6005f2f12e0f9cec58bf7bc913af69fe6f6babe280d69c9ff9598; summary cdbca2b6c62ea689c1d7251a5929de9b74100acc0c124a781e65eb50225d1e6e; inventory c5834c606f833d1510163fc888ec6c149fbc94eb7d9a43d12123077215467db8. Independently downloaded, SHA/CRC checked; distinct dynamic defined 48,120, modeled 26,828 (55.75%), remaining 21,292; 17,202 machine, 16,856 semantic, 9,505 other named semantic, 26,839 incl non-dynamic. Regression 48981041252 success. Catalog 163 below is historical.
+Pending base destructor batch: six exact 60-byte base leaves and 37 exact 68-byte derived roots in two levels, requiring real GOT/primary destructor slot and zero-offset RTTI path, original nondeleting body execution and full initialized storage comparison; no deletion or unwind. 43 candidates, 16 fixtures each; preserve RTTI rejections. Next 31 RefCountedObject-based 112-byte roots with existing vector closure.
+
+## Historical catalog 163 baseline
 
 | Field | Verified value |
 |---|---|
