@@ -153,20 +153,36 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     if deleter_compare is not None:
         assert math_boundary is None and heap_boundary is None and rng_boundary is None and file_read is None
         rec,tag_at,name_at,tag_bytes,name_bytes=deleter_compare
-        assert len(raw)==92 and rec["kind"]=="import_plt" and rec["symbol"]=="strcmp" and rec["branch_va"]==0x936410
-        assert rec["target_va"]==0
-        # Exact family skeleton, verified independently against the authorized
-        # ELF and original GLOB_DAT/JUMP_SLOT relocations by the family driver.
-        words=list(struct.unpack("<23I",raw))
-        for i in (3,12):words[i]&=0x9f00001f
-        for i in (5,13):words[i]&=0xffc003ff
-        words[15]&=0xfc000000
-        assert hashlib.sha256(struct.pack("<23I",*words)).hexdigest()=="2fe0fad2fa19520b908e07c8c95e1a2ca59ba4858000f859129ea589142d2cd3"
-        word,=struct.unpack_from("<I",raw,60)
-        assert word&0xfc000000==0x94000000 and va+60+4*lift.sign_value(word&0x3ffffff,26)==0x936410
-        assert tag_at==bias+25035680 and 0<len(tag_bytes)<=128 and 0<len(name_bytes)<=128
+        assert rec["kind"]=="import_plt" and rec["symbol"]=="strcmp" and rec["branch_va"]==0x936410 and rec["target_va"]==0
+        # Both exact families are independently re-derived from the authorized
+        # ELF by their drivers. Preserve the existing make_shared boundary.
+        words=list(struct.unpack("<"+"I"*(len(raw)//4),raw))
+        if len(raw)==92:
+            for i in (3,12):words[i]&=0x9f00001f
+            for i in (5,13):words[i]&=0xffc003ff
+            words[15]&=0xfc000000
+            assert hashlib.sha256(struct.pack("<23I",*words)).hexdigest()=="2fe0fad2fa19520b908e07c8c95e1a2ca59ba4858000f859129ea589142d2cd3"
+            compare_offset=60
+            assert tag_at==bias+25035680 and 0<len(tag_bytes)<=128 and 0<len(name_bytes)<=128
+            assert name_bytes[:1]!=b"*" and regions[name_at]==name_bytes
+        else:
+            assert len(raw)==168
+            for i in (7,29,33):words[i]&=0x9f00001f
+            for i in (8,30,34):words[i]&=0xffc003ff
+            words[35]&=0xfc000000
+            assert hashlib.sha256(struct.pack("<42I",*words)).hexdigest()=="ab467ce3699024d1cef93dd30dd75a83131c0004d6dd477e3f6599969d4678d4"
+            compare_offset=140
+            # Recompute the second tag GOT load from its exact original words.
+            aw,lw=struct.unpack_from("<2I",raw,132)
+            assert aw&0x9f00001f==0x90000001 and lw&0xffc003ff==0xf9400021
+            imm=lift.sign_value((((aw>>5)&0x7ffff)<<2)|((aw>>29)&3),21)
+            slot=((va+132)&~4095)+(imm<<12)+8*((lw>>10)&4095)
+            assert tag_at==bias+slots[slot] and 0<len(tag_bytes)<=256 and 0<len(name_bytes)<=256
+            assert regions.get(name_at)==name_bytes or regions.get(name_at-1)==b"*"+name_bytes
+        word,=struct.unpack_from("<I",raw,compare_offset)
+        assert word&0xfc000000==0x94000000 and va+compare_offset+4*lift.sign_value(word&0x3ffffff,26)==0x936410
         assert tag_bytes[-1:]==name_bytes[-1:]==b"\x00" and b"\x00" not in tag_bytes[:-1] and b"\x00" not in name_bytes[:-1]
-        assert name_at!=tag_at and name_bytes[:1]!=b"*" and regions[name_at]==name_bytes and extra[tag_at]==tag_bytes
+        assert name_at!=tag_at and extra[tag_at]==tag_bytes
         compare_ep=slots[rec["slot_va"]];assert compare_ep==0x23000000+0x936410 and bias+compare_ep not in code
         put(bias+compare_ep,struct.pack("<I",0xd65f03c0))
     tls=0x90000+((seed&1)<<32)
@@ -208,7 +224,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
         (writes if k==UC_MEM_WRITE else reads).update(span)
     def step(uc,at,size,_):
         if deleter_compare is not None and at-bias==compare_ep:
-            if not (size==4 and not compare_events and uc.reg_read(ac.UC_ARM64_REG_LR)==bias+va+64
+            if not (size==4 and not compare_events and uc.reg_read(ac.UC_ARM64_REG_LR)==bias+va+compare_offset+4
                     and uc.reg_read(ac.UC_ARM64_REG_X16)==bias+rec["slot_va"] and uc.reg_read(ac.UC_ARM64_REG_X17)==at
                     and trace[-4:]==list(range(0x936410,0x936420,4))
                     and uc.reg_read(ac.UC_ARM64_REG_X0)==name_at and uc.reg_read(ac.UC_ARM64_REG_X1)==tag_at):
@@ -218,7 +234,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
             a=bytes(uc.mem_read(name_at,len(name_bytes)));b=bytes(uc.mem_read(tag_at,len(tag_bytes)))
             assert a==name_bytes and b==tag_bytes
             result=int(a>b)-int(a<b)
-            compare_events.append(dict(owner=va,site=va+60,plt=0x936410,symbol="strcmp",synthetic_return=compare_ep,
+            compare_events.append(dict(owner=va,site=va+compare_offset,plt=0x936410,symbol="strcmp",synthetic_return=compare_ep,
                 arguments=[name_at,tag_at],name=list(a),tag=list(b),response=result))
             uc.reg_write(ac.UC_ARM64_REG_X0,result&0xffffffff)
         elif rng_boundary is not None and at-bias==rng_ep:
