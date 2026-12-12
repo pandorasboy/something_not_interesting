@@ -1,27 +1,39 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 162 verified; copy-loop reconstruction pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 162 independently verified; 639-root consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
-Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits, completed runs and validated artifacts take precedence over older notes.
+Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
+
+## Current verified baseline
+
+| Field | Verified value |
+|---|---|
+| Catalog 162 code | 588115e68a63b3f632e6d1c64f858f68d54ef23f |
+| Run | [48970705385](https://github.com/pandorasboy/something_not_interesting/actions/runs/48970705385), success |
+| Artifact | 16615737668, expires 2027-01-11 12:12:47 UTC |
+| ZIP SHA-256 | fc9a8d942115c8f7fc1acb55083325226243d1d0712cc8665e092bd49558f5d6 |
+| Summary SHA-256 | d3197104f5cfbffd52ba81c04ff07c85b05d7ba38e24890e451f06a997e39e21 |
+| Inventory SHA-256 | dd7205d82920883277a2a4e5efb4cdeb459ad9673ea18a987374567e298e541d |
+| Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
+
+Actual ZIP independently hashed, CRC checked, 48,120 distinct dynamic defined starts, 25,926 modeled (53.88%), 22,194 remaining; 17,202 machine, 15,954 semantic, 8,895 other named semantic, 25,937 modeled incl non-dynamic. Catalog 161 failed; corrected 162 supersedes it.
+
+| Successful independent batch | Code commit | Native/compiled run | Artifact | New roots | Cases |
+|---|---|---|---|---:|---:|
+| Copy loops and pointer memmove | 7dbc69d6dc5b8be380479fb388f09f3409593b23 | 48975504316 | 16617007027 | 475 | 7600 |
+| Extra avatar deletion | 144914b9996a638072f094a88828482360595ba1 | 48976127413 | 16617576620 | 24 | 384 |
+| Final custom allocations | 144914b9996a638072f094a88828482360595ba1 | 48976127481 | 16616859911 | 28 | 448 |
+| Vector base destruction | 30563e3b07a025e4ea7ad369fb4b5ab6bfc3c0dc | 48976512941 | 16616998430 | 112 | 1792 |
+| Total | | | | 639 | 10224 |
+
+All successful targeted artifacts SHA/CRC independently checked, all 639 roots unmodeled in actual catalog 162, disjoint. All semantic regressions passed. The copy batch is 220 distinct wrappers + 220 distinct loops with a synthetic normally returning assignment boundary (not actual element assignment) and 35 original pointer memmove methods. All 198 custom ContainerAllocator and 110 custom vector allocation roots now recovered across sessions. 112 custom vector base destructor roots execute entire proven allocator closure. No new machine models.
 
 
-## Catalog 162 verified; copy-loop reconstruction pending
-Catalog 162 run 48970705385, code 588115e68a63b3f632e6d1c64f858f68d54ef23f, artifact 16615737668, expires 2027-01-11 12:12:47 UTC. Actual ZIP SHA-256 fc9a8d942115c8f7fc1acb55083325226243d1d0712cc8665e092bd49558f5d6, summary d3197104f5cfbffd52ba81c04ff07c85b05d7ba38e24890e451f06a997e39e21, inventory dd7205d82920883277a2a4e5efb4cdeb459ad9673ea18a987374567e298e541d. Downloaded, independently hashed, CRC checked, counted 48,120 defined entries and 25,926 unique modeled dynamic starts (53.88%), 22,194 remaining; 17,202 machine, 15,954 semantic, 8,895 other named semantic, 25,937 modeled incl non-dynamic. 161 failed, corrected 162 supersedes it. Earlier catalog 160 status below is historical.
-Pending copy_loop_families.py, compiled comparator and targeted workflow: 220 ranked wrappers and distinct 220 original loop dependencies using concrete PLT target normal-return synthetic byte snapshot assignment boundary; 35 original trivial pointer memmove methods with overlapping/disjoint fixtures. Three unresolved direct assignment targets (and their wrappers) excluded. Intended 475 distinct roots, 7600 cases; no credit until native and compiled replay succeeds. No actual nontrivial assignment semantics or unwind claimed. Next inspect remaining allocator shapes and named destructor dependencies.
+### Vector base destruction verification and consolidated catalog
+- Vector base destruction code 30563e3b07a025e4ea7ad369fb4b5ab6bfc3c0dc; native/compiled 48976512941 and semantic regression 48976512903 passed. Artifact 16616998430 ZIP e0d7f0b46a469bf17b403f7c65bbec327c2669ae995c37ad93fd1b1d0d15dd03 (expires 2027-01-11 12:53:50 UTC), independently downloaded SHA/CRC checked; evidence ce6057b9b2aee4c19faa0117fb27d3e763cd6eb23dec899af65b3b1ed0179d8a, fixtures 0068ef84f0779a9ce87fdb2def1c64eac9a02f3d026b94309082249e97403277, compiled verdict bb48419a535b17de2e8e5a7d00878ce3291e798ed955f21573e264b4e2832257. 112 custom vector base destructor roots, 1792 cases, 1344 live and 448 null, zero native rejects. Three std::allocator base destructor extents separately excluded. Exact pointer capacity arithmetic, stride 1 through 400, forwarded count and pointer, original vector/trait/container/header/accounting/free closure, successful synthetic imports only. No element destruction or unwind claim.
+- Four new successful batch artifacts independently rehashed, CRC checked, and 639 distinct defined addresses checked against actual catalog 162 and each other; 10,224 comparisons. Projected 26,565/48,120 (55.21%), 21,555 remaining, 16,593 semantic, 17,202 machine unchanged. Consolidated verifier pins all four archives plus catalog 162, re-derives and replays all fixtures, exact digest/descriptor/relocation/compiled verdict checks and deduplication against earlier machine/semantic roots. No credit for synthetic callee bodies or reused closure. Catalog rebuild pending.
+- Next: 112 custom vector destructors (100-byte root) can now use exact base destructor closure; original _Destroy per-element loops/traits need concrete type-specific destructor evidence or an explicitly conditional boundary, not presumed lifetime semantics. Prior 3 std::allocator vector allocation, 3 deallocation, 3 base destructors form separate closure; 34 simple std::vector null-guarded delete tails (78aacfb04c4ab7818b32dbecd480f732b1a998eb91178656723fffd427c780bf) use exact original delete/free wrapper. 97 allocate-and-copy roots require original allocator and type-specific uninitialized copy; 149 AsyncResult D1/D2 (not deleting; conditional delete flag zero), 29 EntityComponent D0 and 15 Background_Customizable D0 remain promising. Prefer machine lifting of concrete indirect call targets with existing receiver proof where possible. No unrelated QoL changes.
 
-
-- Pending named-game batch: 12 AvatarRenderObjectLogics deleting roots, 5 DefaultOverlayRenderObject deleting roots, 6 DefaultReplacementSpriteRenderObject deleting roots plus the replacement D2 itself (24 candidates). Exact primary receiver and zero-offset RTTI proof, real shared tree/base cleanup, up to 9 additional optional disjoint frees, original delete and synthetic free only. No credit pending native/compiled verification.
-
-
-### Copy loop verification and pending follow-ups
-- Copy loop code 7dbc69d6dc5b8be380479fb388f09f3409593b23, native/compiled run 48975504316 and regression 48975504174 success. Artifact 16617007027 SHA-256 3a50e2b9737066cabe0efbc9de4675a378f51a42c4cb9637820a5684eb31ad3a (expires 2027-01-11 12:42:45 UTC), independently downloaded SHA/CRC checked; evidence 12f33b2f1566e6fb9f7f1b8edf71b4702e07f961da9a089b57557c1d9cdc248b, fixtures 1a1236b012ae0265c500a42af8df2f1edc8b828a4b20952ebca598c7bd3f0d39, verdict f6b5c5aec554b44a2ad2e779072750be3718029306bac0d8542a90c91f19bbd6. 475 distinct previously unmodeled dynamic starts confirmed against catalog 162 (220 wrappers, 220 distinct loops, 35 trivial pointer memmove), 7600 comparisons; 14,080 explicit synthetic assignment events, 420 memmove calls. No native rejection. Three wrapper/loop pairs (six addresses) excluded for unresolved direct assignment target. Nontrivial assignment target first instruction mapped but not executed; explicit normal-return snapshot callback, not actual element assignment. Memmove compares entire initialized disjoint/overlapping storage. Projected 26,401/48,120 (54.86%) before other batches. No new machine models.
-- Avatar extra deletion native pass 48975822648 on fa63bc7a5d70d20fb5ea1a55cc519c3373bde6ec: 24 roots, 384 native cases, zero rejects, but C++ failed ambiguous Node type; artifact 16617017449 (native only) not creditable. Qualified comparator type in next commit; rerun targeted verification.
-- Final allocation candidate workflow covers the 16 remaining custom allocator extents plus 12 vector roots and records separate exclusions for three std::allocator roots. Re-derive count affine arithmetic and ADRP/ADD source address proof for the actual rejected bodies, require exact six forwarded args and original allocator closure; reuse verified fixture and C++ model, no credit until pass.
-
-
-- Corrected avatar run 48976127413 and semantic regression 48976127385 passed on 144914b9996a638072f094a88828482360595ba1. Artifact 16617576620 ZIP 0ea60b397b1f008988c18e32ce37521d7060068c9b310ef6685e6f20d10d9509 (expires 2027-01-11 12:48:59 UTC); independently SHA/CRC checked; evidence 8d7c25cad42e65fd16efcd3383bd509739e5aeed0af1c924a7543284a6755f33, fixtures 2956688585dabe9f06240edb5b8bd254d32a957511932b860aa9b3beb8264142, verdict bede28d04506a341140123d63730295a99eceb3fa825ef41c0e6beb19bd13a53. All 24 game-specific roots (12 logics D0, 5 overlay D0, 6 replacement D0, replacement D2), 384 native/C++ comparisons, 1452 ordered free events. Zero rejects. First pass 48975822648 native only superseded.
-- Final custom allocation run 48976127481 on same commit passed. Artifact 16616859911 ZIP 6c3df3539bf23df988237fcb165fecfb30b9ef91171feb768517eb2513033e4c (expires 2027-01-11 12:49:03 UTC); independently SHA/CRC checked; evidence ab14bc1dd146e7796deca7a784869185488bf3448214ed4782eb8818b7b030b5, fixtures 2e9b60d65679cb825c9d1a8072f3d809527f70df6b8bdd696019de7af86f0d29, verdict eef3b52aed2e9b52ac50b3b66e1e08963a405643db157b380e4fd53d3c681d98. 16 container roots + 12 vector roots, 448 cases, zero native rejects. Exact six-argument affine proof with ADRP+ADD source address and original allocator execution. 336 lock/malloc/unlock events each, 280 successful malloc/memset, 56 failed. All 198 custom container and all 110 custom vector allocation roots now modeled across verified batches, 3 std::allocator allocation roots excluded. 527 distinct roots and 8432 comparisons this session verified against catalog 162 with zero overlap. Projected 26,453/48,120 (54.97%), 21,667 remaining.
-- Pending vector base destruction batch: 112 candidate custom vector base destructors, exact capacity arithmetic and entire original proven vector deallocate, trait, header and accounting closure. Null or live bounded initialized objects, no element destruction or unwind. Three std::allocator variants excluded. No credit before native/compiled pass.
 
 ## Historical catalog 160 baseline and consolidated replay
 
