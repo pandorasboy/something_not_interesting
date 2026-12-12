@@ -1,0 +1,15 @@
+{
+  "type_chunks": 143,
+  "configured_entries": 3052,
+  "complex_entries": 95,
+  "map_values": 189,
+  "simple_entries": 2957,
+  "unique_resource_ids": 385,
+  "file_reference_rows": 111,
+  "unique_file_paths": 111,
+  "missing_paths": [],
+  "unreferenced_supplied_res_files": [],
+  "manifest_target_ids": 5,
+  "resolved_manifest_target_ids": 5,
+  "scope": "dense simple and complex entry bounds and typed values; file paths and selected manifest IDs only; no style resolution or Android rendering"
+}

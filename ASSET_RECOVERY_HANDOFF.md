@@ -106,3 +106,15 @@ Audit and three regression tests, Mesa compile/link tests, and Chromium context 
 - APK_INVENTORY.tsv combines all 2,165 supplied non-lib files (including the three signature metadata files), 160,234,332 bytes, SHA-256 d8148b0f00b34aa2496decd2c759284f51fbc0627fc8d3923f27cacc2be25b25. ASSET_INVENTORY.tsv remains the original 2,036-row runtime asset inventory; do not feed APK root resources/DEX/signing records into web preload. Existing item mapping and 265 missing-resource rows unchanged. No browser runtime, Android device or Java execution claimed. Integration phase remains open.
 
 Reproduce: `python3 asset_recovery/audit_apk_remainder.py /external/remaining.zip --out /external/apk-audit --asset-zip /external/game.zip --asset-zip /external/interface.zip --asset-zip /external/shaders.zip --supplier /external/supplierconfig.json` (Pillow, optional OpenSSL). Add `--asset-zip /external/audio.zip` if available to compare audio SHA1. Compare generated remainder TSVs to committed hashes. APK_INVENTORY.tsv = sorted join of `assets/`-prefixed ASSET_INVENTORY.tsv rows and APK_REMAINDER_INVENTORY.tsv rows. Keep DEX/resources/signing records outside web preload. Continue with cumulative asset staging, browser build and rendering integration.
+
+### Batch 005 Android resource resolution (supersedes initial chunk-only checkpoint)
+
+Dense resource table parsed: 143 type/config chunks, 3,052 configured entries, 385 unique IDs; 2,957 simple values, 95 complex entries and 189 map values structurally checked. All 111 file-backed paths resolve exactly to the 111 supplied res/ files; no unreferenced supplied res file. All five manifest resource IDs resolved (including default label Growtopia OSGT, mipmap icon in five density variants, Google Play services integer, backup/splits XML). No style/theme resolution or Android UI rendering claim. Five synthetic regression methods pass: binary XML, DEX bounds/checksum, JAR folded fields, resource table and metadata join. Full Java source decompilation remains deferred. Existing web renderer and platform adapters retained.
+
+Reproduce ARSC and manifest resource metadata, tests and full inventory join:
+
+    python3 asset_recovery/audit_android_resources.py /external/remaining.zip --out /external/apk-audit
+    python3 -m unittest discover -s asset_recovery -p 'test_audit_apk_remainder.py' -v
+    python3 asset_recovery/merge_apk_inventory.py --assets ASSET_INVENTORY.tsv --remainder asset_recovery/APK_REMAINDER_INVENTORY.tsv --out /external/APK_INVENTORY.tsv
+
+Join verifies pinned manifests, signed asset path digest, case uniqueness, count, size and expected combined digest; actual full join was performed independently in connector; Python helper synthetic test passed. Compare output to root APK_INVENTORY.tsv. The remainder files are not browser preloads. Next: cumulative browser integration, not another APK resource collection batch.

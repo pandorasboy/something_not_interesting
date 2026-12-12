@@ -813,7 +813,26 @@
       "audit_apk_remainder.py": "8cb5ea21e71c632227a522719ba4c03db0a281946a02241b49e06e920a7cdfe6"
     },
     "java_source_decompilation": "not executed locally; JADX unavailable, pip install failed DNS; prior web-port JADX analysis independently corroborated by manifest and scoped bytecode method/call metadata",
-    "web_runtime_tested": false
+    "web_runtime_tested": false,
+    "resource_values": {
+      "type_chunks": 143,
+      "configured_entries": 3052,
+      "complex_entries": 95,
+      "map_values": 189,
+      "simple_entries": 2957,
+      "unique_resource_ids": 385,
+      "file_reference_rows": 111,
+      "unique_file_paths": 111,
+      "missing_paths": [],
+      "unreferenced_supplied_res_files": [],
+      "manifest_target_ids": 5,
+      "resolved_manifest_target_ids": 5,
+      "scope": "dense simple and complex entry bounds and typed values; file paths and selected manifest IDs only; no style resolution or Android rendering"
+    },
+    "regression_test_methods_passed": 5,
+    "resource_paths_tsv_sha256": "717464b20f74b4cef5ebf0403b4386304bc61d7fa1600a542ac5acbabb00d86e",
+    "manifest_resources_tsv_sha256": "b9cd6e487e34c72f3d446c520c6a40671cea187938544d7ac6145fb02be0154b",
+    "inventory_merge": "synthetic test passed; full pinned metadata join independently executed in connector"
   },
   "cumulative_apk_inventory": {
     "files": 2165,
