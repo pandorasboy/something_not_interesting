@@ -23,3 +23,12 @@ Recreate the item mapping and missing list from the pinned web checkout:
 Use cmp with committed tables; note that the Python reproducer has been fixture-tested, while the actual full input was parsed independently in the connector. Before claiming complete runtime audio coverage, audit direct code literals, dynamically constructed paths, download/cache behavior and actual playback in a full browser client.
 
 Next input is game.zip (APK assets/game). Read `asset_recovery/AUDIO.tsv` and `asset_recovery/AUDIO_DEFERRED.md` for the closed supplied-audio scope; do not repeat completed audio validation unless new evidence changes a result. Preserve original input paths and update cumulative tables while retaining folder-specific inventories.
+
+## Batch 002 — game.zip (partial checkpoint)
+
+- Archive: 719 files, 37,828,036 bytes, 718 RTPACK/RTTXTR textures, all decoded with independent bounded zlib reference; one PNG-like .tmp has an invalid signature. All original ZIP CRCs pass. Three duplicate-content excess files, no case collisions. No original binaries committed.
+- Full v5 items.dat parsed independently, exact EOF 1,756,076; 16116 primary references (16012 present, 104 absent), 828 game/ extra references (642 present, 186 absent). 178 unique absent game paths; absent in archive only. Raw x/y fields recorded; not a proof of every dynamic animation frame.
+- GAME.tsv is a path/reference index, not the complete per-file byte metadata. Full external GAME.tsv and GAME_INVENTORY.tsv generated and pinned by hashes in ASSET_VALIDATION.json; cumulative ASSET_INVENTORY.tsv still audio-only until regenerated using both original ZIPs. Preserve existing batch 001 reports.
+- Decoder source and native/web rendering models reviewed; no demonstrated decoder incompatibility for supplied RTTEX data. Existing browser decoder, upload, full visual behavior, item animation and server recovery not tested. Batch remains partial.
+
+Re-run the existing asset_stage.py with both external ZIPs to produce cumulative ASSET_INVENTORY.tsv. Compare game-only manifest to the pinned digest first. Do not replace audio rows with game rows. Continue with actual web decoder and browser render tests.

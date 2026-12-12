@@ -14,3 +14,10 @@ Implementation batch: asset_recovery/asset_stage.py verified all staged files ag
 Added asset_recovery/audit_item_audio.py, a pinned full-v5 mapping reproducer with dense ID, record bounds and exact EOF checks. Its synthetic fixture passed (including truncated, trailing and non-dense rejection); the original database comparison was independently executed against the actual root binary via the connector. Run the Python reproducer against the pinned web checkout and compare TSVs. Exhaustive static runtime-literal scanning across all web sources was not completed; this batch's missing list covers direct item fields and staff-row paths only.
 
 Follow-up: folder-specific `asset_recovery/AUDIO.tsv` consolidates 549 verified files and six absent references. `asset_recovery/AUDIO_DEFERRED.md` records the CDN hash gate and deferred availability questions. Audio does not block the next client-side game.zip batch; login recovery is not guaranteed for zero-hash entries.
+
+## Batch 002 — game.zip (partial checkpoint)
+
+- Archive: 719 files, 37,828,036 bytes, 718 RTPACK/RTTXTR textures, all decoded with independent bounded zlib reference; one PNG-like .tmp has an invalid signature. All original ZIP CRCs pass. Three duplicate-content excess files, no case collisions. No original binaries committed.
+- Full v5 items.dat parsed independently, exact EOF 1,756,076; 16116 primary references (16012 present, 104 absent), 828 game/ extra references (642 present, 186 absent). 178 unique absent game paths; absent in archive only. Raw x/y fields recorded; not a proof of every dynamic animation frame.
+- GAME.tsv is a path/reference index, not the complete per-file byte metadata. Full external GAME.tsv and GAME_INVENTORY.tsv generated and pinned by hashes in ASSET_VALIDATION.json; cumulative ASSET_INVENTORY.tsv still audio-only until regenerated using both original ZIPs. Preserve existing batch 001 reports.
+- Decoder source and native/web rendering models reviewed; no demonstrated decoder incompatibility for supplied RTTEX data. Existing browser decoder, upload, full visual behavior, item animation and server recovery not tested. Batch remains partial.
