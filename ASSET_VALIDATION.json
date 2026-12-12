@@ -20,7 +20,7 @@
   "duplicate_content_excess": 8,
   "path_list_sha256": "61184f97d4b83d181561b149da666f3bcfd43953408595ab619d85f3e37f82be",
   "full_manifest_sha256": "8e8bdd22066d06dc0241f5f0744babfb7ea20d24ae51c72abf1f2b784db6cb2a",
-  "inventory_committed": "path index; regenerate full per-file SHA-256/size/CRC manifest from pinned archive using asset_stage.py",
+  "inventory_committed": "full exact per-file size, SHA-256 and CRC32 manifest; byte-for-byte SHA-256 verified against local original",
   "native_commit": "dd2d6b124cd593407d21222f6b5a6780907e369b",
   "web_commit": "6692a8ed6bda9864f9d63d3a6d07743b5d6e94be",
   "items_dat_blob": "a26cfb1831aabfc021fc54422c9f6882af299eba",
@@ -53,5 +53,6 @@
     "manifest_matches": true,
     "synthetic_test_methods_passed": 2
   },
-  "ffmpeg_codec_counts_verified": true
+  "ffmpeg_codec_counts_verified": true,
+  "path_status_file": "asset_recovery/AUDIO_BATCH_001_PATH_STATUS.tsv"
 }
