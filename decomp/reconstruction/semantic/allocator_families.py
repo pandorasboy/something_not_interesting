@@ -166,7 +166,7 @@ def fixture(va,d,seed,raw,edges,slots,bindings):
     for p,b in regions.items():mem(p,b)
     mem(STACK,bytes(0x8000));mem(STOP,b"\xc0\x03\x5f\xd6")
     # Only current root + common dependency code, not other family members.
-    for p in sorted(CORE|{va}|set(bindings)):
+    for p in sorted(CORE|{va}|set(bindings)|set(d.get("additional_bodies",[]))):
         b=raw[p];mem(bias+p,b)
         for i,(word,) in enumerate(struct.iter_unpack("<I",b)):code[p+4*i]=word;owner[p+4*i]=p
     for p,value in slots.items():mem(bias+p,(bias+value).to_bytes(8,"little"));slot_bytes|=span(bias+p,8)
@@ -211,6 +211,8 @@ def fixture(va,d,seed,raw,edges,slots,bindings):
                     if pc not in (prev+4,prev+4*op[3]):return fail(("conditional_edge",hex(prev),hex(pc)))
                 elif pc!=prev+4:return fail(("nonsequential",hex(prev),hex(pc)))
         trace.append(pc);last[0]=pc
+        if pc in d.get("additional_bodies",[]):
+            if [uc.reg_read(regs[i]) for i in range(3)]!=args:return fail(("vector_forward",hex(pc),seed))
         if pc==A and kind==0:
             if [uc.reg_read(regs[i])&0xffffffff for i in range(4)]!=[size,align,0,category]:return fail(("alloc_forward",seed))
         if pc==REF and kind==1:
@@ -233,6 +235,10 @@ def fixture(va,d,seed,raw,edges,slots,bindings):
     assert all(u.reg_read(regs[i])==v for i,v in saved.items())
     assert reads==rd and writes==wr,(hex(va),seed,"reads",sorted(rd-reads),"writes",sorted(wr-writes))
     assert actual_events==events
+    if "additional_bodies" in d:
+        assert kind==1 and len(d["additional_bodies"])==2
+        assert all(trace.count(p)==int(active) for p in d["additional_bodies"])
+        assert trace.count(REF)==trace.count(F)==int(active)
     # Exact expected relocation reads from executed original load sites:
     # each active PLT loads its one JUMP_SLOT; global pair load is explicit.
     expected_slots=set()
