@@ -60,9 +60,11 @@ def derive(data,rank,native):
         raw[va]=b;raw[lv]=lb;rows[va]=r;rows[lv]=loop
         desc[va]=dict(common,wrapper=w)
         if not(native[lv]["machine_lift"] or native[lv]["semantic_model"]):
-            new(loop);assert lv not in desc;desc[lv]=dict(common,wrapper=None)
+            new(loop)
+            if lv in desc:assert desc[lv]==dict(common,wrapper=None)
+            else:desc[lv]=dict(common,wrapper=None)
         else:assert native[lv]["semantic_model"]=="CopyLoopFamiliesModel::PointerMemmove" and stride==8
-    assert len(excluded)==4 and len(desc)==55
+    assert len(excluded)==4 and len(desc)==53
     return desc,rows,raw,excluded
 def inspect_copy_dependencies(data,rank):
     # Inspection only. Exact bounded direct closure of the common
@@ -206,7 +208,7 @@ def generate(a):
     (a.out/"trivial-copy-forwarders-evidence.json").write_text(json.dumps(report,separators=(",",":"))+"\n")
     for r in rejected[:5]:print("rejected",hex(r["va"]),r["diagnostic"])
     print(json.dumps(dict(models=len(models),native_cases=report["native_cases"],structural_rejections=len(excluded),rejected=len(rejected))))
-    assert len(models)==55 and not rejected
+    assert len(models)==53 and not rejected
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("elf","catalog","inspection","out"):p.add_argument("--"+k,type=pathlib.Path,required=True)

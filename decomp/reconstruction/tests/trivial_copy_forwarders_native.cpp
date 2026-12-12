@@ -22,6 +22,6 @@ int main(int argc,char** argv){
   if(got.value!=result||got.events!=events||bytes!=want){std::cerr<<"copy mismatch "<<va<<" "<<seed<<"\n";return 1;}
  }
  std::array<U,2> counts{};for(auto p:kinds)++counts[p.second];
- if(!f.eof()||counts!=std::array<U,2>{0,55}||seen.size()!=880)return 3;
- std::cout<<"55 independent trivial-copy-forwarders models, 880 conditional native/compiled comparisons\n";
+ if(!f.eof()||counts!=std::array<U,2>{0,53}||seen.size()!=848)return 3;
+ std::cout<<"53 independent trivial-copy-forwarders models, 848 conditional native/compiled comparisons\n";
 }

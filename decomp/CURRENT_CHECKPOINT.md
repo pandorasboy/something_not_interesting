@@ -12,6 +12,9 @@ Pending trivial copy: 45 exact forwarders into direct memmove loops plus ten new
 
 - Trivial copy first run 48990232759 failed before replay because the exact extent helper also required no PC-relative relocations on excluded nontrivial target bodies. Keep full extent/hash/aliases checks for every target, require no relocation references on the actual admitted wrapper and memmove body only. Do not execute or credit excluded targets. Revised replay pending.
 
+
+- Second trivial copy run 48990378629 stopped before replay on duplicate underlying loop targets; regression 48990378614 passed. Actual inventory/rank shows 45 wrappers, 43 distinct loops (35 prior semantic, eight new); duplicate 0x1655e6c and 0x1685a74 each have two wrappers. Retain identical descriptor assertion and deduplicate only exact loop address. Revised cohort 53 distinct new roots/848 cases, four nontrivial exclusions. No failed-pass credit.
+
 ## Historical catalog 164 baseline
 
 | Field | Verified value |
