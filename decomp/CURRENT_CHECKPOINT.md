@@ -12,6 +12,9 @@ Pending: 112 custom vector destruction roots and 112 distinct _Destroy loop root
 
 - Vector element destruction first run 48979923456 failed before replay at an address-of dependency-index lookup (56 exact 20-byte address-of leaves outside bounded inspection); regression 48979923341 passed. Re-derive full original leaf extent, symbol, exact register-only identity body and hash directly from the authorized ELF for every leaf, retaining indexed digest checks when available. No credit for the failed pass; revised targeted replay pending.
 
+
+- Revised vector workflow 48980080142 failed before replay on an already-modeled loop assertion; regression 48980080206 passed. Actual catalog 163 confirms 13 of 112 loop dependencies already have bulk_closed_local_binding machine credit; 99 loop roots remain unmodeled, plus all 112 outer custom destructor roots. Reuse 13 existing roots as closure, keep explicit exclusion rows, do not credit them. New intended cohort 211 roots, 3376 comparisons; 3 std allocator roots and 13 existing machine roots excluded. No credit until targeted pass.
+
 ## Historical catalog 162 baseline
 
 | Field | Verified value |

@@ -22,6 +22,6 @@ int main(int argc,char** argv){
   auto got=full?DestroyVector(s,bias,stride,heap,reentrant,target):DestroyRange(s,stride,target);
   if(got.value!=result||got.events!=events||!equal(s,want)){std::cerr<<"base destruction mismatch "<<va<<" "<<seed<<"\n";return 1;}
  }
- if(!f.eof()||strides.size()!=224||seen.size()!=3584)return 3;
- std::cout<<"224 independent vector-element-destruction-families models, 3584 conditional native/compiled comparisons\n";
+ if(!f.eof()||strides.size()!=211||seen.size()!=3376)return 3;
+ std::cout<<"211 independent vector-element-destruction-families models, 3376 conditional native/compiled comparisons\n";
 }

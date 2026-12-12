@@ -52,7 +52,10 @@ def derive(data,rank,prior,extra,old,native):
         assert digest(struct.pack("<25I",*ws))==SKELETON
         stride=bd[base]["stride"]
         ar=deps[es[36]["target_va"]];ab=body(ar);identity(ar,ab)
-        lr=deps[es[52]["target_va"]];lv=lr["va"];lb=body(lr);new(lr)
+        lr=deps[es[52]["target_va"]];lv=lr["va"];lb=body(lr)
+        already=bool(native[lv]["machine_lift"] or native[lv]["semantic_model"])
+        assert native[lv]["defined_symbol"]=="1" and native[lv]["name"]==lr["name"]
+        if not already:new(lr)
         assert len(lb)==80 and set(e["offset"] for e in lr["edges"])=={28,40}
         adr,trait=[e["binding"] for e in lr["edges"]]
         adv=adr["target_va"];adb=exact(adv)
@@ -76,8 +79,9 @@ def derive(data,rank,prior,extra,old,native):
         assert va not in desc and lv not in desc
         rows[va]=r;rows[lv]=lr
         desc[va]=dict(common,full=True,additional_bodies=[base,*bd[base]["additional_bodies"],lv,ar["va"],ad["va"]])
-        desc[lv]=dict(common,full=False,additional_bodies=[ad["va"]])
-    assert len(desc)==224 and len(excluded)==3
+        if not already:desc[lv]=dict(common,full=False,additional_bodies=[ad["va"]])
+        else:excluded.append(dict(va=lv,name=lr["name"],body_sha256=digest(lb),reason="already_machine_modeled_dependency"))
+    assert len(desc)==211 and len(excluded)==16
     return image,desc,rows,raw,edges,slots,bindings,proof,excluded
 
 def fixture(va,d,seed,raw,edges,slots,bindings):
@@ -261,7 +265,7 @@ def generate(a):
     (a.out/"vector-element-destruction-families-evidence.json").write_text(json.dumps(report,separators=(",",":"))+"\n")
     for r in rejected[:5]:print("rejected",hex(r["va"]),r["diagnostic"])
     print(json.dumps(dict(models=len(models),native_cases=report["native_cases"],structural_rejections=len(excluded),rejected=len(rejected))))
-    assert len(models)==224 and not rejected
+    assert len(models)==211 and not rejected
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("elf","catalog","baseline","inspection","closure","fde","out"):p.add_argument("--"+k,type=pathlib.Path,required=True)
