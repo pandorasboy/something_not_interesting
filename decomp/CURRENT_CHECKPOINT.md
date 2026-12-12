@@ -1,10 +1,15 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 164 independently verified; 125-root consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 165 independently verified; trivial copy batch pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
-## Current verified baseline
+
+## Catalog 165 independently verified; trivial copy batch pending
+Catalog 165 run 48986859725, code a284ad340beab49c162a194712ab2915a3ab0b5e, artifact 16623257169 (expiry 2027-01-11 15:10:28 UTC). Actual ZIP SHA-256 378f78a83d40c0c144b5ae8de79e5599b91c2bb88e3c1e3de63bb30452d95f93, summary fb206d0fe1f60910cc6cd92b8e5678e8c1837c180d515d29bae2518f0865d31d, inventory aa55ab44d3bce3f6a6b6a0ab14c66deca423f609edec6a19337e6cc5a1d713f9; downloaded independently, CRC checked, 48,120 unique defined dynamic starts, 26,953 modeled (56.01%), 21,167 remaining; 17,202 machine, 16,981 semantic, 9,630 other named semantic, 26,964 incl non-dynamic. Regression 48986859679 passed. Catalog 164 below historical.
+Pending trivial copy: 45 exact forwarders into direct memmove loops plus ten new loop bodies, reusing 35 previously credited pointer loops; 4 unrelated targets excluded. 55 new roots/880 cases intended; actual initialized byte movement on both overlap directions and self-copy with synthetic memmove; no object construction claim. Additional inspection-only bounded direct dependencies for all 146 constructor and 97 allocate-and-copy roots, no credit. Native/compiled pass required.
+
+## Historical catalog 164 baseline
 
 | Field | Verified value |
 |---|---|
