@@ -13,8 +13,8 @@ INVENTORY_SHA="6ff76df3ebe0c952adb533690c81189598b2f45dc13a2dc3f86676e5e38017f0"
 EXISTING_SHARED={0x143d554,0x1401a8c,0x1401c80,0x143d608,0x1406230,0x14434dc,0x143e3e0}
 def roots(native):
     result={v:r["name"] for v,r in native.items() if r["defined_symbol"]=="1" and not r["machine_lift"] and not r["semantic_model"] and (r["name"].endswith("::AsyncResult(char const*)") or r["name"].endswith("::AsyncResultInternal(char const*)"))}
-    assert sum(r.endswith("::AsyncResult(char const*)") for r in result.values())==68
-    assert sum(r.endswith("::AsyncResultInternal(char const*)") for r in result.values())==67
+    assert sum(r.endswith("::AsyncResult(char const*)") for r in result.values())==70
+    assert sum(r.endswith("::AsyncResultInternal(char const*)") for r in result.values())==68
     for v in (0x14a929c,0xfcf454):result[v]=native[v]["name"]
     return result
 LIMIT=2048
