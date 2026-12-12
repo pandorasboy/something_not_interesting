@@ -21,3 +21,5 @@ Recreate the item mapping and missing list from the pinned web checkout:
     python3 asset_recovery/audit_item_audio.py --web-root /external/web-port --inventory ASSET_INVENTORY.tsv --mapping /external/ITEM_ASSET_MAPPING.tsv --missing /external/MISSING_ASSETS.tsv
 
 Use cmp with committed tables; note that the Python reproducer has been fixture-tested, while the actual full input was parsed independently in the connector. Before claiming complete runtime audio coverage, audit direct code literals, dynamically constructed paths, download/cache behavior and actual playback in a full browser client.
+
+Next input is game.zip (APK assets/game). Read `asset_recovery/AUDIO.tsv` and `asset_recovery/AUDIO_DEFERRED.md` for the closed supplied-audio scope; do not repeat completed audio validation unless new evidence changes a result. Preserve original input paths and update cumulative tables while retaining folder-specific inventories.
