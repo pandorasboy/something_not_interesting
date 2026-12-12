@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 UTC (catalog 168 independently verified; 89 targeted roots pending aggregate verification; catalog 169 running). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 UTC (catalog 169 independently verified). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -8,28 +8,21 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 
 | Field | Verified value |
 |---|---|
-| Catalog 168 code | 72527bc8c7068a61f7cd8b73d6635cfce0392dcb |
-| Run | [49014285937](https://github.com/pandorasboy/something_not_interesting/actions/runs/49014285937), success |
-| Artifact | 16634629881, expires 2027-01-11 19:41:18 UTC |
-| ZIP SHA-256 | bdb40fdee411c4dce1c14ac56abafc7a457a9ba0ce53679ae4fbd0c6d058b61d |
-| Summary SHA-256 | 7472e4f5d4226af87f17d501ebfb8b30b305d824f5e3d4518ee6dd965c280757 |
-| Inventory SHA-256 | 7f48ec673dddb233d4280624a119d63d067ae8f973431fd92906c8f997bde028 |
+| Catalog 169 code | 3c36dee34601c1336897689ae470fb546e29a89a |
+| Run | [49020991578](https://github.com/pandorasboy/something_not_interesting/actions/runs/49020991578), success |
+| Artifact | 16638481705, expires 2027-01-11 20:51:57 UTC |
+| ZIP SHA-256 | e35edf157c8f92256bc89c4b21314573bad5898aca2d311976d8d32b03c983ff |
+| Summary SHA-256 | 2c709dbfbc6ea57bc663d860e84f1e012e2d4bb25eefea84ce0513022fb77b9a |
+| Inventory SHA-256 | 6ff76df3ebe0c952adb533690c81189598b2f45dc13a2dc3f86676e5e38017f0 |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-Actual ZIP independently hashed, CRC checked, 48,120 distinct dynamic defined starts, 27,678 modeled (57.52%), 20,442 remaining; 17,202 machine, 17,706 semantic, 10,349 other named semantic, 27,689 incl non-dynamic.
+Actual ZIP independently hashed, CRC checked, 48,120 distinct dynamic defined starts, 27,767 modeled (57.70%), 20,353 remaining. 17,191 dynamic machine, 17,795 semantic, 27,778 incl non-dynamic. No pending verified batches.
 
-| Successful independent batch pending promotion | Code commit | Native/compiled run | Artifact | New roots | Cases |
-|---|---|---|---|---:|---:|
-| RootObject delete and CriticalSection auto_ptr | e820f0fbec2c5f8cc2d1d2e21bd27b1f734a52e6 | 49014618767 | 16634335486 | 2 | 32 |
-| Custom COW string copy/disposal | 8ba3eed3b3aee65a4dc1c6143b2153f777c34e45 | 49015404513 | 16634008475 | 6 | 96 |
-| Custom string allocation | 2a22f464f2a67a13264cf8ba395416f6b1db6a45 | 49018496390 | 16635646208 | 6 | 96 |
-| Surface construction | 84e61a7292e54ccba2b6c8f751b11f106e8fd250 | 49018762613 | 16634984576 | 4 | 64 |
-| String and ErrorDetails constructors | 83e4dabce60a1b73c9fd7d19d4223516b5623a6a | 49019094296 | 16635912373 | 2 | 32 |
-| AsyncResultBase and InternalPrivate construction | f89fac8d24e3f012ec5da1e6acb3d314812aced8 | 49020003109 | 16635838826 | 2 | 32 |
-| JobAsyncWait typed constructors | 6044ac812b9532fdd7d5254f3d36cce547a4ab75 | 49020512623 | 16636835979 | 67 | 1072 |
-| Total | | | | 89 | 1424 |
+## Catalog 169 independently verified (2026-12-12 UTC)
 
-All independently archive verified and disjoint from catalog 168. All targeted regressions passed. Projected 27,767/48,120 (57.70%). Catalog 169 run 49020991578 is running; 89 targeted roots not yet credited in aggregate. No new machine models, no arbitrary object lifetime claims.
+Catalog code 3c36dee34601c1336897689ae470fb546e29a89a; [run 49020991578](https://github.com/pandorasboy/something_not_interesting/actions/runs/49020991578) success; regression 49020991579 success. Artifact 16638481705 expires 2027-01-11 20:51:57 UTC; ZIP SHA-256 e35edf157c8f92256bc89c4b21314573bad5898aca2d311976d8d32b03c983ff; summary 2c709dbfbc6ea57bc663d860e84f1e012e2d4bb25eefea84ce0513022fb77b9a; inventory 6ff76df3ebe0c952adb533690c81189598b2f45dc13a2dc3f86676e5e38017f0. Independently downloaded actual archive, matched SHA and CRC; compared exact defined dynamic-start sets against catalog 168. Exactly 89 new starts, zero lost, equal to the disjoint union of seven targeted archives (1424 comparisons). 48,120 defined dynamic starts, 27,767 modeled (57.70%), 20,353 remaining; 17,795 semantic; 17,191 machine on defined dynamic starts (17,202 across catalog entries); 27,778 modeled incl non-dynamic. No pending verified batches at this checkpoint. Do not count those 89 again. Next priority typed AsyncResult construction (200-byte constructors and typed forwarding constructors), exact InternalResult allocation/adoption, then HttpResponse/FacadeInterface and JobUbiservicesCall. Retain all conditional assumptions; no unwind or arbitrary lifetime claims.
+
+## Historical checkpoint (superseded by catalog 169)
 
 ## Catalog 168 verified and combined AsyncResultBase construction (2026-12-12 UTC)
 
