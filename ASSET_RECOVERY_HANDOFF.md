@@ -74,3 +74,7 @@ Compare INTERFACE_BYTES.tsv and INTERFACE_INVENTORY.tsv with committed copies; u
 ### Batch 003 item reference join complete (supersedes pending mapping status)
 
 Full pinned Legacy v5 items.dat independently parsed through exact EOF: 273 interface/ extra references, 191 present, 82 absent; 81 distinct absent item paths. Consolidated INTERFACE.tsv has 838 rows (757 supplied + 81 absent). Exact spelling/case preserved. No CDN availability claim. Original binaries remain external. Browser UI integration, actual RtFont execution and full runtime rendering remain deferred.
+
+### Scoped interface source references
+
+Six pinned UI source files scanned for quoted exact interface/ filenames (not an exhaustive runtime scan): 18 distinct paths, 18 present, 0 absent; 0 additional unique absent paths beyond item references. Consolidated INTERFACE.tsv now 838 rows, 81 distinct absent paths. Source locations and blob IDs in INTERFACE_RUNTIME_LITERALS.tsv. Main menu font loading uses regular/big and x2 variants; HUD game_icons uses 16x16 frames; settings store_buttons uses 256x128 frame setup. These are existing code evidence, not rendered-frame verification. No browser UI parity claim. Proceed to next archive.

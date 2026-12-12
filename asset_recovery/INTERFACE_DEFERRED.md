@@ -7,3 +7,7 @@ Source pins: web 6692a8ed6bda9864f9d63d3a6d07743b5d6e94be, native dd2d6b124cd593
 - PSD composite decode only; layers not validated. Text scripts and currency table preserved as-is; Latin-1 mapping for byte inspection when UTF-8 fails, not a claim of original encoding or runtime repair. Currency table has 25 parsed records. No demonstrated consumer failure; defer until integration.
 
 Do not block the next original asset folder on missing or dynamic interface resources. No proprietary bytes or decoded textures/fonts committed.
+
+### Scoped interface source references
+
+Six pinned UI source files scanned for quoted exact interface/ filenames (not an exhaustive runtime scan): 18 distinct paths, 18 present, 0 absent; 0 additional unique absent paths beyond item references. Consolidated INTERFACE.tsv now 838 rows, 81 distinct absent paths. Source locations and blob IDs in INTERFACE_RUNTIME_LITERALS.tsv. Main menu font loading uses regular/big and x2 variants; HUD game_icons uses 16x16 frames; settings store_buttons uses 256x128 frame setup. These are existing code evidence, not rendered-frame verification. No browser UI parity claim. Proceed to next archive.

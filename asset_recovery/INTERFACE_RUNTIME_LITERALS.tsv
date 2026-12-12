@@ -1,0 +1,24 @@
+path	status	source	line	git_blob	evidence
+interface/cash_icon_overlay.rttex	present	reconstructed/src/ui/hud.cpp	562	f85138492c9c66db3c857ee5d872fe78d16dfad1	quoted literal in scoped source; reachability untested
+interface/cash_icon_overlay.rttex	present	reconstructed/src/ui/settings_menus.cpp	1195	4b2f47a6cca803b808be1ab091e848311f5f9391	quoted literal in scoped source; reachability untested
+interface/flags/game_icons.rttex	present	reconstructed/src/ui/hud.cpp	1153	f85138492c9c66db3c857ee5d872fe78d16dfad1	quoted literal in scoped source; reachability untested
+interface/font_century_gothic.rtfont	present	reconstructed/src/ui/main_menu.cpp	208	c6706b989b05e7ae5fe8ae6d49b10f9ecc268af8	quoted literal in scoped source; reachability untested
+interface/font_century_gothic_big.rtfont	present	reconstructed/src/ui/main_menu.cpp	210	c6706b989b05e7ae5fe8ae6d49b10f9ecc268af8	quoted literal in scoped source; reachability untested
+interface/font_century_gothic_bigx2.rtfont	present	reconstructed/src/ui/main_menu.cpp	210	c6706b989b05e7ae5fe8ae6d49b10f9ecc268af8	quoted literal in scoped source; reachability untested
+interface/font_century_gothicx2.rtfont	present	reconstructed/src/ui/main_menu.cpp	208	c6706b989b05e7ae5fe8ae6d49b10f9ecc268af8	quoted literal in scoped source; reachability untested
+interface/handle_horizontal.rttex	present	reconstructed/src/ui/hud.cpp	783	f85138492c9c66db3c857ee5d872fe78d16dfad1	quoted literal in scoped source; reachability untested
+interface/handle_horizontal.rttex	present	reconstructed/src/ui/inventory_menu.cpp	1232	a3a91ab7c8568b84f0176536832f1fbde4793692	quoted literal in scoped source; reachability untested
+interface/large/chat_button.rttex	present	reconstructed/src/ui/hud.cpp	835	f85138492c9c66db3c857ee5d872fe78d16dfad1	quoted literal in scoped source; reachability untested
+interface/large/friend_button.rttex	present	reconstructed/src/ui/hud.cpp	845	f85138492c9c66db3c857ee5d872fe78d16dfad1	quoted literal in scoped source; reachability untested
+interface/large/game_title.rttex	present	reconstructed/src/ui/main_menu.cpp	113	c6706b989b05e7ae5fe8ae6d49b10f9ecc268af8	quoted literal in scoped source; reachability untested
+interface/large/generic_menu.rttex	present	reconstructed/src/ui/settings_menus.cpp	222	4b2f47a6cca803b808be1ab091e848311f5f9391	quoted literal in scoped source; reachability untested
+interface/large/menu_button.rttex	present	reconstructed/src/ui/hud.cpp	822	f85138492c9c66db3c857ee5d872fe78d16dfad1	quoted literal in scoped source; reachability untested
+interface/large/network.rttex	present	reconstructed/src/ui/hud.cpp	1046	f85138492c9c66db3c857ee5d872fe78d16dfad1	quoted literal in scoped source; reachability untested
+interface/large/skin_selected_marker.rttex	present	reconstructed/src/ui/settings_menus.cpp	602	4b2f47a6cca803b808be1ab091e848311f5f9391	quoted literal in scoped source; reachability untested
+interface/large/store_buttons.rttex	present	reconstructed/src/ui/settings_menus.cpp	1159	4b2f47a6cca803b808be1ab091e848311f5f9391	quoted literal in scoped source; reachability untested
+interface/large/store_buttons.rttex	present	reconstructed/src/ui/settings_menus.cpp	1160	4b2f47a6cca803b808be1ab091e848311f5f9391	quoted literal in scoped source; reachability untested
+interface/scroll_bar_caps.rttex	present	reconstructed/src/ui/hud.cpp	248	f85138492c9c66db3c857ee5d872fe78d16dfad1	quoted literal in scoped source; reachability untested
+interface/slider_button.rttex	present	reconstructed/src/ui/settings_menus.cpp	751	4b2f47a6cca803b808be1ab091e848311f5f9391	quoted literal in scoped source; reachability untested
+interface/slider_button.rttex	present	reconstructed/src/ui/settings_menus.cpp	863	4b2f47a6cca803b808be1ab091e848311f5f9391	quoted literal in scoped source; reachability untested
+interface/slider_button.rttex	present	reconstructed/src/ui/settings_menus.cpp	869	4b2f47a6cca803b808be1ab091e848311f5f9391	quoted literal in scoped source; reachability untested
+interface/token_icon_overlay.rttex	present	reconstructed/src/ui/settings_menus.cpp	1195	4b2f47a6cca803b808be1ab091e848311f5f9391	quoted literal in scoped source; reachability untested

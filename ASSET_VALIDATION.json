@@ -263,7 +263,7 @@
     "byte_metadata_transfer": "SHA-256 verified",
     "font_decoder_status": "independent parser; web RtFont loader source reviewed, not executed",
     "psd_scope": "Pillow composite only",
-    "item_mapping_status": "complete for exact interface/ extra fields in pinned database; dynamic paths not covered",
+    "item_mapping_status": "complete for exact interface/ extra fields in pinned database; scoped literal scan, dynamic paths not covered",
     "items_dat_blob": "a26cfb1831aabfc021fc54422c9f6882af299eba",
     "items_dat_records": 16116,
     "items_dat_exact_eof": true,
@@ -274,6 +274,19 @@
     "item_extra_distinct_present": 170,
     "missing_item_paths": 81,
     "consolidated_rows": 838,
-    "consolidated_interface_git_blob": "54dd202f1c114da074d4230ffffb765dd3b9ae28"
+    "consolidated_interface_git_blob": "a72bf1ab284c5b6c47a5c6fd153c30ede864199c",
+    "scoped_literal_paths": 18,
+    "scoped_literal_present": 18,
+    "scoped_literal_absent": 0,
+    "missing_runtime_only_paths": 0,
+    "unique_missing_paths": 81,
+    "source_scope": [
+      "reconstructed/src/ui/main_menu.cpp",
+      "reconstructed/src/ui/hud.cpp",
+      "reconstructed/src/ui/dialog_menu.cpp",
+      "reconstructed/src/ui/inventory_menu.cpp",
+      "reconstructed/src/ui/settings_menus.cpp",
+      "reconstructed/src/ui/game_menu.cpp"
+    ]
   }
 }
