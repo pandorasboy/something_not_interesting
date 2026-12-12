@@ -44,3 +44,16 @@ The audit and two synthetic test methods ran locally, including actual all-718 t
 Pinned web-port RTTEX and inflate sources plus three headers were reconstructed locally from connector text and checked against all five Git blob SHA-1s before compiling with C++20 GCC 14.2. All 718 supplied textures decoded successfully, matching independent Python zlib RGBA SHA-256 and stored/logical dimensions exactly. No decoder modification indicated. This is native execution of the actual web decoder sources, not Emscripten, GPU upload, browser rendering or gameplay testing.
 
     python3 asset_recovery/verify_web_rttex.py /external/game.zip --web-root /external/web-port --report /external/game-decoder.json
+
+### Batch 002 inventory completion (supersedes earlier transfer-limited checkpoint)
+
+The entire original-generated game byte table was transferred and its SHA-256 matched 26bbd4cbc2e43396c8a59aa43e525d11bbd8a40283332cdff72b98c37ebcd367. The prior 549-row audio manifest also matched its pinned digest. Full cumulative ASSET_INVENTORY.tsv now contains 1,268 original files (94,251,182 bytes), SHA-256 f4be9e575159f0fabe22fdc1eadbb4a0a5b7aa19526617cc1dda2aefcde04eb9. Consolidated asset_recovery/GAME.tsv now has 897 rows (719 supplied, 178 absent references), SHA-256 5e31f83caa963f6108fdd809969ed61524b33b80c9059a40e5d8d05d9bdcd746; includes exact sizes, original hashes, CRCs, logical/stored dimensions, channels, mip count, RGBA SHA-256, and primary/extra item IDs where applicable. The previous path-only index and audio-only inventory are preserved as reproducible input snapshots. No proprietary binaries committed.
+
+Native evidence review: avatar_pose.hpp and avatar_properties.hpp model observed pose/property fields rather than a whole renderer; font_particle.hpp and particle_emission.hpp are bounded models, not texture resource catalogs. Do not infer frame metadata from them. Actual browser/GPU and full animation parity remain open; absence of 178 referenced resources is not a blocker for supplied texture decoding.
+
+Use these preserved inputs to reproduce the completed cumulative join (earlier command used the now-superseded path index and audio-only root manifest):
+
+    python3 asset_recovery/audit_game.py /external/game.zip --out /external/game-audit
+    python3 asset_recovery/merge_game_metadata.py --bytes /external/game-audit/GAME.tsv --index asset_recovery/GAME_PATH_REFERENCES.tsv --audio asset_recovery/AUDIO_BATCH_001_INVENTORY.tsv --out /external/game-merged
+
+Compare generated GAME.tsv and ASSET_INVENTORY.tsv byte-for-byte against committed outputs. The merge helper's synthetic fixture passed, including rejection of dimension mismatches; full join was independently run in the connector with exact input digest verification.
