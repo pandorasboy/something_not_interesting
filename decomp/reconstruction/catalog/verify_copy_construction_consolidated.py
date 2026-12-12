@@ -120,4 +120,9 @@ def verify(data,text,symbols,inputs,inspection,closure,fde,names,base,machine_ro
             if mod is ai:expected.update(inequality=3648,iterator_base=7296)
             assert stats==expected
     assert len(out)==384 and sum(r["native_cases"] for r in out.values())==6144
+    from verify_job_async_consolidated import verify as verify_jobs
+    jobs=verify_jobs(data,text,symbols,inputs,rank,native,helpers,names,base,machine_rows,{**existing,**out})
+    assert not set(out)&set(jobs)
+    out.update(jobs)
+    assert len(out)==653 and sum(r["native_cases"] for r in out.values())==10448
     return out
