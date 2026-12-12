@@ -35,9 +35,13 @@ All successful targeted artifacts SHA/CRC independently checked, all 639 roots u
 - Next: 112 custom vector destructors (100-byte root) can now use exact base destructor closure; original _Destroy per-element loops/traits need concrete type-specific destructor evidence or an explicitly conditional boundary, not presumed lifetime semantics. Prior 3 std::allocator vector allocation, 3 deallocation, 3 base destructors form separate closure; 34 simple std::vector null-guarded delete tails (78aacfb04c4ab7818b32dbecd480f732b1a998eb91178656723fffd427c780bf) use exact original delete/free wrapper. 97 allocate-and-copy roots require original allocator and type-specific uninitialized copy; 149 AsyncResult D1/D2 (not deleting; conditional delete flag zero), 29 EntityComponent D0 and 15 Background_Customizable D0 remain promising. Prefer machine lifting of concrete indirect call targets with existing receiver proof where possible. No unrelated QoL changes.
 
 
+### Consolidation run 163
+- Code commit `cf62cfe99b630c8b8f057026c62275d041a4b118`; whole-catalog run [48976904042](https://github.com/pandorasboy/something_not_interesting/actions/runs/48976904042) in progress at handoff. Consolidated semantic regression [48976904074](https://github.com/pandorasboy/something_not_interesting/actions/runs/48976904074) completed successfully. Catalog 162 remains the independently verified consolidated baseline until run 163 succeeds and its inventory is independently checked. The 639 new targeted roots and 10,224 comparisons have already passed separately; projected totals are not yet a verified catalog result.
+- Next resume: inspect run 163, independently check archive SHA/CRC, summary/inventory and distinct-start counts; then prioritize concrete custom vector element destruction/34 simple delete tails and named game destructors. Preserve all conditional boundary limitations.
+
 ## Historical catalog 160 baseline and consolidated replay
 
-Catalog 159 and 160 succeeded and ZIP hashes/CRCs and inventory counts were independently checked. Catalog 160 is the last fully verified catalog: 48,120 distinct dynamic defined starts; 25,463 modeled (52.92%), 22,657 remaining; 17,202 machine, 15,491 semantic, 8,819 other named semantic models, 34,998 compiled native machine-oracle cases. 25,474 unique modeled entries including non-dynamic.
+Catalog 159 and 160 succeeded and ZIP hashes/CRCs and inventory counts were independently checked. At that historical checkpoint, catalog 160 was the last fully verified catalog: 48,120 distinct dynamic defined starts; 25,463 modeled (52.92%), 22,657 remaining; 17,202 machine, 15,491 semantic, 8,819 other named semantic models, 34,998 compiled native machine-oracle cases. 25,474 unique modeled entries including non-dynamic.
 
 | Catalog | Run | Artifact | ZIP SHA-256 | Summary SHA-256 | Inventory SHA-256 |
 |---|---|---|---|---|---|
