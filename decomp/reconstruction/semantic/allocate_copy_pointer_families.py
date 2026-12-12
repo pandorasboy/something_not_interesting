@@ -9,6 +9,7 @@ import allocation_extension_families as ae
 import allocation_growth_families as ag
 import trivial_copy_forwarders as tc
 from trivial_copy_forwarders import CATALOG,current_catalog
+from vector_capacity_families import asm
 GROUP="aa3171e65b9735ee16d60cf495a7e04f7231c8a6eda33bb002d77fb527572cf8"
 SOURCE=0x800100
 def load160(path):
