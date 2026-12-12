@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 144 verified; catalog 145 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 145 verified; catalog 146 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,28 +8,47 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `db9eee55ddc9ffe23516ae6b820c0b40b047a8c9` |
-| Catalog run | [48855096802](https://github.com/pandorasboy/something_not_interesting/actions/runs/48855096802), workflow run #144 |
-| Semantic regression | [48855096815](https://github.com/pandorasboy/something_not_interesting/actions/runs/48855096815), passed |
-| Catalog artifact | `16561875958`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `b7eb31c98f56147e65cc3c27e5ee2f6e904100ab81205ef4ab0a9f5e2cef12d2` (independently rehashed and CRC checked) |
-| Catalog artifact expiry | 2027-01-10 19:24:12 UTC |
+| Verified catalog/code commit | `f88dc95ce462b04ef49a346c341748339fe68a79` |
+| Catalog run | [48931058399](https://github.com/pandorasboy/something_not_interesting/actions/runs/48931058399), workflow run #145 |
+| Semantic regression | [48931058544](https://github.com/pandorasboy/something_not_interesting/actions/runs/48931058544), passed |
+| Catalog artifact | `16598796746`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `5cfe780b1fdd60e7987e5610743bca35f62c7a30e3d1d55f53a487da165e1ab3` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-11 04:44:57 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 145 run 48931058399, integration `f88dc95ce462b04ef49a346c341748339fe68a79` (two further independently verified semantic roots, four extended domains). Regression 48931058544 passed. |
+| Pending integration or verification | Catalog 146 run 48932347567, integration `cf7fcfa604ff1b0ce9270ed9fc1938eb9f3829d8` (144 independently verified machine roots, two semantic roots). Regression 48932347615 passed. |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,686 (49.22%) |
-| Remaining defined dynamic starts | 24,434 |
+| Modeled defined dynamic starts | 23,688 (49.23%) |
+| Remaining defined dynamic starts | 24,432 |
 | Machine models (including terminal) | 17,058 (17,039 nonterminal, 19 terminal) |
-| Semantic models | 13,858 |
-| Other/non-library named semantic models | 7,772 |
+| Semantic models | 13,860 |
+| Other/non-library named semantic models | 7,774 |
 | Compiled native machine-oracle cases | 34,710 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 1,942 / 1,780 / 162 |
 
-The catalog contains 57,572 native text entries and 23,697 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,699 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+
+### Catalog 145 and inherited disposal / particle math follow-up
+
+Catalog 145 run [48931058399](https://github.com/pandorasboy/something_not_interesting/actions/runs/48931058399) at f88dc95ce462b04ef49a346c341748339fe68a79 and regression 48931058544 passed. Artifact 16598796746, ZIP SHA-256 `5cfe780b1fdd60e7987e5610743bca35f62c7a30e3d1d55f53a487da165e1ab3`, expiry 2027-01-11 04:44:57 UTC. Independently downloaded, rehashed, CRC checked, counted 48,120 distinct defined dynamic starts and 23,688 modeled (49.23%), 24,432 remaining. 17,058 machine (17,039 returning, 19 terminal), 13,860 semantic, 7,774 other named semantic, 34,710 compiled machine cases, 219 immutable-data-backed machine models, 23,699 unique modeled text entries. Two conditional RNG models, 64 cases; three conditional growth models, 192 total replay cases. Supersedes catalog 144.
+
+| Independent batch | Code commit | Native/compiled run | Regression | Artifact | New roots / comparisons |
+|---|---|---|---|---|---|
+| Exact embedded shared-pointer disposal tails | da233e04e3fb28acb41bbb68adfa24b72a5856fe | 48932053274 | 48932053406 | 16597883914 | 144 machine / 288 |
+| HSV and two-point angle arithmetic | 2e8eece71452b03e83a5553e1952905e793532bd | 48931795485 | 48931795464 | 16597878413 | 2 semantic / 64 |
+
+Both independent batches passed native and compiled replay; particle math matrix closure 48931795489, remaining renderer vectors 48931795401, renderer virtual 48931795444 also passed. Downloaded archives independently rehashed and CRC checked. All 146 distinct new roots are defined and unmodeled in verified catalog 145 (checked against its actual inventory); no closure-only or overlapping credit.
+
+- Embedded disposal: `decomp/reconstruction/bulk/embedded_dispose.py`, workflow `.github/workflows/reconstruction-bulk-embedded-dispose.yml`. 203 considered; 144 structurally eligible and accepted, 59 rejected structurally (19 no exact target extent, 14 no exact short extent, 26 target not register-only return), zero native rejects. All accepted roots exact 12-byte body `f8410c08 f9400101 d61f0020`; x0+16 embedded object vptr load with writeback to x0, separate x8 vptr and x1 target registers, tail BR x1. Exact template control-table slot, concrete object first primary vtable slot relocation, single-inheritance RTTI chain to `_ZTI9AvROState` and exact existing 4-byte RET destructor at 0x1038564. Independently emitted primary base table absent; concrete slot and exact inherited RTTI/name evidence required, guard against conflicting base slot if present. 145 closure functions, one existing dependency not counted. Two image biases per root; synthetic initialized embedded vptr, 16 read bytes, no writes, four instruction trace, full registers/vectors/flags/read-write and compiled return comparison. No general object lifetime/destructor/terminal release, arbitrary dispatch, allocator, or runtime equivalence claim.
+- Earlier disposal attempts are retained: 2cf3804bedbd6402938939b0739acb98360d894d run 48931480253 artifact 16598167438 ZIP `4c2c7660c50c3e63bb8a1606074796d7726a008579e104b97982e7bab77565b3` (189 candidate patterns failed same-register assumption, 14 no exact short extent; zero roots). 7ae19faa1a5e875b72e2ae41b75548c8b3c8f89d run 48931655531 artifact 16598466134 ZIP `d70a9d237092948ca8e5eb17471d2f71f8bdfba443171f56e54a1d16eb5aaba2` fixed separate register flow, rejected inherited identity for 144 candidates, 59 other structural rejects; zero roots. eaa789db1ab1a995d2c6c64377863c031ec3789b run 48931886953 artifact 16598453018 ZIP `830ab0d864dfcec47e819c4b15e1124a429f0a7fe41ce8bef0edb8f6f9daf820` added RTTI proof but required nonexistent separate primary base vtable; zero roots. Final attempt establishes exact inherited dependency from actual concrete slot relocations and base typeinfo rather than weakening target proof. No prior attempts counted.
+- Final disposal ZIP `bc4cba0faca5b2c64b2735bddf017564462f1ff6dd34319170789445794b219d`, expires 2027-01-11 04:41:18 UTC. Coverage `38f0e997e054fc99a745220a682d13f890fa1bfe9100077ea44cb3bf9497cc48`, manifest `6365bb76df04f96b47c16040fe31155dd676305078310c9d8ef471cd06fb02d8`, closure `b3b7c16ee580805a35463f9509d8b805125ee384cef68e45ec1fee5feb14b014`, oracle `97ca80cbf828bcdd0ced6833883bc0f711f47f272988e6d83d181af4587bf10c`, evidence `d4aa300beb5ccebaa7a3977f187f96ed15076a69aeff9ded875c5f6829138776`, fixtures `590763cc71c2dd1863072d11f66080113e5d7c88b6b54734313fe2d4c074d873`, compiled verdict `9935a90cbda8c5b2e5b021d567ac40a72b7e6cc63925fa0d71a9d5068750a27a`, structural rejection `6c2be7410e768153c260afe68f7dccfbb30f5295dc5e8f84a6e638d9d1d3e000`. Native rejection empty JSON `37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570`. Source catalog 144 artifact 16561875958, native-functions.tsv SHA `56acd68939cb384832e6f57f4691d3f0ec66f69d4eb010be266591ae5218f831`, summary SHA `6c63e72e53e88c4a8682487b7c58530d14acd0bc38cf6072f464cf78873b2efb`.
+- Particle math: `decomp/reconstruction/semantic/particle_math.py`, `include/gt403/particle_math.hpp`, `tests/particle_math_native.cpp`, `.github/workflows/reconstruction-particle-math.yml`. 0xd6fd38 HSVToRGB (276 bytes SHA `b4a7b81af0c518bd6c38d681c4d9e25245f0516d06ee943c1f57f6d32ab2e2da`), finite hue 0..720, saturation/value 0..1, exact binary32 and RGB destinations; 32 cases including all 5 jump-table arms, sixth default and grayscale. Table 0x17fe180 SHA `8d6db318183108eadce69a087304d484952e1eb05cda439fe07a542d780939f9`, 23 table cases, 9 non-table cases, no import. 0xa563f4 AngleBetweenPointsInDegrees (60 bytes SHA `55b8904ca2f013872b2289363061eac7b65efaf3103d234d1c426156e6856802`), 32 finite cases: both original coordinate-difference argument bits checked in Q0/Q1 for exact atan2f PLT 0x988990, call 0xa5640c, JUMP_SLOT decimal 31365272; explicit synthetic return, original degree scaling. Scoped matrix closure boundary checks exact root/body/site/relocation/arguments, no real libm implementation equivalence. Two original root word sequences checked against inspection 16552270995. ZIP `c24cbc3798eb53a448176a10cebb806d3ab9f35e09322f397eff23c42db34043`, expires 2027-01-11 04:38:19 UTC; evidence `c450a268fb79d3174e2546b87e83cb43b4b81665de71afa4650e135603ec695f`, fixtures `1fa482582d36063362f39f692096be2b46163a203f3dc39edfa286f5a99109f3`, verdict `d15dff4e88e930e1e5cd8e0883c2b1ef9842f3c5f03e80a3a963cdf908c84443`.
+- Consolidation cf7fcfa604ff1b0ce9270ed9fc1938eb9f3829d8: catalog 146 run [48932347567](https://github.com/pandorasboy/something_not_interesting/actions/runs/48932347567) in progress at last observation, regression 48932347615 passed. `catalog/verify_embedded_dispose.py` independently re-derives candidates and exact closure from pinned original ELF and catalog 144 inventory, compares full fixtures/evidence, verifies rejection partition, checks no prior root credit. Existing semantic verifier extended to math roots and scoped atan2f. Projected **23,834 / 48,120 (49.53%)**, 24,286 remaining, 17,202 machine, 13,862 semantic, 34,998 machine-oracle comparisons. Keep 145 official until aggregate success and independently verified artifact/inventory.
+
+Next actionable work: check 146 first and verify exact ZIP/hash/CRC/inventory if successful, diagnose exact failing assertion or test if not. Do not rerun disposal attempts without a material new proof. For remaining 59 structural rejects, inspect exact target extents and bounded nontrivial destructor effects; no terminal/free credit from this batch. Continue next independent short-indirect family from current inventory (seven LoadFromFile wrappers 0xa63d48..0xa63e68, seven EndClothingParticles tails, four renderer Update tails) with concrete receiver/child binding proof. For named semantics, RandomRange(int,int) 0xa57440 (inspection 16528240258, equal bounds skip rand), or legacy active pet launch (see prior handoff) remain unmodeled candidates. Preserve all rejection diagnostics. No QoL changes.
 
 ### Catalog 144 and particle growth / random shrink follow-up
 
