@@ -133,12 +133,15 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
         # Only the original rand call in RandomRangeFloat, either directly
         # or from the exact ParticleV2::UpdateRandomShrinkType body.
         roots={0xa57478:"20f9a0a37cb254d47befc83506cce96cd4d68cce007a28bd54d0d3249b005a6f",
-               0xfbc5b0:"1ab124fbbb7ebd6f74e8a26e165e301383806d9e4bd7ce42318894239c40df49"}
+               0xfbc5b0:"1ab124fbbb7ebd6f74e8a26e165e301383806d9e4bd7ce42318894239c40df49",
+               0xa57440:"601140c4f353463c162d63a5e898de586a1ffe671a50f1f715f0b3094677ce53"}
         assert va in roots and hashlib.sha256(raw).hexdigest()==roots[va]
-        rng_owner=raw if va==0xa57478 else closure[0xa57478]
-        assert len(rng_owner)==64 and hashlib.sha256(rng_owner).hexdigest()==roots[0xa57478]
-        word,=struct.unpack_from("<I",rng_owner,0x14)
-        assert word&0xfc000000==0x94000000 and 0xa5748c+4*lift.sign_value(word&0x3ffffff,26)==0x970260
+        rng_owner_va=0xa57440 if va==0xa57440 else 0xa57478
+        rng_site=0xa57458 if va==0xa57440 else 0xa5748c
+        rng_owner=raw if va==rng_owner_va else closure[rng_owner_va]
+        assert len(rng_owner)==(56 if va==0xa57440 else 64) and hashlib.sha256(rng_owner).hexdigest()==roots[rng_owner_va]
+        word,=struct.unpack_from("<I",rng_owner,rng_site-rng_owner_va)
+        assert word&0xfc000000==0x94000000 and rng_site+4*lift.sign_value(word&0x3ffffff,26)==0x970260
         assert rng_record["kind"]=="import_plt" and rng_record["symbol"]=="rand" and rng_record["branch_va"]==0x970260
         assert rng_record["target_va"]==0 and rng_record["slot_va"]==0x1ddd500
         assert 0<=rng_response<=0x7fffffff
@@ -185,12 +188,12 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     def step(uc,at,size,_):
         if rng_boundary is not None and at-bias==rng_ep:
             if not (size==4 and not rng_events and
-                    uc.reg_read(ac.UC_ARM64_REG_LR)==bias+0xa57490 and
+                    uc.reg_read(ac.UC_ARM64_REG_LR)==bias+rng_site+4 and
                     uc.reg_read(ac.UC_ARM64_REG_X16)==bias+rng_record["slot_va"] and
                     uc.reg_read(ac.UC_ARM64_REG_X17)==at and
                     trace[-4:]==list(range(0x970260,0x970270,4))):
                 bad.append(("rng_boundary_mismatch",at));uc.emu_stop();return
-            rng_events.append(dict(owner=0xa57478,site=0xa5748c,plt=0x970260,
+            rng_events.append(dict(owner=rng_owner_va,site=rng_site,plt=0x970260,
                 synthetic_return=rng_ep,symbol="rand",response=rng_response))
             # No RNG state or libc execution is claimed.
             uc.reg_write(ac.UC_ARM64_REG_X0,rng_response)
