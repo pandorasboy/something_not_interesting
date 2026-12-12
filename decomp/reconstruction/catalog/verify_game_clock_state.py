@@ -54,6 +54,10 @@ import particle_constructor as pctor
 import particle_vector_copy as pvc
 import particle_settings_copy as psc
 import particle_emission_array as pea
+import particle_emission_203 as pe203
+import particle_vector_growth as pvg
+import particle_emitter_growth as peg
+import particle_random_shrink as prs
 
 PINS={
  "particle-vector-copy":(pvc,"ParticleVectorCopyModel::",2,
@@ -658,3 +662,123 @@ def verify_emission_array(data,text,symbols,batch,names,base,machine_rows,existi
         "five_additional_positive_count_emission_types_7_63_143_39_47",
         "initialized_constructor_backed_128_byte_owned_arrays_no_duplicate_root_credit"})
     return 160
+
+# Separate evidence domains: existing roots are extended, never counted again.
+PARTICLE_BATCHES={
+    "particle-emission-203":(pe203,"ParticleEmission203Model::",1,192,
+        "336c675857f80c9fb9c710cfc5b109f2bcaca93772ab8b7d2ccfa4f659a94796",
+        "3120575cb93f8bdd68d6dd0a27babef6a4f6d215e897c07f8dd66fe1dd4f3b7c",
+        "7af8ae07887a1dd194126f2ddeec2403ee934b75a9ef60341607256b1fd069b3",
+        "1 type 203 emission domain extension, 32 native/compiled comparisons, zero new root credit"),
+    "particle-vector-growth":(pvg,"ParticleVectorGrowthModel::",2,32,
+        "292f3feb839e7809a07601bec1c3ce09da36a998d9f7bbef5a758383e9f2442f",
+        "4e13f333f10b5471669230adeeadc93d996590093e94e8a2997b340fb861d801",
+        "77135b44562fe18ee4e17e2105c8cae3d270bd98501790394b64ee0dd2c36161",
+        "2 vector growth domain extensions, 64 native/compiled comparisons, zero new root credit"),
+    "particle-emitter-growth":(peg,"ParticleEmitterGrowthModel::",1,32,
+        "d65b43467da2036ec07def758fa071dba6e852d826a54737af328203100557a4",
+        "3e3dc79e188e357d01065eb141c311f1628f070520faf6512def52c4971f7fe2",
+        "e8ea2ecf27a2777df5b0bab973631bf59372202191134edf40790cfadebadf7f",
+        "1 emitter assignment growth domain extension, 32 native/compiled comparisons, zero new root credit"),
+    "particle-random-shrink":(prs,"ParticleRandomShrinkModel::",2,None,
+        "282f956a014e3e4ccd6af89f8f03b4f3f6669963be62a001bfe551b9224a1185",
+        "93a908ba544e0beb6d3f12c101eef0552e2cd9fcbec0177546a96378fe3d8d1b",
+        "dac1ce657d5ce20517b7191022f0ebce27f872d81375194790626d9dbf744a04",
+        "2 independent particle-random-shrink models, 64 conditional native/compiled comparisons"),
+}
+
+def verify_particle_batch(data,text,symbols,batch,names,base,machine_rows,existing,kind):
+    mod,prefix,count,prior_cases,eh,fh,ch,verdict=PARTICLE_BATCHES[kind]
+    report=json.loads(pinned(batch/(kind+"-evidence.json"),eh))
+    assert report["elf_sha256"]==mc.lift.SHA and report["source_catalog_artifact"]==mod.CATALOG
+    assert report["inspection_artifact"]==mod.INSPECTION
+    if prior_cases is not None:
+        assert report["coverage_credit"]==0 and report["previous_artifact"]==mod.PREVIOUS
+    if kind=="particle-emission-203":assert report["constructor_artifact"]==mod.CONSTRUCTOR
+    if kind=="particle-emitter-growth":assert report["growth_artifact"]==mod.GROWTH_EVIDENCE
+    assert not report["rejected"] and report["native_cases"]==count*mod.CASES==count*32
+    evidence={r["va"]:r for r in report["models"]}
+    assert len(evidence)==len(report["models"])==count and set(evidence)==set(mod.ROOTS)
+    assert pinned(batch/"compiled-native-result.txt",ch).decode().strip()==verdict
+    lines=pinned(batch/(kind+"-fixtures.txt"),fh).decode().splitlines()
+    assert lines[0]==f"gt403-{kind}-v1" and len(lines)==1+count*32
+    fixtures={}
+    for line in lines[1:]:
+        vals=[int(x,16) for x in line.split()];va,seed=vals[:2]
+        assert va in evidence and 0<=seed<32 and (va,seed) not in fixtures
+        fixtures[va,seed]=vals
+    image=mc.Image(data);assert not image.textrel
+    binding=gs.global_binding(image);assert binding==report["global_binding"]
+    mc.IMAGE_SYMBOLS=(text,symbols);mc.STUBS=mc.df.exact_stubs(image,symbols)
+    starts=sorted(symbols);mc.NEXT_START=dict(zip(starts,starts[1:]))
+    allowed={"particle-emission-203":set(),"particle-vector-growth":{"malloc","free"},
+             "particle-emitter-growth":{"malloc","free","memcpy"},"particle-random-shrink":{"rand"}}[kind]
+    result={}
+    for va,r in evidence.items():
+        a=va+base;name,op=mod.ROOTS[va];size=r["size"]
+        assert a not in machine_rows and names[a]==r["name"] and r["native_cases"]==32
+        assert r["model"]==prefix+name and {n for n,_ in symbols[va]}=={size}
+        assert text[3]<=va<va+size<=text[3]+text[5] and va+size<=mc.NEXT_START.get(va,va+size)
+        if prior_cases is None:assert a not in existing
+        else:
+            assert a in existing and existing[a]["native_cases"]==prior_cases
+            expected_prefix={"particle-emission-203":"ParticleEmissionModel::",
+                             "particle-vector-growth":"ParticleVectorModel::",
+                             "particle-emitter-growth":"ParticleSettingsCopyModel::"}[kind]
+            assert existing[a]["model"].startswith(expected_prefix)
+        raw=image.file_bytes(va,size)
+        assert hashlib.sha256(raw).hexdigest()==r["body_sha256"]
+        assert [f"{w:08x}" for w, in struct.iter_unpack("<I",raw)]==r["words"]
+        assert len(r["case_evidence"])==32
+        objects=set();callbacks=set();uses_immutable=False;uses_app=False
+        for seed,e in enumerate(r["case_evidence"]):
+            vals,actual=mod.fixture(image,va,raw,op,seed,binding)
+            assert vals==fixtures[va,seed] and e["seed"]==seed
+            assert json.loads(json.dumps(actual))==e,(hex(va),seed,"particle batch replay")
+            uses_immutable|=bool(e["immutable"])
+            uses_app|=e["bias"]+gs.GOT in e["reads"]
+            if e["tls"]:objects.add("synthetic_TPIDR_EL0_guard_0x28")
+            imports={}
+            for bind in e["bindings"]:
+                if bind["kind"]=="defined_plt":objects.add("defined_PLT:"+bind["symbol"])
+                else:
+                    assert bind["kind"]=="import_plt" and bind["symbol"] in allowed
+                    imports[bind["branch_va"]]=bind["symbol"]
+                    callbacks.add("synthetic_import:"+bind["symbol"])
+            events=e.get("rng_import_events",e.get("heap_import_events",[]))
+            assert {ev["plt"]:ev["symbol"] for ev in events}==imports
+            assert all(ev["site"] in e["trace"] and ev["plt"] in e["trace"] and ev["synthetic_return"] in e["trace"] for ev in events)
+            if kind=="particle-emission-203":
+                assert vals[2]==203 and e["switches"]==1+seed%3 and len(e["selected"])==e["switches"]
+                assert e["trace"].count(0xf81318)==1
+            elif kind=="particle-vector-growth":
+                _,_,_,n,sz,cap,old,fresh,*_=vals
+                assert 0<=n<=cap<sz<=4
+                assert [ev["symbol"] for ev in events]==(["malloc","free"] if old else ["malloc"])
+                assert events[0]["argument"]==16*sz and events[0]["response"]==fresh
+                if old:assert events[1]["argument"]==old
+            elif kind=="particle-emitter-growth":
+                sizes=vals[5:7];caps=vals[7:9]
+                assert any(s>c for s,c in zip(sizes,caps))
+                assert events[0]["symbol"]=="memcpy" and events[0]["memory_size"]==85
+                assert [ev["argument"] for ev in events if ev["symbol"]=="malloc"]==[16*s for s,c in zip(sizes,caps) if s>c]
+            else:
+                assert len(events)==int(e["active"]) and (op!=0 or e["active"])
+                assert all(ev["owner"]==0xa57478 and ev["site"]==0xa5748c and ev["plt"]==0x970260 and 0<=ev["response"]<=0x7fffffff for ev in events)
+        if prior_cases is not None:
+            old=existing[a];old["native_cases"]+=32
+            if kind=="particle-emission-203":
+                objects.update(("positive_count_emission_type_203_first_and_subsequent","initialized_constructor_backed_128_byte_owned_arrays_no_duplicate_root_credit"))
+            else:
+                objects.update(("bounded_disjoint_vector_growth","ordered_nonterminal_retain_release_and_optional_old_storage_free"))
+                old["callbacks"]=sorted(set(old.get("callbacks",[]))|callbacks)
+                old["conditional_allocator"]=True;old["conditional_growth"]=True
+                old["game_state_local_closure"]=False
+            old["conditional_objects"]=sorted(set(old["conditional_objects"])|objects)
+        else:
+            objects.add("explicit_rand_response_no_rng_state")
+            result[a]=dict(model=r["model"],native_cases=32,game_state_local_closure=False,
+                conditional_global=uses_app,conditional_objects=sorted(objects),game_state_immutable=uses_immutable,
+                guarded_fp_semantic=True,fp_domain="bounded finite binary32 inputs; FPCR 0; explicit synthetic rand response",
+                callbacks=sorted(callbacks),conditional_rng=True)
+    return result
