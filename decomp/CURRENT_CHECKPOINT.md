@@ -15,6 +15,9 @@ Pending: 112 custom vector destruction roots and 112 distinct _Destroy loop root
 
 - Revised vector workflow 48980080142 failed before replay on an already-modeled loop assertion; regression 48980080206 passed. Actual catalog 163 confirms 13 of 112 loop dependencies already have bulk_closed_local_binding machine credit; 99 loop roots remain unmodeled, plus all 112 outer custom destructor roots. Reuse 13 existing roots as closure, keep explicit exclusion rows, do not credit them. New intended cohort 211 roots, 3376 comparisons; 3 std allocator roots and 13 existing machine roots excluded. No credit until targeted pass.
 
+
+- New independent background/vector deletion batch: 34 simple std::vector null-guarded free tails, exact original Background_Customizable, Background and LoopingSound D1/D2, 15 deleting wrapper candidates with concrete primary vtable and zero-offset RTTI proof. Explicit null texture/audio slots, exact COW sentinel strings, null or nonterminal shared control count, empty logical vector ranges with optional disjoint allocated storage. Original destructor/allocator-delete closure; synthetic free only. No credit until targeted native/compiled pass; retain any structural exclusions.
+
 ## Historical catalog 162 baseline
 
 | Field | Verified value |
