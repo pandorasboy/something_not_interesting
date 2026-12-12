@@ -36,7 +36,9 @@ def derive(data,rank,native,old,prior_a,prior_b,inspection):
         assert {m["va"] for m in prior["models"]}==set(desc)
         for m in prior["models"]:
             v=m["va"];assert canon(desc[v])==m["descriptor"] and digest(raw[v])==m["body_sha256"] and m["native_cases"]==16
-            assert m["words"]==[f"{w:08x}" for w, in struct.iter_unpack("<I",raw[v])]
+            # Older avatar evidence pins the entire body digest and size, not a separate word array.
+            assert m["size"]==len(raw[v])
+            if prior is prior_b:assert m["words"]==[f"{w:08x}" for w, in struct.iter_unpack("<I",raw[v])]
     p=rb.Proof(image,text,symbols,rank,native)
     raw={**ar,**br};rows={};models={};excluded=[]
     def exact(r):
