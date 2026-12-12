@@ -1,10 +1,15 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 162 independently verified; 639-root consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 163 independently verified; vector destruction pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
-## Current verified baseline
+
+## Catalog 163 independently verified; new vector destruction batch pending
+Catalog 163 run 48976904042, code cf62cfe99b630c8b8f057026c62275d041a4b118, artifact 16618996117 (expiry 2027-01-11 13:19:03 UTC), ZIP SHA-256 6a0a18d82797c49ea197ffee71e8592169b0d28c52cacec5ebb81676f0022179, summary SHA-256 5d0382812a8be5472234833a6c1c8bdad17e2b97c2e942eda4ed8120206e2614, inventory 4997ceb68e0afd83c35f521d700557274bb2b4c9b1d40ce2875a6aaede6ebf03. Actual downloaded archive independently SHA/CRC checked; 48,120 unique defined dynamic starts, 26,565 modeled (55.21%), 21,555 remaining; 17,202 machine, 16,593 semantic, 9,384 other named semantic models, 26,576 incl non-dynamic. Regression 48976904074 success. Catalog 162 below is historical.
+Pending: 112 custom vector destruction roots and 112 distinct _Destroy loop roots. Execute original address-of, allocator reference, loop and complete prior base/deallocation closure; exact original trait-destroy target entry, synthetic normally returning nonmutating callback with explicit order and caller-saved clobber. No trait target-body, element lifetime or unwind claim. Three std::allocator roots excluded. Intended 224 roots/3,584 cases, no credit until native/compiled workflow success and archive verification.
+
+## Historical catalog 162 baseline
 
 | Field | Verified value |
 |---|---|
