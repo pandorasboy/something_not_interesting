@@ -88,7 +88,7 @@ def norm_inputs(s,seed):
             want[i]=(f32(x) if width==32 else x) if kind==0 else int(x)
     return encode(vals,kind,width),encode(want,kind,width),not div
 
-def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,allowed_write,extra,closure,slots,allow_stack=True,qargs=None,math_boundary=None,heap_boundary=None,rng_boundary=None):
+def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,allowed_write,extra,closure,slots,allow_stack=True,qargs=None,math_boundary=None,heap_boundary=None,rng_boundary=None,file_read=None):
     bias=0x40000000+((seed&1)<<32);root=bias+va
     u=Uc(UC_ARCH_ARM64,UC_MODE_ARM);mapped=set()
     def put(at,blob):
@@ -121,6 +121,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     for at,blob in extra.items():put(at,blob)
     extra_bytes={at+j:v for at,blob in extra.items() for j,v in enumerate(blob)}
     heap_events=[]
+    if file_read is not None:assert heap_boundary is not None and math_boundary is None and rng_boundary is None
     if heap_boundary is not None:
         heap_endpoints,heap_plan=heap_boundary
         for ep in heap_endpoints:
@@ -236,7 +237,36 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
                     trace[-4:]==list(range(plt,plt+16,4)) and actual==arg):
                 bad.append(("heap_boundary_mismatch",ep,site,actual,arg));uc.emu_stop();return
             memory_size=None
-            if record["symbol"]=="memset":
+            if record["symbol"]=="fread":
+                # Only exact File_Default::ReadFile and its seven concrete
+                # LoadFromFile wrappers. Model explicit bytes delivered by a
+                # synthetic boundary, never call host file I/O or libc.
+                assert file_read is not None and owner==0xabba58 and site==0xabba70 and plt==0x96b7d0
+                assert record["kind"]=="import_plt" and record["target_va"]==0 and record["slot_va"]==31305656
+                hashes={0xabba58:"402990ff72e939c1bae1dde8dbdf512ee33a2018c896cc08643765a655aac192",
+                    0xa63d48:"7a33ee2eaa01521bf4db48d63407fb943a3458c8dff34e275a20f6e8040a492d",
+                    0xa63d78:"7a33ee2eaa01521bf4db48d63407fb943a3458c8dff34e275a20f6e8040a492d",
+                    0xa63da8:"49d9604aee8e5f9b0521711fa19d7fc3118eb5cd3a8fff056d5ec34609b4cf98",
+                    0xa63dd8:"7a33ee2eaa01521bf4db48d63407fb943a3458c8dff34e275a20f6e8040a492d",
+                    0xa63e08:"b19ff5240d38656c3c889463ce419b556da5942d3dd01c268b2ee4e854db7149",
+                    0xa63e38:"e2377cd703b2f90edfecf3f9e49ac3211b7897923ca0c823c3d90aee396e5dc6",
+                    0xa63e68:"ab11c865a5afa2325e67ffecb57b27e53301f72a05d1f317a9831ecfb8bb20ed"}
+                assert va in hashes and hashlib.sha256(raw).hexdigest()==hashes[va]
+                assert hashlib.sha256(raw if va==owner else closure[owner]).hexdigest()==hashes[owner]
+                fptr,length,handle,delivered=file_read
+                widths={0xa63d48:4,0xa63d78:4,0xa63da8:1,0xa63dd8:4,0xa63e08:8,0xa63e38:12,0xa63e68:16}
+                assert args==([fptr,actual,length] if va==owner else [actual,fptr])
+                assert return_site==(STOP-bias if va==owner else va+36)
+                assert 1<=length<=16 and (va==owner or length==widths[va])
+                assert 0<len(regions[fptr]) and handle and handle==int.from_bytes(regions[fptr][8:16],"little")
+                assert uc.reg_read(ac.UC_ARM64_REG_X1)==length and uc.reg_read(ac.UC_ARM64_REG_X2)==1 and uc.reg_read(ac.UC_ARM64_REG_X3)==handle
+                assert isinstance(delivered,bytes) and len(delivered)<=length and response==int(len(delivered)==length)
+                assert actual in regions and actual!=fptr and len(regions[actual])>=length
+                memory_size=len(delivered);ws=set(range(actual,actual+memory_size))
+                assert ws<=allowed_write and not ws&freed_bytes
+                writes.update(ws)
+                if delivered:uc.mem_write(actual,delivered)
+            elif record["symbol"]=="memset":
                 # Exact constructor-only zero-fill contract, not libc replay.
                 assert va==0xfbaf70 and hashlib.sha256(raw).hexdigest()=="7a37fda7e50f269b6261d5712072afdd403d2b49af9b1ecaf8eef5dfed639be8"
                 assert owner==va and plt==0x94fbd0 and site in (0xfbaffc,0xfbb038) and return_site==site+4
@@ -271,6 +301,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
                 argument=actual,response=response,synthetic_return=ep,symbol=record["symbol"]))
             if memory_size is not None:heap_events[-1]["memory_size"]=memory_size
             if record["symbol"]=="memcpy":heap_events[-1]["source"]=source
+            if record["symbol"]=="fread":heap_events[-1].update(length=length,count=1,handle=handle,delivered=list(delivered))
         elif at not in code or size!=4:
             bad.append((21,at,size,at));uc.emu_stop();return
         trace.append(at-bias)
