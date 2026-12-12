@@ -2,7 +2,7 @@
 
 Branch assets-4.03 is intentionally separate. Do not commit original asset ZIPs, staged game bytes or WebAssembly data packages containing them. Keep archives external. Next session must retain audio.zip and append subsequent archives to the cumulative stage; do not infer APK completeness.
 
-Reproduce batch 001 with Python 3.10+ from native repository root (staging tool added in following implementation commit):
+Reproduce batch 001 with Python 3.10+ from native repository root:
 
     python3 asset_recovery/asset_stage.py /external/audio.zip --verify-audio-batch --inventory /external/ASSET_INVENTORY.tsv --out /external/staged-audio
 
@@ -11,3 +11,5 @@ For web build, use existing scripts/extract_web_assets.py in web port to constru
 Mapping evidence: pinned web root items.dat, full Legacy v5 parser from reconstructed/src/items/items_dat.cpp; browser normalize in web/audio.js; reconstructed/src/rendering/music_notes_403.cpp and world_renderer.cpp (PickNoteFromY and AdvanceSong). Raw game hash field is not SHA-256 and not verified against decoded alternate formats. Note staff-row mapping is an existing port model, not a new native proof. Missing means absent from supplied ZIP, not confirmed CDN absence. Preserve exact paths including case. Recheck missing list after each archive; verify original native callsites and resource queue/cache behavior before assigning global missing status.
 
 Next: inspect the next supplied archive, re-run cumulative inventory, compare resource fields and exact sprite metadata, test existing decoders with real input, then browser smoke tests. No need to rebuild the port from scratch.
+
+Run regression tests: `python3 -m unittest discover -s asset_recovery -p 'test_*.py' -v`. Optional audio verification: `python3 asset_recovery/audio_decode.py /external/staged-audio --report /external/ffmpeg.json`; `python3 asset_recovery/browser_decode.py /external/staged-audio --report /external/chromium.json` (Playwright plus Chromium required). Use Python 3.10+. The staging tool accepts multiple ZIPs, strips an optional outer assets/ wrapper for the virtual filesystem, rejects conflicting original paths and overlays only into a fresh output directory; explicit --base is copied, never modified. Use inventory output outside source and staged assets. The FFmpeg wrapper follows the command used for batch validation; wrapper itself not yet run in this session.

@@ -38,6 +38,20 @@
   "note_missing_rows": 0,
   "unique_missing_paths": 6,
   "browser_build": "not run",
-  "browser_decode": "not run",
-  "archive_provenance": "user supplied extracted audio; APK identity not independently verified"
+  "browser_decode": {
+    "status": "pass",
+    "chromium": "144.0.7559.96",
+    "files": 549,
+    "passed": 549,
+    "failed": 0,
+    "method": "OfflineAudioContext.decodeAudioData on original staged bytes; no game runtime or playback"
+  },
+  "archive_provenance": "user supplied extracted audio; APK identity not independently verified",
+  "staging": {
+    "status": "pass",
+    "files": 549,
+    "manifest_matches": true,
+    "synthetic_test_methods_passed": 2
+  },
+  "ffmpeg_codec_counts_verified": true
 }
