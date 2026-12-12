@@ -4,7 +4,7 @@ This repository contains the modified native source and build inputs. Unchanged 
 
 ## Installation
 
-1. Download the [4.03 tile-layout build](../../raw/android-4.03-launch-recovery/libosgtqol.so) or build it locally.
+1. Download the [4.03 tile-layout build](../../raw/android-4.03-music-opt-in/libosgtqol.so) or build it locally.
 2. Select the original Growtopia 4.03 ARM64 APK and libosgtqol.so in [GrowSlopPatcher](https://github.com/cernodile/GrowSlopPatcher), patch, then install the resulting APK.
 
 There is only one deliverable, libosgtqol.so. The Android document-picker helper is compiled to DEX at build time and embedded in the ELF; it is loaded by the native library at runtime. No extra APK files, manifest changes, additional native libraries or custom patcher are required.
@@ -65,9 +65,10 @@ Enable **OSGT-QOL Settings → Performance → Log music timing (logcat)** to
 record frame cadence, stock song-clock overshoot, and local `/music` dispatch
 timing in Android's system log. Read it with `adb logcat -s OSGTMusicTiming:I`.
 
-This recovery build uses stock in-world playback. It removes the two native
-startup hooks introduced by the sample-path cache and retains the tile atlas
-changes.
+Enable **Optimize in-world music (this session)** to reuse resolved sheet
+sample paths after entering a world. Each launch starts with the option off.
+Stock playback handles note order, tempo, and repeats. The performance log
+also reports native and cached lookup times while the optimization is active.
 
 ## Local build
 

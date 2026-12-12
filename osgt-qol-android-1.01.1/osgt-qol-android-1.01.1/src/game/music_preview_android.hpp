@@ -11,6 +11,8 @@ extern size_t selected;
 extern std::string status;
 extern bool preparing;
 void initialize();
+bool installStockMusicOptimization();
+void configureStockMusic(bool optimize,bool trace,const void* world);
 void timingBegin(bool enabled,const void* renderer);
 void timingEnd(const void* renderer);
 bool openPicker();

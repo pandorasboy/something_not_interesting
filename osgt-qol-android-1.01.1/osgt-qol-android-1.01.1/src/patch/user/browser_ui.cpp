@@ -36,6 +36,12 @@ namespace browser_ui {
 namespace {
 using namespace gt::ui;
 constexpr const char* kMusicTiming="osgt_qol_music_timing";
+#ifdef __ANDROID__
+constexpr const char* kOptimizeStockMusic="osgt_qol_optimize_stock_music";
+bool stockMusicRequested=false;
+enum class StockMusicHooks { Pending, Installed, Unavailable };
+StockMusicHooks stockMusicHooks=StockMusicHooks::Pending;
+#endif
 constexpr const char* kEnabled = "osgt_qol_browser_chat";
 constexpr const char* kOverlapChat = "osgt_qol_controls_overlap_chat";
 constexpr const char* kPanelChat = "osgt_qol_chat_in_menus_and_dialogs";
@@ -3227,6 +3233,20 @@ void appUpdate(App* app) {
 #ifdef __ANDROID__
     auto* timingOption=ready&&app?app->GetVar(kMusicTiming):nullptr;
     const bool trace=timingOption && timingOption->GetType()==Variant::TYPE_UINT32 && timingOption->GetUINT32()!=0;
+    const bool watchStock=stockMusicRequested || (trace && stockMusicHooks==StockMusicHooks::Installed);
+    auto* logic=(watchStock && ready && app)?app->GetGameLogic():nullptr;
+    const auto* musicWorld=logic && logic->m_pWorld && logic->m_pWorld->m_mapLoaded?logic->m_pWorld:nullptr;
+    if (musicWorld && stockMusicHooks==StockMusicHooks::Pending) {
+        stockMusicHooks=music_android::installStockMusicOptimization()
+            ? StockMusicHooks::Installed : StockMusicHooks::Unavailable;
+        if (stockMusicHooks==StockMusicHooks::Unavailable) {
+            stockMusicRequested=false;
+            set(pref(kOptimizeStockMusic),Variant(0U));
+            real::LogToConsole("In-world music optimization is unavailable on this build.");
+        }
+    }
+    if (stockMusicHooks==StockMusicHooks::Installed)
+        music_android::configureStockMusic(stockMusicRequested,trace,musicWorld);
     music_android::timingBegin(trace,trace&&world()?n.worldRenderer():nullptr);
 #endif
     n.appUpdate(app);
@@ -3332,6 +3352,21 @@ void toggleSetting(VariantList* vl,const char* key) {
     set(pref(key),Variant(vl->Get(1).GetEntity()->GetVar("checked")->GetUINT32()));
     n.save(real::GetApp());
 }
+#ifdef __ANDROID__
+void toggleStockMusic(VariantList* vl) {
+    if (!vl || vl->Get(1).GetType()!=Variant::TYPE_ENTITY) return;
+    auto* checkbox=vl->Get(1).GetEntity();
+    if (!checkbox) return;
+    auto* checked=checkbox->GetVar("checked");
+    if (stockMusicHooks==StockMusicHooks::Unavailable) {
+        set(checked,Variant(0U));
+        real::LogToConsole("In-world music optimization is unavailable on this build.");
+        return;
+    }
+    stockMusicRequested=checked->GetUINT32()!=0;
+    set(pref(kOptimizeStockMusic),Variant(uint32_t(stockMusicRequested)));
+}
+#endif
 void toggle(VariantList* vl) {
     if (!vl || vl->Get(1).GetType()!=Variant::TYPE_ENTITY) return;
     const bool checked=vl->Get(1).GetEntity()->GetVar("checked")->GetUINT32()==1;
@@ -3357,6 +3392,10 @@ void toggleChatOverlap(VariantList* vl) {
     if (world()) updateTouch();
 }
 void postInit() {
+#ifdef __ANDROID__
+    // Ignore any saved value left by the original optimization build.
+    set(pref(kOptimizeStockMusic),Variant(0U));
+#endif
     ready=true;
     appSignal(kUpdateSignalOffset).connect(&update);
     for (unsigned signal:{kInputSignalOffset,kMoveSignalOffset}) {
@@ -3485,6 +3524,8 @@ public:
         game.hookFunction(drawTarget,&drawOverlay,&n.drawOverlay);
         game.hookFunction(appUpdateTarget,&appUpdate,&n.appUpdate);
 #ifdef __ANDROID__
+        game::OptionsManager::get().addCheckboxOption("qol","Performance",kOptimizeStockMusic,
+            "Optimize in-world music (this session)",&toggleStockMusic);
         game::OptionsManager::get().addCheckboxOption("qol","Performance",kMusicTiming,"Log music timing (logcat)",
             [](VariantList* args) {toggleSetting(args,kMusicTiming);});
 #endif

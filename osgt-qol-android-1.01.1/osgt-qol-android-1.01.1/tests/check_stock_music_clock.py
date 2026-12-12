@@ -44,6 +44,13 @@ with elf_path.open("rb") as original:
                 return struct.unpack("<I", original.read(4))[0]
         raise AssertionError(f"Missing instruction at {address:#x}")
 
+    # Entry regions protected by the opt-in hooks must match exactly.
+    assert tuple(instruction(0xD699E4 + 4*i) for i in range(5)) == (
+        0xD10303FF, 0xFD002BE8, 0xA9066FFC, 0xA90767FA, 0xA9085FF8,
+    )
+    assert tuple(instruction(0xB33238 + 4*i) for i in range(5)) == (
+        0xD10243FF, 0xA9055FF8, 0xA90657F6, 0xA9074FF4, 0xA9087BFD,
+    )
     # Stock PlaySoundAsMusic calls the App resolver before the audio backend.
     assert instruction(0xBDEBE8) == 0x97F5E272
     # The resolver branches to FileExists on its ordinary path.
