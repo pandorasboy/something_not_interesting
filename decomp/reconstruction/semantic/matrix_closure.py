@@ -88,7 +88,7 @@ def norm_inputs(s,seed):
             want[i]=(f32(x) if width==32 else x) if kind==0 else int(x)
     return encode(vals,kind,width),encode(want,kind,width),not div
 
-def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,allowed_write,extra,closure,slots,allow_stack=True,qargs=None,math_boundary=None,heap_boundary=None):
+def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,allowed_write,extra,closure,slots,allow_stack=True,qargs=None,math_boundary=None,heap_boundary=None,rng_boundary=None):
     bias=0x40000000+((seed&1)<<32);root=bias+va
     u=Uc(UC_ARCH_ARM64,UC_MODE_ARM);mapped=set()
     def put(at,blob):
@@ -126,6 +126,25 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
         for ep in heap_endpoints:
             assert bias+ep not in code
             put(bias+ep,struct.pack("<I",0xd65f03c0))
+    rng_events=[]
+    if rng_boundary is not None:
+        assert math_boundary is None and heap_boundary is None
+        rng_record,rng_response=rng_boundary
+        # Only the original rand call in RandomRangeFloat, either directly
+        # or from the exact ParticleV2::UpdateRandomShrinkType body.
+        roots={0xa57478:"20f9a0a37cb254d47befc83506cce96cd4d68cce007a28bd54d0d3249b005a6f",
+               0xfbc5b0:"1ab124fbbb7ebd6f74e8a26e165e301383806d9e4bd7ce42318894239c40df49"}
+        assert va in roots and hashlib.sha256(raw).hexdigest()==roots[va]
+        rng_owner=raw if va==0xa57478 else closure[0xa57478]
+        assert len(rng_owner)==64 and hashlib.sha256(rng_owner).hexdigest()==roots[0xa57478]
+        word,=struct.unpack_from("<I",rng_owner,0x14)
+        assert word&0xfc000000==0x94000000 and 0xa5748c+4*lift.sign_value(word&0x3ffffff,26)==0x970260
+        assert rng_record["kind"]=="import_plt" and rng_record["symbol"]=="rand" and rng_record["branch_va"]==0x970260
+        assert rng_record["target_va"]==0 and rng_record["slot_va"]==0x1ddd500
+        assert 0<=rng_response<=0x7fffffff
+        rng_ep=slots[rng_record["slot_va"]]
+        assert rng_ep==0x22000000+0x970260 and bias+rng_ep not in code
+        put(bias+rng_ep,struct.pack("<I",0xd65f03c0))
     tls=0x90000+((seed&1)<<32)
     tls_used=any(w&0xffffffe0==0xd53bd040 for blob in [raw,*closure.values()] for w, in struct.iter_unpack("<I",blob))
     guard=(pm.WORDS[(seed+1)%8]&~255).to_bytes(8,'little')
@@ -164,7 +183,18 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
         if not span<=allowed:bad.append((k,at,size,uc.reg_read(ac.UC_ARM64_REG_PC)));uc.emu_stop();return
         (writes if k==UC_MEM_WRITE else reads).update(span)
     def step(uc,at,size,_):
-        if math_boundary is not None and at-bias in endpoints:
+        if rng_boundary is not None and at-bias==rng_ep:
+            if not (size==4 and not rng_events and
+                    uc.reg_read(ac.UC_ARM64_REG_LR)==bias+0xa57490 and
+                    uc.reg_read(ac.UC_ARM64_REG_X16)==bias+rng_record["slot_va"] and
+                    uc.reg_read(ac.UC_ARM64_REG_X17)==at and
+                    trace[-4:]==list(range(0x970260,0x970270,4))):
+                bad.append(("rng_boundary_mismatch",at));uc.emu_stop();return
+            rng_events.append(dict(owner=0xa57478,site=0xa5748c,plt=0x970260,
+                synthetic_return=rng_ep,symbol="rand",response=rng_response))
+            # No RNG state or libc execution is claimed.
+            uc.reg_write(ac.UC_ARM64_REG_X0,rng_response)
+        elif math_boundary is not None and at-bias in endpoints:
             ep=at-bias;record=endpoints[ep]
             # This synthetic RET is a strictly scoped scalar import response,
             # not a recovered implementation of the external library.
@@ -243,6 +273,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     if bad:raise AccessFailure(bad[0])
     if math_boundary is not None:assert len(math_events)==len(planned)
     if heap_boundary is not None:assert len(heap_events)==len(heap_plan)
+    if rng_boundary is not None:assert len(rng_events)==1
     assert 0<len(trace)<=16384 and u.reg_read(ac.UC_ARM64_REG_PC)==STOP,trace[-8:]
     assert expected_read<=reads<=allowed_read and required_write<=writes<=allowed_write,(reads^expected_read,writes^required_write)
     assert u.reg_read(ac.UC_ARM64_REG_SP)==SP and all(u.reg_read(regs[i])==initial[i] for i in range(19,31))
@@ -258,6 +289,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     result=(u,trace,fpsr,sorted(reads),sorted(writes),sorted((at-bias,extra_bytes[at]) for at in immutable_read),sorted(at-tls for at in tls_read),sorted(at-bias for at in slot_read))
     if math_boundary is not None:return (*result,math_events)
     if heap_boundary is not None:return (*result,heap_events)
+    if rng_boundary is not None:return (*result,rng_events)
     return result
 
 
