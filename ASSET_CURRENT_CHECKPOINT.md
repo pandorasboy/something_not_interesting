@@ -21,3 +21,5 @@ Follow-up: folder-specific `asset_recovery/AUDIO.tsv` consolidates 549 verified 
 - Full v5 items.dat parsed independently, exact EOF 1,756,076; 16116 primary references (16012 present, 104 absent), 828 game/ extra references (642 present, 186 absent). 178 unique absent game paths; absent in archive only. Raw x/y fields recorded; not a proof of every dynamic animation frame.
 - GAME.tsv is a path/reference index, not the complete per-file byte metadata. Full external GAME.tsv and GAME_INVENTORY.tsv generated and pinned by hashes in ASSET_VALIDATION.json; cumulative ASSET_INVENTORY.tsv still audio-only until regenerated using both original ZIPs. Preserve existing batch 001 reports.
 - Decoder source and native/web rendering models reviewed; no demonstrated decoder incompatibility for supplied RTTEX data. Existing browser decoder, upload, full visual behavior, item animation and server recovery not tested. Batch remains partial.
+
+Reference auditor and two fixture tests executed locally; reproducible scripts committed. Metadata merge helper syntax checked only; see handoff for exact commands and pinned digest checks.

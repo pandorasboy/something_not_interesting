@@ -32,3 +32,11 @@ Next input is game.zip (APK assets/game). Read `asset_recovery/AUDIO.tsv` and `a
 - Decoder source and native/web rendering models reviewed; no demonstrated decoder incompatibility for supplied RTTEX data. Existing browser decoder, upload, full visual behavior, item animation and server recovery not tested. Batch remains partial.
 
 Re-run the existing asset_stage.py with both external ZIPs to produce cumulative ASSET_INVENTORY.tsv. Compare game-only manifest to the pinned digest first. Do not replace audio rows with game rows. Continue with actual web decoder and browser render tests.
+
+### Reproducible archive metadata and cumulative join
+
+    python3 asset_recovery/audit_game.py /external/game.zip --out /external/game-audit
+    python3 -m unittest discover -s asset_recovery -p 'test_audit_game.py' -v
+    python3 asset_recovery/merge_game_metadata.py --bytes /external/game-audit/GAME.tsv --index asset_recovery/GAME.tsv --audio ASSET_INVENTORY.tsv --out /external/game-merged
+
+The audit and two synthetic test methods ran locally, including actual all-718 texture decode, RGB/RGBA fixtures, and malformed size/format cases. The join helper is syntax checked; the full join has not been executed. It verifies both byte-table and audio manifest digests, and rejects mismatched paths/dimensions before producing new files. Copy the two merged outputs into their corresponding branch locations after reviewing. Keep original ZIPs and staged binaries external. Do not run the merge again on already-merged inventory without adapting the pinned input check.

@@ -89,6 +89,8 @@
     "extra_distinct_present": 473,
     "missing_unique": 178,
     "paths_referenced": 505,
-    "browser_runtime_tested": false
+    "browser_runtime_tested": false,
+    "reference_test_methods_passed": 2,
+    "merge_helper_status": "syntax checked; actual full merge not performed in container"
   }
 }
