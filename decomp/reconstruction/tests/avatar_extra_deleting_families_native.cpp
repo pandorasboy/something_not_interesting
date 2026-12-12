@@ -12,7 +12,7 @@ int main(int argc,char** argv){
  while(f>>va>>seed>>kind>>deleting>>base>>point>>root>>n){
    if(kind>2||deleting>1||seed>=16||n>3||!seen.emplace(va,seed).second)return 3;
    addresses.insert(va);Tree nodes;
-   for(U i=0;i<n;++i){U at;Node node{};if(!(f>>at>>node[0]>>node[1])||!nodes.emplace(at,node).second)return 3;}
+   for(U i=0;i<n;++i){U at;gt403::AvatarExtraDeletingFamiliesModel::Node node{};if(!(f>>at>>node[0]>>node[1])||!nodes.emplace(at,node).second)return 3;}
    Bytes a(0x220),want(0x220);
    for(auto p:{&a,&want})for(auto& x:*p)if(!(f>>x)||x>255)return 3;
    U count;if(!(f>>count)||count>15)return 3;std::vector<U> free_args(count);for(auto& x:free_args)if(!(f>>x))return 3;
