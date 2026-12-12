@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 147 verified; 148/149 failed stale verdict literal; corrected catalogs 150/151 pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 151 verified; catalog 152 consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md) is the chronological evidence history. Actual remote commits, completed runs and validated catalog artifacts take precedence over older notes.
 
@@ -8,28 +8,45 @@ This is the compact, current handoff. Read [../AGENTS.md](../AGENTS.md). [RECOVE
 
 | Field | Value |
 |---|---|
-| Verified catalog/code commit | `10dfd25e765234265bd82dac7df7a59bb3eae620` |
-| Catalog run | [48936398156](https://github.com/pandorasboy/something_not_interesting/actions/runs/48936398156), workflow run #147 |
-| Semantic regression | [48936398155](https://github.com/pandorasboy/something_not_interesting/actions/runs/48936398155), passed |
-| Catalog artifact | `16600597869`, `gt403-native-catalog` |
-| Catalog ZIP SHA-256 | `23193373e2c02e0075e778a413ec94c15b10c28fdefe1e5e5b9ddecd40b0e667` (independently rehashed and CRC checked) |
-| Catalog artifact expiry | 2027-01-11 05:44:10 UTC |
+| Verified catalog/code commit | `4cf51c4ca9ef3f4b9b5e44796ab348a0537d5bac` |
+| Catalog run | [48942290196](https://github.com/pandorasboy/something_not_interesting/actions/runs/48942290196), workflow run #151 |
+| Semantic regression | [48942290154](https://github.com/pandorasboy/something_not_interesting/actions/runs/48942290154), passed |
+| Catalog artifact | `16604355401`, `gt403-native-catalog` |
+| Catalog ZIP SHA-256 | `67b01a3def512e7b45558420fa2a8b4c00f4b01fd40e1b398632a8f59a20eaeb` (independently rehashed and CRC checked) |
+| Catalog artifact expiry | 2027-01-11 06:49:59 UTC |
 | Original ELF SHA-256 | `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52` |
-| Pending integration or verification | Catalog 148/149 failed stale SIMD verdict literal. Corrected 150 run 48941792292; 151 run 48942290196 at `4cf51c4ca9ef3f4b9b5e44796ab348a0537d5bac` (46 independent new roots). |
+| Pending integration or verification | Catalog 152 run 48953361287, integration `c193cef1b1e231f68ae192df21fe7d8318534d0f` (six independently verified semantic roots). |
 
 | Measure | Verified count |
 |---|---:|
 | Distinct defined dynamic starts | 48,120 |
-| Modeled defined dynamic starts | 23,885 (49.64%) |
-| Remaining defined dynamic starts | 24,235 |
+| Modeled defined dynamic starts | 23,931 (49.73%) |
+| Remaining defined dynamic starts | 24,189 |
 | Machine models (including terminal) | 17,202 (17,183 nonterminal, 19 terminal) |
-| Semantic models | 13,913 |
-| Other/non-library named semantic models | 7,802 |
+| Semantic models | 13,959 |
+| Other/non-library named semantic models | 7,824 |
 | Compiled native machine-oracle cases | 34,998 |
 | Actual immutable-data-backed models | 219 |
 | Distinct bulk candidates / accepted / rejected | 2,145 / 1,924 / 221 |
 
-The catalog contains 57,572 native text entries and 23,896 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+The catalog contains 57,572 native text entries and 23,942 unique modeled entries including entries outside the dynamic-start denominator. Triage routes and semantic hints overlap.
+
+### Catalog 151 verified and nonterminal shared disposal follow-up
+
+Catalog 150 run 48941792292 at 7f25230271038b167ed8d77afd652f37073a4d39 and catalog 151 run [48942290196](https://github.com/pandorasboy/something_not_interesting/actions/runs/48942290196) at 4cf51c4ca9ef3f4b9b5e44796ab348a0537d5bac both passed, confirming correction of the stale SIMD compiled-verdict literal in failed catalogs 148/149. Regression 48942290154 passed. Catalog 151 artifact 16604355401, ZIP SHA-256 `67b01a3def512e7b45558420fa2a8b4c00f4b01fd40e1b398632a8f59a20eaeb`, expiry 2027-01-11 06:49:59 UTC. Downloaded, independently rehashed and CRC checked; actual catalog-summary.json SHA `6467ee2613981253d00ee339a69a1df12b4af04546868b31fabfaa15af271024` and native-functions.tsv SHA `b331e845821610305c0dd159eb48bd1d0275b58aa464bfc3c424593c10ff2710`. Actual inventory 57,572 entries, 48,120 defined dynamic starts, 23,931 modeled (49.73%), 24,189 remaining, 129 short of half; 17,202 machine (17,183 returning + 19 terminal), 13,959 semantic, 7,824 other named semantic, 34,998 compiled machine comparisons, 219 immutable-backed machine models, 23,942 unique modeled entries. All previous 46 roots are integrated. Supersedes 147.
+
+| Independent batch | Code commit | Native/compiled run | Regression | Artifact | New roots / comparisons |
+|---|---|---|---|---|---|
+| CrystalCrown and TransformItems nonterminal shared state | 7892f2be99320a56ca0ece702082102d930aebdc | 48952874037 | 48952873954 | 16608045151 | 4 semantic / 256 |
+| FunctionObject and JsonArray inline shared disposal | 534bf8d231c9d31184f70f240ea95630451ca3bb | 48953150829 | 48953150756 | 16607841709 | 2 semantic / 128 |
+
+Both workflows and regressions passed. Rehashed both downloaded ZIP archives, CRC checked, read exact compiled verdicts, fixture line counts, native case evidence and verified six distinct previously unmodeled defined starts against actual catalog 151. **6 new semantic roots, 384 native/C++ comparisons, 232 nonterminal decrements, 120 synthetic free events, zero native rejections, zero overlapping or closure-only credit.**
+
+- Shared state: `semantic/shared_state_dispose.py`, `include/gt403/shared_state_dispose.hpp`, `tests/shared_state_dispose_native.cpp`, workflow `.github/workflows/reconstruction-shared-state-dispose.yml`. Original exact embedded wrappers 0x1082960 -> 0x10829cc (TransformItems 236-byte state destructor SHA `3b428e955b2feb13c395726c16dc4c26d5756462608b70432de167d9a071133e`) and 0x1123c48 -> 0x1124038 (CrystalCrown 216-byte SHA `dd509866fa968435e77fb226da6ca2fe713e0a7b4f7ce5af641e8eb0b4f198c8`). Use pinned inspection 16602001061, exact control slots and primary destructor relocation plus vtable GOT; exact pthread_create selector relocation 0x1dfad80, independently vary zero/nonzero selector and two image biases. Control fields +0x40 and +0x68 respectively; initialized disjoint count 2,3,17,INT_MAX or null control, weak count unchanged; original plain load/sub/store or uncontended LDAXR/STLXR decrement, no terminal virtual dispatch. TransformItems optional pointer +0x10, exact tail 0x1082a8c through original delete/free closure. 64 fixtures/root, 32 live controls/root (16 atomic and 16 plain), 64 free events across TransformItems pair. Verify complete 256-byte receiver and 32-byte control, exact read/write sets, original trace and no post-free access. ZIP `cb194f5d6831f1887b8b600db04912d9668cfb5daf243ee2222273f06443f276`, expiry 2027-01-11 08:33:56 UTC; evidence `54330e64ab3575d2870ae9b10871b3d0639757922d7ad9f42844696750209981`, fixtures `c4d4d9797a334d9e03865ac39542713d53f986e81844c3c4956c6a72a7770511`, verdict `e3efcdb9a85f164bbf7b087d2a4cb6f6ca5ae9f3c821ae572fbdae67daaa62fd`.
+- Inline shared: `semantic/inline_shared_dispose.py`, `include/gt403/inline_shared_dispose.hpp`, `tests/inline_shared_dispose_native.cpp`, workflow `.github/workflows/reconstruction-inline-shared-dispose.yml`. 0xa4b1fc FunctionObject (132 bytes SHA `d29ed656f50227cdb1eb16cfae52efda8cab16b79d1e5f860aa68a0df134ff9d`), exact template control-table slot, boost::signals2::signal vtable GOT 31451408 and matching primary header/RTTI relocation, one atomic nonterminal release from control field +0x20 relative to control block, 40 active of 64 cases. 0xf1acc8 JsonArray (280 bytes SHA `56dc87a43c862fb5e58606cf42af27746092462c5dbed25bdaa0788d498313d2`), exact control slot, concrete JsonArray RTTI single inheritance to exact Value specialization, GOT 31439952 and primary header, restore base address point at +0x10 relative to control block. Vector begin/end +0x18/+0x20; bounded 0..3 handles, control at each entry +8, null or surviving nonterminal owner, both selector values independently of bias, optional allocated-empty storage and original vector delete tail 0xf1adc8; 64 active nonterminal decrements and 56 free events. Native full object/control/vector comparisons and trace. Domain qualification: pinned report's generic phrase "repeated owners" overstates these fixtures; actual generated indices cycle through null and two distinct controls, and no single vector has a repeated nonnull owner. Do not claim tested repeated-owner behavior until distinct extension fixtures verify it. No concurrency, terminal virtual release, allocator or general object ABI equivalence. ZIP `4749a13d26a5e5ce9f3c2860b443738154c94b26b8a9cd87249034bae945cc4f`, expiry 2027-01-11 08:36:44 UTC; evidence `ab05a73330162e72048c8ffd22260466d55c2aa1804f5b22b7fa9d59a3b94144`, fixtures `8d88822af8e3aaed8b81321e01010c5e4f85ebfe3f06bc7b746e57ed7f710ac8`, verdict `2e5f49b33d914fb84f5f51befe74309b7a55e780e9f2ff1c6cefc01a6f45f3e8`.
+- Catalog integration commit `c193cef1b1e231f68ae192df21fe7d8318534d0f`, catalog 152 run [48953361287](https://github.com/pandorasboy/something_not_interesting/actions/runs/48953361287), regression 48953361305, pending last observation. `verify_shared_state_dispose.py` rederives original descriptors, selector, replays all 384 cases, verifies event counts, two biases and branch coverage, pinned digests and dedup. Projected 23,937/48,120 (49.74%), 24,183 remaining, 123 short of half; 17,202 machine, 13,965 semantic; 34,998 machine comparisons unchanged. Keep 151 official until actual aggregate success and independent verification.
+
+Next: check catalog 152 actual conclusion, exact archive/hash/CRC/inventory on success, exact job log on failure. Seven of 33 longer disposal roots remain (after 19 multi-pointer, 2 MasterMagic, 1 RiftWings, 2 shared state, 2 inline): 0x9dd044 thread state with atomic exchange and future result dependency, 0xa29998 ScrollBarRenderComponent, 0xf1a410 JsonString, 0xf1b0b0 JsonObject, 0x1068624 HelpingHandData, 0x121ce7c thread base state, 0x121de14 deferred state. Next coherent bounded JSON COW/string and tree disposal: JsonString 0xf1a410 (176 bytes SHA `19a53306bc549d09ab8bc5632fe0c89644228618182ef26ac0226412663c9d96`); exact relative relocation at 31435528 -> 32926080 (0x1f66980), verify original loaded extent and sentinel equality before assuming anything about empty string representation. String pointer minus 24 compared to sentinel; non-sentinel positive old refcount at ptr-8 decrement, both selector values; exclude nonpositive count local deallocation and canary failure. JsonObject 0xf1b0b0 (48 bytes SHA `9edc938e452d3b0dc0b50db33ddc7dc80bb5cff43271e6b4337a38b69bd70480`) invokes original defined tree erase 0xa6125c (380 bytes SHA `da1375793a762ecc97858c3839d3b5f615e279540dc91916185c1ff557c168fe`) via PLT 0x9a4870, exact right subtree first, node control +0x30 with surviving owners, left +0x10, key pointer +0x20 COW rep comparison/decrement, node free call 0xa613a0. Use small disjoint trees, two selectors/biases independently, sentinel and positive COW count, no terminal dispatch or actual allocator. Thread base pair 0x121ce7c -> 0x9dd348 same nonterminal structure but must prove inherited base RTTI and base vtable, do not assume concrete primary address point is written. Remaining renderer short tails: inspection 16601095785, full active closure proof required. Preserve historical rejection artifacts. No QoL changes.
 
 ### Catalog 147 baseline, corrected aggregate verifier, and MasterMagic / RiftWings recovery
 
