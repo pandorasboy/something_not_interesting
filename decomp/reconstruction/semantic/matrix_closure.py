@@ -88,7 +88,7 @@ def norm_inputs(s,seed):
             want[i]=(f32(x) if width==32 else x) if kind==0 else int(x)
     return encode(vals,kind,width),encode(want,kind,width),not div
 
-def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,allowed_write,extra,closure,slots,allow_stack=True,qargs=None,math_boundary=None,heap_boundary=None,rng_boundary=None,file_read=None):
+def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,allowed_write,extra,closure,slots,allow_stack=True,qargs=None,math_boundary=None,heap_boundary=None,rng_boundary=None,file_read=None,deleter_compare=None):
     bias=0x40000000+((seed&1)<<32);root=bias+va
     u=Uc(UC_ARCH_ARM64,UC_MODE_ARM);mapped=set()
     def put(at,blob):
@@ -149,6 +149,26 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
         rng_ep=slots[rng_record["slot_va"]]
         assert rng_ep==0x22000000+0x970260 and bias+rng_ep not in code
         put(bias+rng_ep,struct.pack("<I",0xd65f03c0))
+    compare_events=[]
+    if deleter_compare is not None:
+        assert math_boundary is None and heap_boundary is None and rng_boundary is None and file_read is None
+        rec,tag_at,name_at,tag_bytes,name_bytes=deleter_compare
+        assert len(raw)==92 and rec["kind"]=="import_plt" and rec["symbol"]=="strcmp" and rec["branch_va"]==0x936410
+        assert rec["target_va"]==0
+        # Exact family skeleton, verified independently against the authorized
+        # ELF and original GLOB_DAT/JUMP_SLOT relocations by the family driver.
+        words=list(struct.unpack("<23I",raw))
+        for i in (3,12):words[i]&=0x9f00001f
+        for i in (5,13):words[i]&=0xffc003ff
+        words[15]&=0xfc000000
+        assert hashlib.sha256(struct.pack("<23I",*words)).hexdigest()=="2fe0fad2fa19520b908e07c8c95e1a2ca59ba4858000f859129ea589142d2cd3"
+        word,=struct.unpack_from("<I",raw,60)
+        assert word&0xfc000000==0x94000000 and va+60+4*lift.sign_value(word&0x3ffffff,26)==0x936410
+        assert tag_at==bias+25035680 and 0<len(tag_bytes)<=128 and 0<len(name_bytes)<=128
+        assert tag_bytes[-1:]==name_bytes[-1:]==b"\x00" and b"\x00" not in tag_bytes[:-1] and b"\x00" not in name_bytes[:-1]
+        assert name_at!=tag_at and name_bytes[:1]!=b"*" and regions[name_at]==name_bytes and extra[tag_at]==tag_bytes
+        compare_ep=slots[rec["slot_va"]];assert compare_ep==0x23000000+0x936410 and bias+compare_ep not in code
+        put(bias+compare_ep,struct.pack("<I",0xd65f03c0))
     tls=0x90000+((seed&1)<<32)
     tls_used=any(w&0xffffffe0==0xd53bd040 for blob in [raw,*closure.values()] for w, in struct.iter_unpack("<I",blob))
     guard=(pm.WORDS[(seed+1)%8]&~255).to_bytes(8,'little')
@@ -187,7 +207,21 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
         if not span<=allowed:bad.append((k,at,size,uc.reg_read(ac.UC_ARM64_REG_PC)));uc.emu_stop();return
         (writes if k==UC_MEM_WRITE else reads).update(span)
     def step(uc,at,size,_):
-        if rng_boundary is not None and at-bias==rng_ep:
+        if deleter_compare is not None and at-bias==compare_ep:
+            if not (size==4 and not compare_events and uc.reg_read(ac.UC_ARM64_REG_LR)==bias+va+64
+                    and uc.reg_read(ac.UC_ARM64_REG_X16)==bias+rec["slot_va"] and uc.reg_read(ac.UC_ARM64_REG_X17)==at
+                    and trace[-4:]==list(range(0x936410,0x936420,4))
+                    and uc.reg_read(ac.UC_ARM64_REG_X0)==name_at and uc.reg_read(ac.UC_ARM64_REG_X1)==tag_at):
+                bad.append(("deleter_compare_boundary_mismatch",at));uc.emu_stop();return
+            # Explicit, bounded synthetic C-string comparison. Do not count
+            # host-side reads here as original machine instruction reads.
+            a=bytes(uc.mem_read(name_at,len(name_bytes)));b=bytes(uc.mem_read(tag_at,len(tag_bytes)))
+            assert a==name_bytes and b==tag_bytes
+            result=int(a>b)-int(a<b)
+            compare_events.append(dict(owner=va,site=va+60,plt=0x936410,symbol="strcmp",synthetic_return=compare_ep,
+                arguments=[name_at,tag_at],name=list(a),tag=list(b),response=result))
+            uc.reg_write(ac.UC_ARM64_REG_X0,result&0xffffffff)
+        elif rng_boundary is not None and at-bias==rng_ep:
             if not (size==4 and not rng_events and
                     uc.reg_read(ac.UC_ARM64_REG_LR)==bias+rng_site+4 and
                     uc.reg_read(ac.UC_ARM64_REG_X16)==bias+rng_record["slot_va"] and
@@ -316,6 +350,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     if math_boundary is not None:assert len(math_events)==len(planned)
     if heap_boundary is not None:assert len(heap_events)==len(heap_plan)
     if rng_boundary is not None:assert len(rng_events)==1
+    if deleter_compare is not None:assert len(compare_events)==1
     assert 0<len(trace)<=16384 and u.reg_read(ac.UC_ARM64_REG_PC)==STOP,trace[-8:]
     assert expected_read<=reads<=allowed_read and required_write<=writes<=allowed_write,(reads^expected_read,writes^required_write)
     assert u.reg_read(ac.UC_ARM64_REG_SP)==SP and all(u.reg_read(regs[i])==initial[i] for i in range(19,31))
@@ -332,6 +367,7 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
     if math_boundary is not None:return (*result,math_events)
     if heap_boundary is not None:return (*result,heap_events)
     if rng_boundary is not None:return (*result,rng_events)
+    if deleter_compare is not None:return (*result,compare_events)
     return result
 
 
