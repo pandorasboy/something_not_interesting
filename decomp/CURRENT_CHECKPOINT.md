@@ -32,6 +32,9 @@ Catalog 160 code c5ab2498051a41cd79af1b227255482c815d7c4f; regression 4896594670
 - All three archives independently verified by SHA/CRC and address sets checked against catalog 160; 356 distinct unmodeled roots, 5,696 comparisons, projected 25,819/48,120 (53.66%). Actual catalog remains 160 pending consolidated integration.
 - New vector_capacity_families.py and compiled C++ test plus workflow: 107 ranked candidate _M_check_len roots, original size/max_size/traits/max closure, exact extent and relocation checks, constant leaf proof and stride from size division. Nonthrowing logical pointer intervals only. Pending CI; no credit until native/compiled success and archive verification.
 
+
+- Capacity first-pass run 48970012325 and regression 48970012290 succeeded but only 2 roots were accepted (32 comparisons, 105 structural exclusions: unsupported larger stack-frame constant leaf). Artifact 16613949667 ZIP 9df033f423b25cc95eed43e3fa29a701a4a88598a1ccd2833b3dd78dbb33c4e6; SHA/CRC independently checked; evidence 9d08d4dc24a5e96e7d58850cee77a1ec8f19149271e073e7479cc2fae6c653a3, fixtures 95860354a967a4c22f82b12b24b749bf9af2fe0832dccce0573422b7af261122, verdict 9d2b8eaf43be3f558153e8b0fa8cef32a4790a92777b6a3296f97a94628ccd3e. This pass is superseded by a targeted proof extension: symbolically track stack frame, initialized byte spills, unknown receiver and constant registers; reject any unsupported leaf or nonconstant return, retaining full leaf disassembly diagnostics. Re-run only capacity workflow, do not add overlapping first-pass roots separately. Pending revised replay.
+
 ## 1. Latest verified state (historical catalog 158 record)
 
 | Field | Value |

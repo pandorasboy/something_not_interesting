@@ -25,6 +25,67 @@ def constant(ins):
         else:raise ValueError("unsupported_constant:"+op+" "+args)
     if c is None:raise ValueError("missing_constant")
     return c
+def constant_leaf(ins):
+    """Prove a receiver-independent constant return, allowing initialized
+    stack spills of unknown receiver values and known constant temporaries."""
+    regs={};stack={};sp=0
+    def reg(s):
+        if s in ("xzr","wzr"):return 0
+        if not (len(s)>=2 and s[0] in "xw" and s[1:].isdigit() and int(s[1:])<31):raise ValueError("unsupported_reg:"+s)
+        v=regs.get(int(s[1:]))
+        return v if s[0]=="x" or v is None else v&0xffffffff
+    def setreg(s,v):
+        if s in ("xzr","wzr"):return
+        reg(s)
+        regs[int(s[1:])]=None if v is None else v&(MASK if s[0]=="x" else 0xffffffff)
+    def val(s):
+        return int(s[1:],0)&MASK if s.startswith("#") else reg(s)
+    def need(v):
+        if v is None:raise ValueError("unknown_constant_operand")
+        return v
+    for i,(op,args) in enumerate(ins):
+        p=args.split(", ")
+        if op=="ret" and not args:
+            if i!=len(ins)-1 or sp or reg("x0") is None:raise ValueError("unproven_constant_return")
+            return reg("x0")
+        if op in ("add","sub") and len(p)==3 and p[:2]==["sp","sp"] and p[2].startswith("#"):
+            sp+=(1 if op=="add" else -1)*int(p[2][1:],0)
+            if not -256<=sp<=0 or sp%16:raise ValueError("invalid_constant_frame")
+            continue
+        if op in ("str","ldr") and len(p) in (2,3) and p[1].startswith("[sp"):
+            width=8 if p[0].startswith("x") else 4 if p[0].startswith("w") else 0
+            if len(p)==2 and p[1]=="[sp]":off=0
+            elif len(p)==3 and p[1]=="[sp" and p[2].startswith("#") and p[2].endswith("]"):off=int(p[2][1:-1],0)
+            else:raise ValueError("unsupported_stack_address")
+            at=sp+off
+            if not width or at%width or not sp<=at<at+width<=0:raise ValueError("invalid_constant_spill")
+            if op=="str":
+                v=reg(p[0])
+                for j in range(width):stack[at+j]=None if v is None else (v>>(8*j))&255
+            else:
+                if any(at+j not in stack for j in range(width)):raise ValueError("uninitialized_constant_spill")
+                bs=[stack[at+j] for j in range(width)]
+                setreg(p[0],None if None in bs else sum(x<<(8*j) for j,x in enumerate(bs)))
+            continue
+        if op=="nop" and not args:continue
+        if op=="mov" and len(p)==2:v=val(p[1])
+        elif op=="movk" and len(p) in (2,3):
+            old=need(reg(p[0]));sh=int(p[2][5:],0) if len(p)==3 and p[2].startswith("lsl #") else 0
+            v=(old&~(0xffff<<sh))|(int(p[1][1:],0)<<sh)
+        elif op in ("add","sub","mul","udiv","lsl","lsr","and","orr") and len(p)==3:
+            a,b=need(val(p[1])),need(val(p[2]))
+            if op=="add":v=a+b
+            elif op=="sub":v=a-b
+            elif op=="mul":v=a*b
+            elif op=="udiv":v=a//b if b else 0
+            elif op=="lsl":v=a<<b
+            elif op=="lsr":v=a>>b
+            elif op=="and":v=a&b
+            else:v=a|b
+        else:raise ValueError("unsupported_leaf_instruction:"+op+" "+args)
+        setreg(p[0],v)
+    raise ValueError("missing_leaf_return")
+
 def stride_of(b,va):
     ins=asm(b,va)
     prefix=[("sub","sp, sp, #0x10"),("str","x0, [sp, #8]"),("ldr","x0, [sp, #8]"),("ldr","x0, [x0, #8]"),("mov","x1, x0"),("ldr","x0, [sp, #8]"),("ldr","x0, [x0]"),("sub","x0, x1, x0")]
@@ -95,12 +156,9 @@ def derive(data,rank,native):
                     raise ValueError("indirect_or_pc_relative_dependency")
             if not calls and any("8max_size" in a for _,a in symbols[p]):
                 code=asm(body,p)
-                # Constant leaves may spill their unused receiver, but must
-                # otherwise consist solely of constant construction and return.
-                if code[:2]==[("sub","sp, sp, #0x10"),("str","x0, [sp, #8]")] and code[-2:]==[("add","sp, sp, #0x10"),("ret","")]:code=code[2:-2]
-                elif code[-1:]==[("ret","")]:code=code[:-1]
-                else:raise ValueError("unproven_limit_leaf")
-                leaves.append((p,constant(code)))
+                try:limit=constant_leaf(code)
+                except ValueError as ex:raise ValueError(str(ex)+"; leaf_asm="+str(code))
+                leaves.append((p,limit))
         try:
             stride=stride_of(exact(size_va),size_va)
             visit(va,0)
