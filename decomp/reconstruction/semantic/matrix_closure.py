@@ -203,6 +203,14 @@ def execute(va,raw,seed,args,regions,expected_read,allowed_read,required_write,a
             owner,site,plt,width,arg,response=planned[len(math_events)]
             q=uc.reg_read(ac.UC_ARM64_REG_Q0)
             actual=q&((1<<width)-1)
+            if isinstance(arg,tuple):
+                # The two-argument boundary is restricted to the exact
+                # AngleBetweenPointsInDegrees atan2f call.
+                assert va==owner==0xa563f4 and hashlib.sha256(raw).hexdigest()=="55b8904ca2f013872b2289363061eac7b65efaf3103d234d1c426156e6856802"
+                assert site==0xa5640c and plt==0x988990 and width==32
+                assert record["kind"]=="import_plt" and record["symbol"]=="atan2f" and record["slot_va"]==31365272
+                assert len(arg)==2
+                actual=(actual,uc.reg_read(ac.UC_ARM64_REG_Q1)&0xffffffff)
             if not (size==4 and plt==record["branch_va"] and
                     uc.reg_read(ac.UC_ARM64_REG_LR)==bias+site+4 and
                     uc.reg_read(ac.UC_ARM64_REG_X16)==bias+record["slot_va"] and
