@@ -1,22 +1,38 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 (catalog 165 independently verified; trivial copy batch pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 (catalog 165 independently verified; 384-root consolidation pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
+## Current verified baseline
 
-## Catalog 165 independently verified; trivial copy batch pending
-Catalog 165 run 48986859725, code a284ad340beab49c162a194712ab2915a3ab0b5e, artifact 16623257169 (expiry 2027-01-11 15:10:28 UTC). Actual ZIP SHA-256 378f78a83d40c0c144b5ae8de79e5599b91c2bb88e3c1e3de63bb30452d95f93, summary fb206d0fe1f60910cc6cd92b8e5678e8c1837c180d515d29bae2518f0865d31d, inventory aa55ab44d3bce3f6a6b6a0ab14c66deca423f609edec6a19337e6cc5a1d713f9; downloaded independently, CRC checked, 48,120 unique defined dynamic starts, 26,953 modeled (56.01%), 21,167 remaining; 17,202 machine, 16,981 semantic, 9,630 other named semantic, 26,964 incl non-dynamic. Regression 48986859679 passed. Catalog 164 below historical.
-Pending trivial copy: 45 exact forwarders into direct memmove loops plus ten new loop bodies, reusing 35 previously credited pointer loops; 4 unrelated targets excluded. 55 new roots/880 cases intended; actual initialized byte movement on both overlap directions and self-copy with synthetic memmove; no object construction claim. Additional inspection-only bounded direct dependencies for all 146 constructor and 97 allocate-and-copy roots, no credit. Native/compiled pass required.
+| Field | Verified value |
+|---|---|
+| Catalog 165 code | a284ad340beab49c162a194712ab2915a3ab0b5e |
+| Run | [48986859725](https://github.com/pandorasboy/something_not_interesting/actions/runs/48986859725), success |
+| Artifact | 16623257169, expires 2027-01-11 15:10:28 UTC |
+| ZIP SHA-256 | 378f78a83d40c0c144b5ae8de79e5599b91c2bb88e3c1e3de63bb30452d95f93 |
+| Summary SHA-256 | fb206d0fe1f60910cc6cd92b8e5678e8c1837c180d515d29bae2518f0865d31d |
+| Inventory SHA-256 | aa55ab44d3bce3f6a6b6a0ab14c66deca423f609edec6a19337e6cc5a1d713f9 |
+| Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
+
+Actual ZIP independently hashed, CRC checked, 48,120 distinct dynamic defined starts, 26,953 modeled (56.01%), 21,167 remaining; 17,202 machine, 16,981 semantic, 9,630 other named semantic, 26,964 incl non-dynamic.
+
+| Successful independent batch | Code commit | Native/compiled run | Artifact | New roots | Cases |
+|---|---|---|---|---:|---:|
+| Trivial copy forwarders | 706b75a42d74e28e778d39f25bc045ad9c439ea1 | 48990528373 | 16623298519 | 53 | 848 |
+| Allocate-and-copy raw-pointer | e9e8ecc23d28283527df560651adc1794a351e6a | 48991142180 | 16624186112 | 96 | 1536 |
+| AsyncResult copy constructors | 5834d4a399272943a3622d7e19ff39bea98e886a | 48991403561 | 16623542495 | 139 | 2224 |
+| Allocate-and-copy normal iterator | 5a9a3b5a1a0062f489fa3385d573bedef028dc53 | 48991806409 | 16624420038 | 96 | 1536 |
+| Total | | | | 384 | 6144 |
+
+All independently archive verified and disjoint from catalog 165. All targeted regressions passed. No new machine models, no arbitrary nontrivial object construction, concurrency or unwind claims. Exact constructor evidence and negative cases retained.
 
 
-- Trivial copy first run 48990232759 failed before replay because the exact extent helper also required no PC-relative relocations on excluded nontrivial target bodies. Keep full extent/hash/aliases checks for every target, require no relocation references on the actual admitted wrapper and memmove body only. Do not execute or credit excluded targets. Revised replay pending.
-
-
-- Second trivial copy run 48990378629 stopped before replay on duplicate underlying loop targets; regression 48990378614 passed. Actual inventory/rank shows 45 wrappers, 43 distinct loops (35 prior semantic, eight new); duplicate 0x1655e6c and 0x1685a74 each have two wrappers. Retain identical descriptor assertion and deduplicate only exact loop address. Revised cohort 53 distinct new roots/848 cases, four nontrivial exclusions. No failed-pass credit.
-
-
-- Pending pointer allocate-copy batch: 48 custom vector _M_allocate_and_copy roots plus 48 distinct 164-byte __uninitialized_copy_a raw-pointer loops. Re-derive all allocator arithmetic cohorts against pinned catalogs 160/162; run actual allocate, allocator identity, address-of, exact loop and ordered trait construct target entries. Explicit synthetic normally-returning snapshot at exact defined trait construct entry; source and destination bounded/disjoint, successful allocation and zero-length failed allocation cases only. Separate 48 normal-iterator loops and one std allocator route excluded. Intended 96 roots/1536 comparisons; no credit until pass.
+### Normal-iterator verification and consolidated copy construction
+- Iterator allocate-copy code 5a9a3b5a1a0062f489fa3385d573bedef028dc53, native/compiled run 48991806409 and regression 48991806080 success. Artifact 16624420038 ZIP 8fa8defb1a624cd4621bb6fb53d5eed15bee97ea1e116988deae74f4bc695026 (expiry 2027-01-11 15:31:27 UTC); evidence e7b493ccb7ee8f0f9329c868f0daa6cf92a54683906a486e41a18924180e8fa9, fixtures 695617712f395cc1e3e44360761538df2a750554a9c69245676838a657b3bda4, verdict 85676170ba6366417c79316e814e32d2ea35625ac5ecfd66938516927815260f. 48 custom allocator/copy roots and 48 separate 180-byte normal-iterator loops, 1536 comparisons, 2112 ordered synthetic trait construct snapshots; 672 lock/malloc/unlock each, 576 successful memset; 96 failed allocation cases only empty source interval. 3648 original iterator inequality calls, 7296 base helper calls, 2112 dereferences and increments. 49 separate pointer/std allocator paths excluded. No native rejects. The original loop, iterator helpers and allocator accounting execute; synthetic construct snapshots do not recover actual element constructors or lifetimes.
+- All four actual targeted archives independently downloaded, SHA-256/CRC checked and 384 distinct unmodeled dynamic starts verified against actual catalog 165 and each other; 6,144 comparisons. Trivial: 53 roots/848 cases, 636 memmove events, four exclusions; pointer: 96/1536; iterator: 96/1536; AsyncResult constructors: 139/2224, 2224 actual CAS increments, 5568 vptr stores, 76 exclusions. All four regressions 48990528440, 48991142238, 48991403420, 48991806080 passed. Three earlier failed workflows 48990232759, 48990378629, 48990857350 superseded; no credit. Projected 27,337/48,120 (56.81%), 20,783 remaining; 17,365 semantic, 17,202 machine unchanged. New verifier pins all four artifacts plus catalog 165 and exact dependency inspection, re-derives and replays all fixtures, exact digest/descriptor/compiled verdict checks, reused closure and dedup checks. Catalog 165 remains official until new full catalog succeeds and its inventory is independently checked.
+- Next: 69 JobAsync 132-byte constructors (73b4b2ac4d3b...) and 70 JobAsync 112-byte destructors (5cd69053ce0f...) share verified AsyncResultInternal copy and destructor closures; 67 JobUbiservicesCall and 67 JobAsyncWait constructors, 67 JobAsyncWait destructors. Inspect actual shared Job base and member dependencies before coverage. 67 remaining 56-byte forwarding constructors target 200-byte AsyncResult(const char*) bodies, require exact AsyncResultBase C2(char const*) at 0x143d554 plus typed InternalResult allocation/placement/constructor/SmartPtr creation; not copy constructors. 75 other shapes/base remain excluded from copy constructor batch, plus one ambiguous alias set. The 97 allocation/copy cohort has 96 custom roots and corresponding 96 loops recovered; one std::allocator route remains. 82 boost indirect invokers and 29 EntityComponent D0 require separate proof. Prefer named game-specific and machine candidates in parallel where feasible. No QoL changes.
 
 
 ### Verified trivial copy forwarders
