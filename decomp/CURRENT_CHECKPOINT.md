@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-12 UTC (catalog 169 independently verified; 137 new verified roots; catalog 170 running). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-12 UTC (catalog 170 independently verified; default String/HttpResponse batch pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -8,15 +8,25 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 
 | Field | Verified value |
 |---|---|
-| Catalog 169 code | 3c36dee34601c1336897689ae470fb546e29a89a |
-| Run | [49020991578](https://github.com/pandorasboy/something_not_interesting/actions/runs/49020991578), success |
-| Artifact | 16638481705, expires 2027-01-11 20:51:57 UTC |
-| ZIP SHA-256 | e35edf157c8f92256bc89c4b21314573bad5898aca2d311976d8d32b03c983ff |
-| Summary SHA-256 | 2c709dbfbc6ea57bc663d860e84f1e012e2d4bb25eefea84ce0513022fb77b9a |
-| Inventory SHA-256 | 6ff76df3ebe0c952adb533690c81189598b2f45dc13a2dc3f86676e5e38017f0 |
+| Catalog 170 code | 517545d086be66775095892fc81e45aea2080948 |
+| Run | [49027019065](https://github.com/pandorasboy/something_not_interesting/actions/runs/49027019065), success |
+| Artifact | 16640118330, expires 2027-01-11 21:43:23 UTC |
+| ZIP SHA-256 | 9aab52638d000c7789d4e26c86dba883dd7f1212b4bb1ea238ba7142af1fe727 |
+| Summary SHA-256 | a24fb98a08caf4ffe8b67ad0a4fafa13aeace16b8ca8996201f11c0c0df5c7f8 |
+| Inventory SHA-256 | 9c2b449c885de7edfbced70745ea434a8e9b749d9db2961f5275440c72d8441a |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-Actual ZIP independently hashed, CRC checked, 48,120 distinct dynamic defined starts, 27,767 modeled (57.70%), 20,353 remaining. 17,191 dynamic machine, 17,795 semantic, 27,778 incl non-dynamic. 137 pending verified roots / 2,192 comparisons. Projected 27,904/48,120 (57.99%), 20,216 remaining. Catalog 170 run 49027019065 pending aggregate verification.
+Actual ZIP independently hashed, CRC checked, 48,120 distinct dynamic defined starts, 27,904 modeled (57.99%), 20,216 remaining. 17,191 dynamic machine, 17,932 semantic, 27,915 incl non-dynamic. No new targeted credit yet.
+
+## Catalog 170 independently verified (2026-12-12 UTC)
+
+Catalog code 517545d086be66775095892fc81e45aea2080948; [run 49027019065](https://github.com/pandorasboy/something_not_interesting/actions/runs/49027019065) success, semantic regression 49027019370 success. Artifact 16640118330 expires 2027-01-11 21:43:23 UTC; ZIP SHA-256 9aab52638d000c7789d4e26c86dba883dd7f1212b4bb1ea238ba7142af1fe727; summary a24fb98a08caf4ffe8b67ad0a4fafa13aeace16b8ca8996201f11c0c0df5c7f8; inventory 9c2b449c885de7edfbced70745ea434a8e9b749d9db2961f5275440c72d8441a. Actual downloaded ZIP independently SHA/CRC checked; compared exact defined dynamic-start sets against catalog169 and actual 44+93 typed evidence roots. Delta exactly 137, zero lost, equal to union of two targeted batches (2192 comparisons). 48,120 defined dynamic starts, 27,904 modeled (57.99%), 20,216 remaining; 17,932 semantic; 17,191 machine on defined dynamic starts (17,202 across catalog entries); 27,915 modeled incl non-dynamic. No repeat credit.
+
+### Empty String/HttpResponse constructor closure in progress
+
+Code 4f264c3a814b74ac0ee9edef34c4d11f26ff75dc; [run 49032719479](https://github.com/pandorasboy/something_not_interesting/actions/runs/49032719479) and regression 49032719408 initially queued. Six candidates: 0x15b5a68 _S_construct (zero count, stateless allocator equality and sentinel return only), 0x14471ac String::InternalContent default, 0x14432b4 String default, 0x14b21d8 HttpHeader, 0x14b2958 HttpResponse, 0x1570314 typed HttpResponse InternalResult default. Uses pinned typed inspection and older deep String dependency evidence, re-derived String/allocator proof, exact deeper StringKeyMap machine manifests. Exact primary vptr/RTTI, self-linked map, null HttpEntity atomic exchange, successful 24-byte allocation/adoption, two load biases. Independent C++ model, 96 planned comparisons. No credit pending successful archive. Exclude nonempty fill construction, unwind, actual heap/thread lifetime or network behavior. Files semantic/http_default_construction.py, include/gt403/http_default_construction.hpp, tests/http_default_construction_native.cpp. Next: verify this workflow, then the actual typed HttpResponse 0x1525190 and 0xae2034 (distinct C1/C2 starts; forwarding 0x15168e8 specifically calls 0xae2034, not 0x1525190). Inspect remaining complex typed storage, FacadeInterface C2 and JobUbiservicesCall. Do not start a whole catalog until enough independently verified new roots; no QoL changes, force push, secret or binary committed.
+
+## Historical checkpoint (superseded by catalog 170)
 
 ## Catalog 169 independently verified (2026-12-12 UTC)
 
