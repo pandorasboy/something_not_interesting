@@ -258,20 +258,20 @@ def fixture(va,d,seed,raw):
     # snapshot model. No unexpected node/payload mutation is allowed.
     def get(b,o,n=8):return int.from_bytes(b[o:o+n],"little")
     h=result[0];assert get(h,40)==old_count+1
-    actual={p:result[i+1] for i,p in enumerate(nodes)}
-    assert get(actual[get(h,16)],0,4)==1
+    actual_nodes={p:result[i+1] for i,p in enumerate(nodes)}
+    assert get(actual_nodes[get(h,16)],0,4)==1
     seen=set()
     def check(p,par):
         if not p:return 1,[]
         assert p in nodes[:old_count+1] and p not in seen;seen.add(p)
-        b=actual[p];assert get(b,8)==par
+        b=actual_nodes[p];assert get(b,8)==par
         l,r=get(b,16),get(b,24);c=get(b,0,4);assert c in (0,1)
-        if not c:assert all(not q or get(actual[q],0,4)==1 for q in (l,r))
+        if not c:assert all(not q or get(actual_nodes[q],0,4)==1 for q in (l,r))
         a,ls=check(l,p);z,rs=check(r,p);assert a==z
         return a+c,ls+[p]+rs
     _,seq=check(get(h,16),header);assert len(seen)==old_count+1 and seq[0]==get(h,24) and seq[-1]==get(h,32)
     def order(k):return lift.sign_value(k,width*8) if signed else k
-    kvals=[order(get(actual[p],32,width)) for p in seq];assert kvals==sorted(set(kvals))
+    kvals=[order(get(actual_nodes[p],32,width)) for p in seq];assert kvals==sorted(set(kvals))
     vals=[va,seed,size,width,int(signed),OBJ,node,hint,parent,old_count,bias+d["allocation"]["rec"]["target_va"],bias+d["copy"]["rec"]["target_va"] if d["copy"] else 0,*nodes,*src,*[v for p in [OBJ,*nodes] for v in regions[p]]]
     out=[node,*[v for b in result for v in b],len(events),*[v for e in events for v in e]]
     return vals+out,dict(seed=seed,bias=bias,trace=trace,reads=sorted(reads),writes=sorted(writes),slot_reads=sorted(slot_reads),events=actual,inputs=vals,result=out)
