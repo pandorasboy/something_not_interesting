@@ -28,7 +28,7 @@ int main(int argc,char** argv) {
         if (!kinds.count(va) || kinds.at(va)!=kind || seed>=16 || n>31 || value>255 ||
             !seen.emplace(va,seed).second) return 3;
         auto obj=bytes(a), storage=bytes(b);
-        auto got=gt403::ByteVectorLifecycle::apply(obj,storage,0xa00100,allocation,n,static_cast<std::uint8_t>(value));
+        auto got=gt403::ByteVectorLifecycle::apply(kind,obj,storage,0xa00100,allocation,n,static_cast<std::uint8_t>(value));
         if (got!=result || obj!=bytes(c) || storage!=bytes(d)) {
             std::cerr<<"mismatch "<<std::hex<<va<<" seed "<<std::dec<<seed<<"\n";
             return 1;
