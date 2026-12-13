@@ -32,7 +32,7 @@ int main(int argc,char** argv){
         }
         ++comparisons;
     }
-    if(!f.eof()||seen.size()!=67||comparisons!=1072)return 5;
+    if(!f.eof()||seen.size()!=60||comparisons!=960)return 5;
     for(const auto& item:seen)if(item.second.size()!=16)return 5;
-    std::cout<<"models=67 comparisons=1072\n";
+    std::cout<<"models=60 comparisons=960\n";
 }

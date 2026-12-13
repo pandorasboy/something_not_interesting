@@ -39,12 +39,21 @@ def derive(data,rank,prior,extra,native,inspection,atomic,previous,allocation,ol
         if v in raw:assert raw[v]==b
         raw[v]=b
     g=p.groups[GROUP];assert len(g["members"])==67
-    models={};rows={}
+    models={};rows={};excluded=[]
     for r in g["members"]:
         v=r["va"];p.new(r);b=p.exact(r);raw[v]=b;assert len(b)==192 and rb.normalized(b,72,76,[48,64,100,116,132,152,168,176])==GROUP
         es={e["offset"]:p.binding(r,b,e["offset"]) for e in r["edges"]}
         assert set(es)=={48,64,100,116,132,152,168,176}
-        assert es[64]["target_va"]==fc.FACADE and es[100]["target_va"]==ha.C1 and es[116]["target_va"]==0x15193f0 and es[132]["target_va"]==0x1566c28
+        assert es[100]["target_va"]==ha.C1 and es[116]["target_va"]==0x15193f0 and es[132]["target_va"]==0x1566c28
+        # Identical normalized instructions have two distinct typed base
+        # bindings. Keep the copy-constructor specialization out of this
+        # initialized FacadeInternal& domain, retaining exact negative evidence.
+        if es[64]["target_va"]==0x14a9358:
+            assert es[64]["symbol"]=="_ZN11ubiservices15FacadeInterfaceC2ERKS0_" and current[0x14a9358]["defined_symbol"]=="1"
+            assert not current[0x14a9358]["semantic_model"] and not current[0x14a9358]["machine_lift"]
+            excluded.append(dict(va=v,name=r["name"],body_sha256=digest(b),reason="unproved_FacadeInterface_copy_constructor",binding=es[64]))
+            continue
+        assert es[64]["target_va"]==fc.FACADE
         assert es[152]["target_va"]==0x142779c and es[176]["symbol"]=="_Unwind_Resume"
         waitv=es[48]["target_va"];w=wd[waitv];owner=r["name"].rsplit("::JobUbiservicesCall(",1)[0];assert w["vtable"]["owner"]==owner.replace("JobUbiservicesCall<","JobAsyncWait<",1)
         dv=es[168]["target_va"];assert es[168]["symbol"].endswith("D2Ev") and es[168]["symbol"] in [a for _,a in symbols[dv]] and current[dv]["defined_symbol"]=="1" and current[dv]["name"]==w["vtable"]["owner"]+"::~JobAsyncWait()"
@@ -69,8 +78,8 @@ def derive(data,rank,prior,extra,native,inspection,atomic,previous,allocation,ol
             raw[branch]=stub;assert branch not in jb or jb[branch]==rec;jb[branch]=rec;je[v+off]=branch
         d=dict(w);d.update(wait_root=waitv,final_point=vp["point"],http_point=h["final_point"],storage_point=h["storage_point"],response_point=h["response_point"],closure=sorted(set(w["closure"])|set(h["closure"])|set(f["closure"])|{v,0x15193f0,0x1566c28}),job_edges=sorted(je.items()),job_bindings=list(jb.values()),job_slots=sorted(js.items()),vptr_loads=w["vptr_loads"]+h["vptr_loads"]+[(v+76,got)],dead_sites=sorted(set(h["dead_sites"])|set(f["dead_sites"])|{v+152,v+168,v+176,waitv+128,waitv+136,jc.JOB+252,jc.JOB+260}),vtable=vp,rtti_path=path,root_bindings=es,wait_descriptor=w)
         models[v]=d;rows[v]=r
-    assert len(models)==67
-    return models,rows,raw,edges,slots,bindings,dict(wait_common=wp,http_common=apf,facade_common=fp,wait_artifact=16636835979,http_async_artifact=16657603299,facade_artifact=16658081980),[]
+    assert len(models)==60 and len(excluded)==7
+    return models,rows,raw,edges,slots,bindings,dict(wait_common=wp,http_common=apf,facade_common=fp,wait_artifact=16636835979,http_async_artifact=16657603299,facade_artifact=16658081980),excluded
 
 def fixture(va,d,seed,raw,edges,slots,bindings):
     kind=1;mode=seed//2;bias=0x40000000+((seed&1)<<32)
@@ -407,7 +416,7 @@ def generate(a):
     (a.out/"job-ubiservices-call-constructors-evidence.json").write_text(json.dumps(report,separators=(",",":"))+"\n")
     for x in rejected[:5]:print(x)
     print(json.dumps(dict(models=len(models),native_cases=report["native_cases"],rejected=len(rejected))))
-    assert len(models)==67 and not rejected
+    assert len(models)==60 and len(excluded)==7 and not rejected
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("elf","catalog","old","old165","inspection","closure","fde","dependencies","atomic","previous","allocation","strings","jobdep","mutex","leaf","calls","private","jobhelpers","copy","job","wait","typed","current170","current","http","http_async","facade","out"):p.add_argument("--"+k,type=pathlib.Path,required=True)
