@@ -190,4 +190,9 @@ def verify(data,text,symbols,inputs,inspection,closure,fde,names,base,machine_ro
     assert not set(out)&set(more)
     out.update(more)
     assert len(out)==2282 and sum(r["native_cases"] for r in out.values())==39840
+    from verify_post180_consolidated import verify as verify_post180
+    more=verify_post180(data,text,symbols,inputs,rank,names,base,machine_rows,{**existing,**out})
+    assert not set(out)&set(more)
+    out.update(more)
+    assert len(out)==2420 and sum(r["native_cases"] for r in out.values())==44256
     return out
