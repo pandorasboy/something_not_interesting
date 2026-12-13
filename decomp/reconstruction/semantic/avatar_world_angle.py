@@ -99,7 +99,7 @@ def replay(d,seed):
     qregs=[getattr(ac,f"UC_ARM64_REG_Q{i}") for i in range(32)]
     saved={i:0x1234000000000000+seed*32+i for i in range(19,30)}
     for i,r in enumerate(regs):u.reg_write(r,0x5a000000+seed*32+i)
-    for i,x in saved.items():u.reg_write(regs[i],x)
+    for i,reg_value in saved.items():u.reg_write(regs[i],reg_value)
     for i,r in enumerate(qregs):u.reg_write(r,0x123456789abcdef0+i+seed)
     qsaved={i:u.reg_read(qregs[i])&MASK for i in range(8,16)}
     u.reg_write(regs[0],OBJ);u.reg_write(regs[30],STOP);u.reg_write(ac.UC_ARM64_REG_SP,SP)
