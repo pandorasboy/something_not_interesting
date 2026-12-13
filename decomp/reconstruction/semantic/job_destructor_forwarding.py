@@ -53,12 +53,23 @@ def derive(data,rank,current,inspection):
         assert gp["symbol"]==ref["symbol"] and p.vt[gp["symbol"]]["va"]==ref["symbol_va"]==t["vtable_va"]
         assert image.file_bytes(t["vtable_va"],8)==bytes(8) and not image.overlaps_reloc(t["vtable_va"],8) and t["address_point"]==t["vtable_va"]+16
         ss=[s for s in t["slots"].values() if s["target_va"]==v]
-        # A non-slot D2 is only eligible if its original D1 alias is
-        # present at this exact start (same condition as above).
-        if not ss:raise ValueError("no_primary_destructor_slot")
         assert all(image.defined_function(rb.relocation(image,s["slot_va"]),set(symbols))[0]==v for s in ss)
+        owner_slots=[]
+        if not ss:
+            # The separately exported HTTP D1 body is invoked through an
+            # exact direct PLT, not via a primary destructor slot. Prove the
+            # stored table by its owner RTTI and actual same-owner destructor
+            # slot aliases, without asserting this entry is a virtual target.
+            if v!=HTTP:raise ValueError("no_primary_destructor_slot")
+            prefix=tuple(a[:-4] for a in r["aliases"])
+            for s in t["slots"].values():
+                q=s["target_va"]
+                if any(a.endswith(("D0Ev","D1Ev","D2Ev")) and a[:-4] in prefix for _,a in symbols[q]):
+                    assert image.defined_function(rb.relocation(image,s["slot_va"]),set(symbols))[0]==q
+                    owner_slots.append(s)
+            assert owner_slots,(owner,"no_same_owner_destructor_slot")
         assert struct.unpack_from("<II",b,28)==(0x91004021,0xf9000001)
-        return dict(got=got,table=t["vtable_va"],point=t["address_point"],rtti="_ZTI"+gp["symbol"][4:],relocation=gp,primary_slots=ss)
+        return dict(got=got,table=t["vtable_va"],point=t["address_point"],rtti="_ZTI"+gp["symbol"][4:],relocation=gp,primary_slots=ss,same_owner_slots=owner_slots)
     def boundary(c):
         assert c["rec"]["symbol"].endswith(("D1Ev","D2Ev"))
         return c
