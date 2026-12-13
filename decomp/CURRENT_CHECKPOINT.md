@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 176 independently verified; catalog 177 run 49117847602 in progress; 27 verified roots pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-13 UTC (catalog 177 independently verified; zero verified roots pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -8,15 +8,15 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 
 | Field | Verified value |
 |---|---|
-| Catalog 176 code | 84add2dddac4d3e6071952b4bfc34be327026503 |
-| Run | [49109304564](https://github.com/pandorasboy/something_not_interesting/actions/runs/49109304564), success |
-| Artifact | 16674799814, expires 2027-01-12 13:03:42 UTC |
-| ZIP SHA-256 | 66ed850ee1d73530408b2909e1d6f56502b06b2885fd9d9ef6efdebf6aad0a27 |
-| Summary SHA-256 | 5fc7fc9aef02e874307b0aa2dca5e1f616f326985ba59d27275695c5346902d6 |
-| Inventory SHA-256 | ebfab05021c445dd918c2b0140e1cc382915c9352f10cda0f6dd7408aa7db69e |
+| Catalog 177 code | 43120af1f4d696d7f661b1d19bf8c5143b9ef45c |
+| Run | [49117847602](https://github.com/pandorasboy/something_not_interesting/actions/runs/49117847602), success |
+| Artifact | 16679685859, expires 2027-01-12 14:28:23 UTC |
+| ZIP SHA-256 | cf219606e4ecaf5dd66599ca819ebdd188c32e09a7ed531312dec21150f99138 |
+| Summary SHA-256 | 73f5f38f473721bd3605f36ce454c42d1e776645e43a835c85d3ec9094c17b14 |
+| Inventory SHA-256 | 45e0f2062c875f20eabf8abefd94350cf384b710fb2596235ded31ff3cc720e0 |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-Actual ZIP independently SHA/CRC checked. 48,120 defined starts, 29,010 modeled (60.29%), 19,110 remaining; exact +220, no lost. 17,191 dynamic machine, 19,038 semantic, 29,021 including non-dynamic. 27 verified pending roots/464 cases; projected 29,037 (60.34%), 19,083 remaining. Catalog177 code `43120af1f4d696d7f661b1d19bf8c5143b9ef45c`; run [49117847602](https://github.com/pandorasboy/something_not_interesting/actions/runs/49117847602) in progress; semantic regression 49117847573 passed.
+Actual ZIP independently SHA/CRC checked. 48,120 defined starts, 29,037 modeled (60.34%), 19,083 remaining; exact +27, no lost, 464 comparisons. 17,191 dynamic machine, 19,065 semantic, 29,048 including non-dynamic. Zero verified pending roots; regression 49117847573 passed. The 41 previously inspected roots remain unmodeled.
 
 ## Catalog 170 independently verified (2026-12-12 UTC)
 
@@ -1162,3 +1162,14 @@ Catalog176 remains the official baseline (29,010/48,120). Downloaded catalog176 
 ### Catalog 177 run recorded
 
 Consolidation code 43120af1f4d696d7f661b1d19bf8c5143b9ef45c. [Run 49117847602](https://github.com/pandorasboy/something_not_interesting/actions/runs/49117847602) in progress, downloading pinned inputs; [semantic regression 49117847573](https://github.com/pandorasboy/something_not_interesting/actions/runs/49117847573) completed successfully. Previous unchanged catalog run 49115354058 still building, no new credit expected. No additional runs manually dispatched. Local independent check of actual archives this session: catalog175/176 defined-start sets identical, exact +220 with no lost; both pending reports independently checked for CRC, matching ELF identity, exact defined/unmodeled/disjoint roots, body word-to-hash consistency, catalog names, distinct ordered seeds, and reconstruction of every original fixture line from saved inputs/results. 400+64 rows exactly match pinned compiled verdicts, zero final structural/replay rejects; CalulateHandPos is already modeled and excluded from new roots. This is an offline artifact-accounting check, not a fresh native replay. Official 29,010/48,120 (60.29%); expected 29,037 (60.34%) after successful catalog177 and independent ZIP/delta verification. Next: check run 49117847602 and its artifact; if unsuccessful preserve exact diagnostics, if successful verify +27 exact set from the two reports. The previously blocked 14-constructor implementation remains unperformed, with no new roots or tests claimed. No changes to QoL, binary, secrets or default branch.
+
+
+## Catalog 177 independently verified (2026-12-13 UTC)
+
+Code 43120af1f4d696d7f661b1d19bf8c5143b9ef45c; [run 49117847602](https://github.com/pandorasboy/something_not_interesting/actions/runs/49117847602) success, finished 2026-12-13 14:28:27 UTC; semantic regression 49117847573 success. Actual artifact 16679685859 expires 2027-01-12 14:28:23 UTC. Downloaded ZIP SHA-256 cf219606e4ecaf5dd66599ca819ebdd188c32e09a7ed531312dec21150f99138, CRC clean. Summary SHA-256 73f5f38f473721bd3605f36ce454c42d1e776645e43a835c85d3ec9094c17b14; inventory 45e0f2062c875f20eabf8abefd94350cf384b710fb2596235ded31ff3cc720e0.
+
+Independently compared actual catalog176 and 177 inventories and both targeted archives (ZIP digests and CRC validated). Exactly 48,120 unique defined starts in each, identical defined-address sets, exact +27 modeled addresses equal to the disjoint union of the 25 recursive tree-copy and 2 hand-rotation roots. All 27 new catalog semantic names match their original reports. No lost modeled starts, no machine/semantic model changes among the 29,010 previously modeled starts. Original reports contain 400+64 comparisons with matching compiled verdicts, zero final structural or replay rejections. Official 29,037/48,120 (60.34%), 19,083 remaining; dynamic machine 17,191, semantic 19,065, total including non-dynamic 29,048. Broad-family semantic 14,101/169,392 comparisons. Zero verified pending roots. These counts denote modeled function starts under documented bounded domains, not complete source/runtime equivalence.
+
+The accidental unchanged rebuild 49115354058 also succeeded, artifact 16678348500 expires 2027-01-12 14:19:00 UTC, ZIP SHA-256 75b728b951bd2fb39e5ac09dcd1c684b16f62550f33546929ffcf7d7fe233e7c, CRC clean. Its summary and inventory are byte-identical to catalog176 (same SHA-256s), and it contributes zero new credit. Keep original pinned catalog176 artifact 16674799814; do not substitute the repeat unnecessarily.
+
+Checked the already existing inspection JSON in artifact 16674759104 against catalog177: SHA-256 c2436d1ad47691eda481a25489ca72ffc3832bd2ac1bf249d1915615d3c90fad, 41 distinct roots all still defined and unmodeled, zero coverage credit. Prior 14 constructor implementation remains blocked and unperformed; the other 27 inspection candidates are also unpromoted. No fresh native reconstruction or replay performed this session; no additional full workflow launched. Current work is limited to verifying the completed consolidation and preserving its reproducible checkpoint. No QoL/default-branch changes, secret disclosure, binary commits or force updates.
