@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 177 independently verified; zero verified roots pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-13 UTC (catalog 177 independently verified; host contract regression passed; zero verified roots pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -1173,3 +1173,8 @@ Independently compared actual catalog176 and 177 inventories and both targeted a
 The accidental unchanged rebuild 49115354058 also succeeded, artifact 16678348500 expires 2027-01-12 14:19:00 UTC, ZIP SHA-256 75b728b951bd2fb39e5ac09dcd1c684b16f62550f33546929ffcf7d7fe233e7c, CRC clean. Its summary and inventory are byte-identical to catalog176 (same SHA-256s), and it contributes zero new credit. Keep original pinned catalog176 artifact 16674799814; do not substitute the repeat unnecessarily.
 
 Checked the already existing inspection JSON in artifact 16674759104 against catalog177: SHA-256 c2436d1ad47691eda481a25489ca72ffc3832bd2ac1bf249d1915615d3c90fad, 41 distinct roots all still defined and unmodeled, zero coverage credit. Prior 14 constructor implementation remains blocked and unperformed; the other 27 inspection candidates are also unpromoted. No fresh native reconstruction or replay performed this session; no additional full workflow launched. Current work is limited to verifying the completed consolidation and preserving its reproducible checkpoint. No QoL/default-branch changes, secret disclosure, binary commits or force updates.
+
+
+### Permanent host contract regression (2026-12-13 UTC)
+
+Code d467d688d80574fca1cd809748f82328c62b0d26 added `decomp/reconstruction/tests/bounded_model_contracts.cpp` to CMake/CTest. Tests existing tree-copy and hand-rotation C++ models without the original ELF: all 25 nonempty ancestor-closed seven-position tree shapes in both copy boundary modes (50 host cases), exact destination snapshots, preserved source, right-first boundary order, eight malformed tree inputs, two synthetic hand-position variants and ten invalid hand input/boundary cases. No modifications to already verified native fixtures or model implementations. [Regression 49122732017](https://github.com/pandorasboy/something_not_interesting/actions/runs/49122732017), job 151107496085, completed successfully; build and CTest log checked, new test 22/22 passed, 100% (22/22) tests passed. Host tests are not fresh native replay and receive zero coverage credit. Catalog177 remains 29,037/48,120 (60.34%), no verified pending roots; prior native constructor attempt remains unperformed, 41 candidate roots remain unmodeled. No new full catalog rebuild, QoL changes, binary commits or force updates.
