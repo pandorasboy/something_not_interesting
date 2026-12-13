@@ -47,7 +47,7 @@ def derive(data,rank,prior,extra,native,inspection,atomic,previous,allocation,ol
     assert [len(raw[v]) for v in ROOTS]==[200,212,56]
     assert rows[C1]["aliases"]==["_ZN11ubiservices11AsyncResultINS_12HttpResponseEEC1EPKc"] and rows[C2]["aliases"]==["_ZN11ubiservices11AsyncResultINS_12HttpResponseEEC2EPKc"]
     assert struct.unpack_from("<6I",raw[C1],72)==(0xd2800d00,0x52800081,0x52800042,0x52a81803,0x528001a5,struct.unpack_from("<I",raw[C1],92)[0])
-    assert struct.unpack_from("<4I",raw[C2],48)==(0x52800d00,0x52800081,0x52a81803,0x2a1f03e2)
+    assert struct.unpack_from("<4I",raw[C2],48)==(0x52800d00,0x321e03e1,0x52a81803,0x2a1f03e2)
     assert [a["mnemonic"] for a in rows[C2]["asm"][31:38]]==["ldaxr","add","stlxr","cbnz","ldaxr","stlxr","cbnz"]
     def point(v,ao,owner,reg=1):
         aw,lw=struct.unpack_from("<II",raw[v],ao)
