@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 172 independently verified; 205 verified bulk roots pending catalog 173). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-13 UTC (catalog 173 independently verified; vector range erase batch prepared). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -8,15 +8,15 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 
 | Field | Verified value |
 |---|---|
-| Catalog 172 code | a29f2808c9836d57fa23670810b46aa10f1c81c9 |
-| Run | [49084687935](https://github.com/pandorasboy/something_not_interesting/actions/runs/49084687935), success |
-| Artifact | 16665029857, expires 2027-01-12 08:43:50 UTC |
-| ZIP SHA-256 | 434d58a408d2b3cebe665d6663ec8b7c643b0e80da77e0203ab7ed58446f7c9c |
-| Summary SHA-256 | e5872636b2adcbd02604afb04c8948791b3a44002ae016d510d5d49633b5031f |
-| Inventory SHA-256 | b42925fde22cf993cde9d8b6f79b6acb6ffa2439f11ad57725b8a758366c506f |
+| Catalog 173 code | f5582fc889064758e0c64ccd27ebd02c47a3cdff |
+| Run | [49091328606](https://github.com/pandorasboy/something_not_interesting/actions/runs/49091328606), success |
+| Artifact | 16667981941, expires 2027-01-12 09:51:37 UTC |
+| ZIP SHA-256 | 7722ea55896d36c608cb670a214f0a63b8df1ae4b1cb883cb80cf13e15d2ba8f |
+| Summary SHA-256 | 5de77f5bca6fb8574daeff98589f527543dcdbe058ab3768f358d0cda4dbbce9 |
+| Inventory SHA-256 | 436e5a3f01ee2629936acd9c29f2eb7ac4f5f038f4985163b5a660078586b94c |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-Actual ZIP independently hashed and CRC checked. 48,120 dynamic defined starts, 27,993 modeled (58.17%), 20,127 remaining; exactly nine new roots, no lost roots. 17,191 dynamic machine, 18,021 semantic, 28,004 including non-dynamic. 205 verified pending roots / 3808 native/C++ comparisons; projected 28,198/48,120 (58.60%), 19,922 remaining. Consolidation prepared.
+Actual ZIP independently hashed and CRC checked. 48,120 dynamic defined starts, 28,198 modeled (58.60%), 19,922 remaining; +205 exact verified union, zero lost. 17,191 dynamic machine, 18,226 semantic, 28,209 including non-dynamic. No pending verified roots; 79 vector range candidates prepared.
 
 ## Catalog 170 independently verified (2026-12-12 UTC)
 
@@ -1034,3 +1034,9 @@ Baseline catalog 172 remains authoritative until consolidated catalog 173 succee
 Catalog consolidation rederives every descriptor, original word sequence, replay case, fixture text, rejection and compiled verdict; disjoint from all existing semantic/machine roots. Next prioritize remaining shared families: 78 Boost slot constructors (nonnull tracked-object path needs original weak-pointer/vector allocation closure), 64 typed JobUbiservicesCall destructors, numeric tree insertion/create-node/erase families. These are candidates, not credited. Keep exact binary private; do not modify QoL branch, force push, or commit raw binary.
 
 Catalog 173 consolidation commit `f5582fc889064758e0c64ccd27ebd02c47a3cdff`; [catalog run 49091328606](https://github.com/pandorasboy/something_not_interesting/actions/runs/49091328606), regression run 49091328642, both in progress at last check. On resume, inspect actual outcomes, download/hash/CRC-check catalog ZIP and compare exact defined-start delta with the 205-root union before promoting the baseline.
+
+
+## Catalog 173 verified; vector-range erasure batch prepared (2026-12-13 UTC)
+
+Catalog code f5582fc889064758e0c64ccd27ebd02c47a3cdff, run 49091328606 and regression 49091328642 successful. Artifact 16667981941 expires 2027-01-12 09:51:37 UTC; independently downloaded ZIP SHA 7722ea55896d36c608cb670a214f0a63b8df1ae4b1cb883cb80cf13e15d2ba8f, CRC clean. Summary 5de77f5bca6fb8574daeff98589f527543dcdbe058ab3768f358d0cda4dbbce9; inventory 436e5a3f01ee2629936acd9c29f2eb7ac4f5f038f4985163b5a660078586b94c. Compared actual catalog172 and173 inventories: identical 48,120 defined starts, +205 exactly equal to union of three independently verified targeted reports, no lost starts. Official 28,198/48,120 (58.60%), remaining 19,922, semantic 18,226, machine dynamic 17,191. Latest triage 463 small-instruction candidates, 1954 one-distinct-unsupported-word short entries. No pending verified roots.
+New vector_range_erase.py and independent C++ header/test/workflow cover 45 original iterator _Destroy and 34 _M_erase_at_end candidates. Re-derive exact root and helper bodies, PLT relocations, stride, iterator comparison and advance, vector size/allocator access, raw destruction loop and conditional nonmutating exact allocator-traits destroy boundary. Empty and nonempty bounded ranges, both load biases, exact native read/write and event sets, ABI guards and C++ comparisons. No actual element destruction, deallocation or lifetime claim. 79 candidates, not credited pending successful evidence. Next 60 _M_destroy_node and 59 recursive _M_erase roots with exact allocator boundaries, plus job shared destructors.
