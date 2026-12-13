@@ -140,4 +140,9 @@ def verify(data,text,symbols,inputs,inspection,closure,fde,names,base,machine_ro
     assert not set(out)&set(more)
     out.update(more)
     assert len(out)==951 and sum(r["native_cases"] for r in out.values())==15216
+    from verify_http_job_consolidated import verify as verify_http_job
+    more=verify_http_job(data,text,symbols,inputs,rank,native,prior,extra,names,base,machine_rows,{**existing,**out})
+    assert not set(out)&set(more)
+    out.update(more)
+    assert len(out)==1031 and sum(r["native_cases"] for r in out.values())==16496
     return out
