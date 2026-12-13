@@ -84,6 +84,14 @@ def fixture(va,d,seed,raw,literals):
     for p,b in literals.items():mem(bias+p,b)
     for p,b in regions.items():mem(p-16,bytes([0xa5])*16+b+bytes([0x5a])*16)
     mem(STACK,bytes(0x8000));mem(STOP,b"\xc0\x03\x5f\xd6")
+    # Original STR D0 followed by LDP/LDR Q reads the unwritten upper
+    # half of two stack spill slots. The subsequent lane-1 insertion and
+    # 2S arithmetic discard those bits. Explicitly initialize only these
+    # 16 bytes with seed-dependent data, and allow reads at their exact PCs.
+    scratch={SP-0xa0+8:bytes((seed*29+k*13)&255 for k in range(8)),
+             SP-0xa0+0x28:bytes((seed*31+k*17)&255 for k in range(8))}
+    for p,b in scratch.items():u.mem_write(p,b)
+    scratch_reads=set()
     regs=[getattr(ac,f"UC_ARM64_REG_X{k}") for k in range(29)]+[ac.UC_ARM64_REG_FP,ac.UC_ARM64_REG_LR]
     saved={k:0x1234000000000000+seed*32+k for k in range(19,30)}
     for k,r in enumerate(regs):u.reg_write(r,0x5a000000+seed*32+k)
@@ -103,7 +111,11 @@ def fixture(va,d,seed,raw,literals):
         s=span(at,n)
         if STACK<=at and at+n<=SP:
             if k==UC_MEM_WRITE:stack_written.update(s)
-            elif not s<=stack_written:return fail(("uninitialized_stack",at,n))
+            elif not s<=stack_written:
+                permitted={HAND+208:span(SP-0xa0+8,8),HAND+304:span(SP-0xa0+0x28,8)}.get(last[0],set())
+                missing=s-stack_written
+                if not missing<=permitted:return fail(("uninitialized_stack",at,n))
+                scratch_reads.update(missing)
         elif k!=UC_MEM_WRITE and s<=allowed_slots:slot_reads.update(s)
         elif k!=UC_MEM_WRITE and s<=immutable:immutable_reads.update(s)
         elif s<=(wr if k==UC_MEM_WRITE else rd):
@@ -160,13 +172,14 @@ def fixture(va,d,seed,raw,literals):
     assert all(u.reg_read(qregs[k])&((1<<64)-1)==x for k,x in qsaved.items())
     fpsr=u.reg_read(ac.UC_ARM64_REG_FPSR);assert u.reg_read(ac.UC_ARM64_REG_FPCR)==0 and fpsr in (0,16)
     assert slot_reads==allowed_slots and reads==rd and writes==wr and immutable_reads==immutable
+    assert scratch_reads==set().union(*(span(p,8) for p in scratch))
     assert trace.count(HAND)==1
     assert all(bytes(u.mem_read(p,len(b)))==b for p,b in regions.items() if p!=OUT)
     assert bytes(u.mem_read(OUT+8,8))==regions[OUT][8:]
     assert all(bytes(u.mem_read(p-16,16))==bytes([0xa5])*16 and bytes(u.mem_read(p+len(b),16))==bytes([0x5a])*16 for p,b in regions.items())
     vals=[va,seed,kind,flag,*map(bits,(angle,*base,*offset,*scale,*inputs)),*[int.from_bytes(literals[p],"little") for p in LITERALS]]
     out=[*struct.unpack("<2I",bytes(u.mem_read(OUT,8))),len(actual),*[x for e in actual for x in e]]
-    return vals+out,dict(seed=seed,bias=bias,trace=trace,reads=sorted(reads),writes=sorted(writes),immutable_reads=sorted(immutable_reads),slot_reads=sorted(slot_reads),events=actual,fpsr=fpsr,inputs=vals,result=out)
+    return vals+out,dict(seed=seed,bias=bias,trace=trace,reads=sorted(reads),writes=sorted(writes),immutable_reads=sorted(immutable_reads),slot_reads=sorted(slot_reads),events=actual,initialized_dead_stack={str(p):list(b) for p,b in scratch.items()},dead_stack_reads=sorted(scratch_reads),fpsr=fpsr,inputs=vals,result=out)
 
 def generate(a):
     data=a.elf.read_bytes()

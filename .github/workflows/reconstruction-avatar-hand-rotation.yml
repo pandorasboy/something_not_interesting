@@ -28,6 +28,7 @@ jobs:
           curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
           echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
       - name: Verify pinned archive identities
+        id: pinned
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -53,8 +54,10 @@ jobs:
           count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["models"]))' "$RUNNER_TEMP/avatar-hand-rotation/avatar-hand-rotation-evidence.json")"
           "$RUNNER_TEMP/avatar-hand-rotation-native" "$RUNNER_TEMP/avatar-hand-rotation/avatar-hand-rotation-fixtures.txt" "$count" | tee "$RUNNER_TEMP/avatar-hand-rotation/compiled-native-result.txt"
       - name: Inspect next tree and vector constructor dependencies
+        if: ${{ !cancelled() && steps.pinned.outcome == 'success' }}
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/avatar-hand-rotation"
           "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/tree_vector_copy_inspection.py --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --inspection "$RUNNER_TEMP/inspection" --out "$RUNNER_TEMP/avatar-hand-rotation/next-inspection"
       - uses: actions/upload-artifact@v4
         if: always()
