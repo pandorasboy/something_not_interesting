@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 170 independently verified; 84 verified targeted roots; catalog 171 running). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-13 UTC (catalog 171 independently verified; 4 verified game roots pending; avatar transform replay prepared). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -8,15 +8,15 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 
 | Field | Verified value |
 |---|---|
-| Catalog 170 code | 517545d086be66775095892fc81e45aea2080948 |
-| Run | [49027019065](https://github.com/pandorasboy/something_not_interesting/actions/runs/49027019065), success |
-| Artifact | 16640118330, expires 2027-01-11 21:43:23 UTC |
-| ZIP SHA-256 | 9aab52638d000c7789d4e26c86dba883dd7f1212b4bb1ea238ba7142af1fe727 |
-| Summary SHA-256 | a24fb98a08caf4ffe8b67ad0a4fafa13aeace16b8ca8996201f11c0c0df5c7f8 |
-| Inventory SHA-256 | 9c2b449c885de7edfbced70745ea434a8e9b749d9db2961f5275440c72d8441a |
+| Catalog 171 code | 1a7b9688d9df98566c49f3ccb5877d6e51e3fdb3 |
+| Run | [49076394690](https://github.com/pandorasboy/something_not_interesting/actions/runs/49076394690), success |
+| Artifact | 16661917502, expires 2027-01-12 07:10 UTC |
+| ZIP SHA-256 | 51327bec28d1515164f4e77d974ad7897f8131fc2efd00bf9a0f36009f70a293 |
+| Summary SHA-256 | 62ba308b4617d4fa5a1b5743f6d11780114bfc6d4437511d04c538a5fe91d27f |
+| Inventory SHA-256 | 27bfe42790f183504edf9964ebd79c88a068e025deeabec712b60240fc4b7ffb |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-Actual ZIP independently hashed, CRC checked, 48,120 distinct dynamic defined starts, 27,904 modeled (57.99%), 20,216 remaining. 17,191 dynamic machine, 17,932 semantic, 27,915 incl non-dynamic. 84 pending independently verified roots / 1,344 comparisons, combined projected 27,988/48,120 (58.16%), 20,132 remaining. Catalog171 run 49076394690 pending aggregate verification of 80 constructor roots; four game roots await later consolidation.
+Actual ZIP independently hashed and CRC checked, 48,120 distinct dynamic defined starts, 27,984 modeled (58.15%), 20,136 remaining. Exactly 80 new roots, no lost roots, exact union of six verified targeted archives. 17,191 dynamic machine, 18,012 semantic, 27,995 incl non-dynamic. Four pending independently verified game roots / 64 comparisons, projected 27,988/48,120 (58.16%), 20,132 remaining. Two avatar transform candidates unverified; see latest entry below.
 
 ## Catalog 170 independently verified (2026-12-12 UTC)
 
@@ -981,3 +981,9 @@ At the end of each session replace sections 1–2 with the new verified checkpoi
 - Next batch: a concrete actionable target, relevant script/workflow, and artifact inputs.
 
 A fresh agent should be able to act after reading this file, AGENTS.md, and the latest evidence without the previous chat. The remote branch is the shared checkpoint; push authorized local changes or merge the cloud PR before switching environments.
+
+
+### Catalog 171 independently verified; avatar transform replay prepared (2026-12-13 UTC)
+
+- Catalog code 1a7b9688d9df98566c49f3ccb5877d6e51e3fdb3, [run 49076394690](https://github.com/pandorasboy/something_not_interesting/actions/runs/49076394690) success; all catalog steps successful, regression 49076394718 passed as recorded previously. Artifact 16661917502 expires 2027-01-12 07:10 UTC; ZIP SHA-256 51327bec28d1515164f4e77d974ad7897f8131fc2efd00bf9a0f36009f70a293; summary SHA-256 62ba308b4617d4fa5a1b5743f6d11780114bfc6d4437511d04c538a5fe91d27f; inventory SHA-256 27bfe42790f183504edf9964ebd79c88a068e025deeabec712b60240fc4b7ffb. Independently downloaded ZIPs, SHA/CRC checked targeted archives, compared actual native-functions.tsv dynamic-start sets: both 48,120, exactly 80 new modeled starts, zero lost, exact union of six constructor archive root sets (6+3+3+60+1+7), 1280 comparisons, no overlaps. Official 27,984/48,120 (58.15%), remaining 20,136; semantic 18,012; machine 17,191 dynamic / 17,202 across catalog entries; modeled incl non-dynamic 27,995. Four game roots/64 comparisons from 16660706813 remain disjoint and pending, projected 27,988 (58.16%), remaining 20,132. Do not count them twice.
+- New unverified targeted candidates: GetWorldTransform 0xfcf7d4 and GetLocalScale 0xfcf848. Source semantic/avatar_transform.py, independent include/gt403/avatar_transform.hpp and tests/avatar_transform_native.cpp, workflow reconstruction-avatar-transform.yml. Original Mat4 0x9f7d48 -> Mat3 0x9f26e0 -> multiply 0x9f2b78, length 0xa01494 twice; exact historical inspection regenerated against catalog170 and current unmodeled roots checked against catalog171. Hidden x8 output, initialized TLS guard, exact local PLT bindings, finite binary32 cases, disjoint inputs/output, checked read/write and trace sets, C++ contraction disabled; 32 cases per root planned. Exclude sqrtf exceptional tail and stack-check failure. No credit pending actual successful archive. Separate diagnostic for direct non-dynamic 0x17a7620 from 0xfcf4ec: unique FDE extent, no overlap, original bytes and outgoing edges; does not execute or promote tree helper. Keep world-scale uninitialized stack reads and world-angle atan2f boundary excluded. Top unsupported-word blockers in 171 are indirect call registers (67, 34, 31 sole-distinct-word candidates respectively); no blanket virtual binding. Next check push run, diagnose any failure, use tree evidence to construct bounded insertion/rebalance model and expand game wrapper set; consolidate only verified disjoint game batches. No QoL changes, force pushes, secrets or original binary committed.
