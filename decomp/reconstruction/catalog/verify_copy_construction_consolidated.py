@@ -165,4 +165,9 @@ def verify(data,text,symbols,inputs,inspection,closure,fde,names,base,machine_ro
     assert not set(out)&set(more)
     out.update(more)
     assert len(out)==1837 and sum(r["native_cases"] for r in out.values())==30000
+    from verify_post_tracked_consolidated import verify as verify_post_tracked
+    more=verify_post_tracked(data,text,symbols,inputs,rank,names,base,machine_rows,{**existing,**out})
+    assert not set(out)&set(more)
+    out.update(more)
+    assert len(out)==2057 and sum(r["native_cases"] for r in out.values())==33552
     return out
