@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 176 independently verified; catalog 177 consolidation of 27 verified roots prepared). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-13 UTC (catalog 176 independently verified; catalog 177 run 49117847602 in progress; 27 verified roots pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -16,7 +16,7 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 | Inventory SHA-256 | ebfab05021c445dd918c2b0140e1cc382915c9352f10cda0f6dd7408aa7db69e |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-Actual ZIP independently SHA/CRC checked. 48,120 defined starts, 29,010 modeled (60.29%), 19,110 remaining; exact +220, no lost. 17,191 dynamic machine, 19,038 semantic, 29,021 including non-dynamic. 27 verified pending roots/464 cases; projected 29,037 (60.34%), 19,083 remaining.
+Actual ZIP independently SHA/CRC checked. 48,120 defined starts, 29,010 modeled (60.29%), 19,110 remaining; exact +220, no lost. 17,191 dynamic machine, 19,038 semantic, 29,021 including non-dynamic. 27 verified pending roots/464 cases; projected 29,037 (60.34%), 19,083 remaining. Catalog177 code `43120af1f4d696d7f661b1d19bf8c5143b9ef45c`; run [49117847602](https://github.com/pandorasboy/something_not_interesting/actions/runs/49117847602) in progress; semantic regression 49117847573 passed.
 
 ## Catalog 170 independently verified (2026-12-12 UTC)
 
@@ -1157,3 +1157,8 @@ The proposed new 14-root tree copy constructor implementation was blocked by the
 ### Catalog 177 consolidation prepared (2026-12-13 UTC)
 
 Catalog176 remains the official baseline (29,010/48,120). Downloaded catalog176 and both verified pending reports remain hash/CRC clean. Integrated previously verified 25 recursive tree-copy and 2 rotated hand-position models into the catalog verification chain, preserving old 175 derivation inputs and checking disjointness against pinned 176 inventory. Added `catalog/verify_tree_copy_hand_consolidated.py`, appended its independent 27-root/464-case replay to the existing consolidated verifier (aggregate 2084/34016), and added exact catalog metadata/three pinned ZIPs to the catalog workflow. The new build must pass before any official credit; expected 29,037/48,120 (60.34%), no losses, 19,083 remaining. Original host-math synthetic cosf/sinf, exact dead-stack spill initializations, synthetic successful allocator and nontrivial value-copy snapshots retained; existing CalulateHandPos dependency counted zero extra. No new native reconstruction attempted following the earlier connector block. The preceding audit-only commit unexpectedly triggered an unchanged catalog run 49115354058 through catalog/**; regression 49115354032 passed. The new consolidation changes actual model inputs, so its build is necessary rather than a repeat of unchanged inputs. No QoL changes, original binary/secret commits, or force updates.
+
+
+### Catalog 177 run recorded
+
+Consolidation code 43120af1f4d696d7f661b1d19bf8c5143b9ef45c. [Run 49117847602](https://github.com/pandorasboy/something_not_interesting/actions/runs/49117847602) in progress, downloading pinned inputs; [semantic regression 49117847573](https://github.com/pandorasboy/something_not_interesting/actions/runs/49117847573) completed successfully. Previous unchanged catalog run 49115354058 still building, no new credit expected. No additional runs manually dispatched. Local independent check of actual archives this session: catalog175/176 defined-start sets identical, exact +220 with no lost; both pending reports independently checked for CRC, matching ELF identity, exact defined/unmodeled/disjoint roots, body word-to-hash consistency, catalog names, distinct ordered seeds, and reconstruction of every original fixture line from saved inputs/results. 400+64 rows exactly match pinned compiled verdicts, zero final structural/replay rejects; CalulateHandPos is already modeled and excluded from new roots. This is an offline artifact-accounting check, not a fresh native replay. Official 29,010/48,120 (60.29%); expected 29,037 (60.34%) after successful catalog177 and independent ZIP/delta verification. Next: check run 49117847602 and its artifact; if unsuccessful preserve exact diagnostics, if successful verify +27 exact set from the two reports. The previously blocked 14-constructor implementation remains unperformed, with no new roots or tests claimed. No changes to QoL, binary, secrets or default branch.
