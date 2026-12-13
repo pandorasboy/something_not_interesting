@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 175 independently verified; typed job destructor forwarding prepared). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-13 UTC (catalog 175 independently verified; 2 avatar roots verified; job/clone pending). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -16,7 +16,7 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 | Inventory SHA-256 | 3ea5716282d5a7eb09ff33a77ecc9671c5c37e646afa9f30fa77dd8654192c43 |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-Actual ZIP independently hashed and CRC checked. 48,120 defined starts, 28,790 modeled (59.83%), 19,330 remaining; exact +159, no lost. 17,191 dynamic machine, 18,818 semantic, 28,801 including non-dynamic. No new verified pending roots; job destructor forwarding prepared.
+Actual ZIP independently hashed and CRC checked. 48,120 defined starts, 28,790 modeled (59.83%), 19,330 remaining; exact +159, no lost. 17,191 dynamic machine, 18,818 semantic, 28,801 including non-dynamic. 2 verified pending roots/64 cases; projected 28,792; job and clone verification pending.
 
 ## Catalog 170 independently verified (2026-12-12 UTC)
 
@@ -1105,3 +1105,10 @@ Dedicated exact bounded inspection (tracked_job_avatar_inspection.py) with catal
 ## Catalog 175 independently verified (2026-12-13 UTC)
 
 Code 4ea82e36187a29ce2d546fd7e61248a19de837f5; run 49103750257 success; artifact 16672883053 expires 2027-01-12 12:03:51 UTC. Actual ZIP SHA 8af8c559a883a260df145e11e7e77ce66f3aaeb2e784b9e72fda800dc067024f CRC clean; summary a71a279043b463f7fc3da20cbbc8dfb8f17b09e8c5455e8ab155ef0b80ed106b; inventory 3ea5716282d5a7eb09ff33a77ecc9671c5c37e646afa9f30fa77dd8654192c43. Exact 159-root delta equals four-report union, no lost roots, unchanged defined set. Official 28,790/48,120 (59.83%), 19,330 remaining, semantic 18,818, dynamic machine 17,191. New job_destructor_forwarding driver targets 64 typed job roots, 29 derived job roots, two auto_ptr virtual dispatch wrappers, HTTP AsyncResult and FacadeInterface; original wrapper bodies execute, typed exact normal-return member/base teardown boundaries are explicitly nonmutating, no actual lifetime. No credit until targeted evidence passes. Next avatar constructor shared map and item lookup.
+
+
+### Parameterized avatar constructors verified; tree clone prepared (2026-12-13 UTC)
+
+- Code cb5254f3500e8cc62bc4432fbfe362eabf918757; run 49108132003 and regression 49108131876 success. Artifact 16674060702 expires 2027-01-12 12:14:11 UTC; ZIP a0eedb0bcc4bb26baabc717cb7fd193e8b5f585094e2bab76727666f9355c46f, evidence e794d5c33eb923833f4857b9808e0aaa971c6b0e3dd3df3f55d224cf5f095919, fixtures efdfd40b89fe1ae4834cbe0746ab96546dbc21aa034a16c6a467774c596112cf, verdict 061debbc0e33e3763282a6fa46f119872e5e8849ff2c7fa1f7a9ebefd4c15719. Actual ZIP SHA/CRC checked. 0xfcf5c8 and 0xff0770, 64 comparisons, 14 nonnull item lookups per root, no rejects. Original nine-pair map/FDE rebalancing, exact GLOB_DAT g_pApp, actual signed bounds and 0x470 item stride, synthetic app/vector address-only storage and successful malloc. No item content/rendering/lifetime/unwind claim. Scepter needs actual resident tile/surface target closure.
+- Job forwarding first failed abstract RestErrorHandler primary lookup, then HTTP direct D1 slot identity; corrected with exact derived RTTI and same-owner table proof. Run 49108018258 had 85 native accepted and 1 replay rejected (derived second HttpRequest auto_ptr overlapped shared native dispatcher), 11 structural exclusions; no credit until final compiled success. Code 4abfecd92b97d34df4a767a905a76a3bd819b377 executes additional actual auto_ptr with disjoint fixture pointee, run 49108205829 pending. Earlier failures retained.
+- New tree_clone_bulk recovers all 25 _M_clone_node candidates reusing exact verified creation closure, source value pointer, original color copy and child reset; parent untouched, typed successful synthetic allocation and explicit nontrivial copy snapshot. No credit pending verification.
