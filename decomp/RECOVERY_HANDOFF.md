@@ -1,6 +1,6 @@
 # GT 4.03 reconstruction handoff
 
-> **Resume from [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md) and [../AGENTS.md](../AGENTS.md).** Catalog 174 is the latest independently verified aggregate; 159 new roots pending catalog 175 consolidation. Earlier statements are historical.
+> **Resume from [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md) and [../AGENTS.md](../AGENTS.md).** Catalog 175 is the latest independently verified aggregate; typed job destructor forwarding prepared. Earlier statements are historical.
 
 Branch: `decomp-4.03`. Read `decomp/STATUS.md` and the latest successful whole-native catalog before selecting a batch. The authoritative binary SHA-256 is `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52`.
 
@@ -1517,3 +1517,8 @@ Dedicated exact bounded inspection (tracked_job_avatar_inspection.py) with catal
 - Next: use tracked-job-avatar-inspection for job destructor group (64 candidates; 63 known job-base mappings): exact shared HttpRequest/RestErrorHandler auto_ptr virtual destructor paths, FacadeInterface and HttpResponse/AsyncResult teardown, explicit normal path, no unproved terminal release. Prioritize shared closures rather than tiny overload batches. Also parameterized AvatarRenderObject and GenericAvatarRenderObject C2 (reuse map and FDE closure; prove ItemInfoManager GLOB_DAT/vector lookup). Inspect remaining group counts using latest inventory, retain 37 structural rejects.
 
 - Catalog 175 consolidation code `4ea82e36187a29ce2d546fd7e61248a19de837f5`; [run 49103750257](https://github.com/pandorasboy/something_not_interesting/actions/runs/49103750257), semantic regression 49103750248, both in progress at handoff. The current independently verified aggregate remains catalog 174. Check actual run/artifact and exact root-set delta before promotion.
+
+
+## Catalog 175 independently verified (2026-12-13 UTC)
+
+Code 4ea82e36187a29ce2d546fd7e61248a19de837f5; run 49103750257 success; artifact 16672883053 expires 2027-01-12 12:03:51 UTC. Actual ZIP SHA 8af8c559a883a260df145e11e7e77ce66f3aaeb2e784b9e72fda800dc067024f CRC clean; summary a71a279043b463f7fc3da20cbbc8dfb8f17b09e8c5455e8ab155ef0b80ed106b; inventory 3ea5716282d5a7eb09ff33a77ecc9671c5c37e646afa9f30fa77dd8654192c43. Exact 159-root delta equals four-report union, no lost roots, unchanged defined set. Official 28,790/48,120 (59.83%), 19,330 remaining, semantic 18,818, dynamic machine 17,191. New job_destructor_forwarding driver targets 64 typed job roots, 29 derived job roots, two auto_ptr virtual dispatch wrappers, HTTP AsyncResult and FacadeInterface; original wrapper bodies execute, typed exact normal-return member/base teardown boundaries are explicitly nonmutating, no actual lifetime. No credit until targeted evidence passes. Next avatar constructor shared map and item lookup.
