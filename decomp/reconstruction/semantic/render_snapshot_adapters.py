@@ -3,7 +3,7 @@
 Synthetic initialized snapshots only; no live game, ownership, allocations,
 renderer execution, network activity or capacity-growth semantics."""
 import argparse,csv,json,pathlib,struct
-from iterator_predicate_search import (Image,lift,df,Cs,CS_ARCH_ARM64,CS_MODE_ARM,digest,pinned,span,put,
+from iterator_predicate_search import (Image,lift,df,Cs,CS_ARCH_ARM64,CS_MODE_ARM,digest,pinned,span,
     CATALOG,SUMMARY_SHA,INVENTORY_SHA)
 from scalar_state_dispose import mc
 
@@ -15,6 +15,10 @@ NET=0x900100
 DATA=0xa00100
 VALUE=0xb00100
 CASES=64
+
+def store(b,off,value,width=8):
+    assert 0<=off<=len(b)-width and 0<=value<1<<(width*8)
+    b[off:off+width]=value.to_bytes(width,"little")
 
 def derive(data,current,game):
     assert digest(data)==lift.SHA==game["elf_sha256"] and game["coverage_credit"]==0
@@ -96,10 +100,10 @@ def replay(d,seed):
         if case==14:flags=0xfe
         if case==15:gate=255
         obj=bytearray((seed*19+i*7)&255 for i in range(0x2940));net=bytearray((seed*11+i*23)&255 for i in range(0x300))
-        put(obj,0x24f8,NET if present else 0)
-        put(obj,0x1c3e,flags,1);put(obj,0x1e11,sleep,1);put(obj,0x2930,gate,1)
+        store(obj,0x24f8,NET if present else 0)
+        store(obj,0x1c3e,flags,1);store(obj,0x1e11,sleep,1);store(obj,0x2930,gate,1)
         for buf,off,flip in ((obj,0x28a4,present),(net,0x21c,not present)):
-            for idx,value in ((6,head),(8,body),(2,face)):put(buf,off+idx,0x7ffe if flip else value,2)
+            for idx,value in ((6,head),(8,body),(2,face)):store(buf,off+idx,0x7ffe if flip else value,2)
         regions={OBJ:bytes(obj),NET:bytes(net)}
         base=(NET+0x21c) if present else (OBJ+0x28a4);calls_count=0
         def clothing(off):
