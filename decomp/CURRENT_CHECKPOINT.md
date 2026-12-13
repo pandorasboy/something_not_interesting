@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 178 independently verified; 52 verified roots pending catalog consolidation; latest host regression passed). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-13 UTC (catalog 179 independently verified; 107 iterator roots verified pending integration; render batch retry running). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -8,19 +8,19 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 
 | Field | Verified value |
 |---|---|
-| Catalog 178 code | 3cb2e89ed51e8321fff941034e985c302e69bd82 |
-| Run | [49126177542](https://github.com/pandorasboy/something_not_interesting/actions/runs/49126177542), success |
-| Artifact | 16682408615, expires 2027-01-12 15:46:12 UTC |
-| ZIP SHA-256 | d2ad8bb11dc7a46adf0d9bd499a8af60ec3fd55d2258d53bddb4d30d4568cd83 |
-| Summary SHA-256 | d318e544b456c73e1427fff10741867ffd0c0c12b3638fc90ba7459bd6243c01 |
-| Inventory SHA-256 | cbd795e51e11a34b77793a7a055c3e340181ca1b715a6c63781e671a1ac142cb |
+| Catalog 179 code | c54b9aa5219a7b9652fb09034cf8fb0a5a1c22f7 |
+| Run | [49131542757](https://github.com/pandorasboy/something_not_interesting/actions/runs/49131542757), success |
+| Artifact | 16685033157, expires 2027-01-12 16:40:23 UTC |
+| ZIP SHA-256 | fcc34184b222729df64f944d41a3c79818a67e01f8ef675765cf3bc115871477 |
+| Summary SHA-256 | 8b720e743c39e04d95823d1416ac9c3ecec42b8327e6f537fea4c95c3fd729cb |
+| Inventory SHA-256 | 160634ebe8ccbb20b4190966380bc4ab54ee4ffc7a0326beaffbe98351d8f8ba |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-48,120 defined starts, 29,074 modeled (60.42%), 19,046 remaining; exact +37 and no losses. 17,191 dynamic machine, 19,102 semantic, 29,085 including non-dynamic. 52 verified pending roots (1,664 native/compiled comparisons); projected 29,126/48,120 (60.53%), 18,994 remaining. Latest targeted regression 49131376180 passed 22/22.
+48,120 defined starts, 29,126 modeled (60.53%), 18,994 remaining; exact +52 and no losses. 17,191 dynamic machine, 19,154 semantic, 29,137 including non-dynamic. 107 verified pending roots (3,424 native/compiled comparisons); projected 29,233/48,120 (60.75%), 18,887 remaining. Latest explicitly checked regression 49139088279 passed 22/22.
 
 ## Active pending verification queue
 
-Full consolidation code c54b9aa5219a7b9652fb09034cf8fb0a5a1c22f7; [run 49131542757](https://github.com/pandorasboy/something_not_interesting/actions/runs/49131542757) last observed in_progress; regression 49131542707. Verify successful archive SHA/CRC, exact +52 defined-start delta and no losses. Both targeted batches independently verified; see latest appended audit for pins and limitations. Do not start another catalog while this run is active. Re-rank latest inventory after verification. Retain prior rejected constructors without retry.
+Three iterator artifacts 16684824397, 16686252776, 16685924761 independently validated, exact pins in latest audit. Render snapshot retry [49139468692](https://github.com/pandorasboy/something_not_interesting/actions/runs/49139468692) at 3b0fad630c70e10d47dbe3cdf52a24357afb09a6; no credit until success and evidence validation. Next consolidate all verified related roots in one catalog run. Retain previously rejected constructors without retry.
 
 ## Catalog 170 independently verified (2026-12-12 UTC)
 
@@ -1234,3 +1234,23 @@ Ordered-tree ZIP SHA-256 0f08b212e77a6768fefd82d7298bdd51c5b0d8dce97ddd3644779c5
 Geometry ZIP SHA-256 2d35be6fa97f3480479e69cc9715157ec0b782951be78831d83b045d030b04cd; evidence fd110695dd61218ccce8edd6952dc39e7498fad6ab88b559774be3747e2499d7; fixtures 25e99af9cf679a4eb3aab9259f53d3fce209fa25f6528ba78d7081ade54e525f; compiled verdict d782dbd91aa568b36514e37f7edac6c1765fa83cf8a69f4d39ae48b54608dff0. Expires 2027-01-12 16:01:49 UTC. Roots 0xe61448, 0xde7338, 0xda4df4; finite parallax and bounded tile-coordinate queries using initialized app singleton, original arithmetic and immutable literals. No real renderer, live game state, null singleton fallback, allocation or network. First run 49131166548 at 73d7e2c945f52626ddfd84607abc0d48675ed9b1 failed exact singleton relocation assertion; incorrect expected address 0x1e06ec0 corrected to inspection-confirmed 0x1e16ec0. No credit to failed run. Successful retry compared 96 fixtures; latest host regression 49131376180 passed 22/22. Game inspection 16660023881.
 
 Downloaded evidence verifies 52 distinct previously unmodeled defined starts, no overlap, original body word SHA/extent and ordered seed coverage. Catalog consolidation code c54b9aa5219a7b9652fb09034cf8fb0a5a1c22f7, run [49131542757](https://github.com/pandorasboy/something_not_interesting/actions/runs/49131542757) in progress on observation; regression 49131542707 in progress. Re-derives descriptors, replays all 1,664 cases and pins successful compiled fixtures/verdicts, preserves exclusions. Projected 29,126/48,120 (60.53%), 18,994 remaining; no aggregate credit until successful archive validation. Resume by verifying catalog delta +52 exactly with zero losses. Then re-rank remaining permitted high-yield families from latest inventory. Retain prior rejected constructors without retry.
+
+
+## Catalog 179 verified; 107 iterator follow-ups (2026-12-13 UTC)
+
+Catalog 179 code c54b9aa5219a7b9652fb09034cf8fb0a5a1c22f7; run 49131542757 success, regression 49131542707 success. Artifact 16685033157 expires 2027-01-12 16:40:23 UTC; ZIP fcc34184b222729df64f944d41a3c79818a67e01f8ef675765cf3bc115871477; summary 8b720e743c39e04d95823d1416ac9c3ecec42b8327e6f537fea4c95c3fd729cb; inventory 160634ebe8ccbb20b4190966380bc4ab54ee4ffc7a0326beaffbe98351d8f8ba. Downloaded ZIP SHA/CRC checked; defined set unchanged from catalog178, exactly +52 roots matching the two successful targeted batches, no lost roots. 29,126/48,120 (60.53%), 18,994 remaining, 17,191 dynamic machine, 19,154 semantic, 29,137 total including non-dynamic.
+
+| Batch | Code | Run | Artifact | Distinct roots / comparisons |
+|---|---|---|---|---:|
+| Iterator predicate search | 08dd0f77e12fc70fd3d0964f75cddb109e426051 | 49136689935 | 16684824397 | 72 / 2,304 |
+| Iterator equality adapter | cb6037611e4ad40c8059c8d905d361ac832cc9be | 49138876087 | 16686252776 | 18 / 576 |
+| Iterator unary predicate adapter | 9e0a60648c3bfa5057110d10a4e824eb24ca8d8a | 49139088103 | 16685924761 | 17 / 544 |
+
+All three runs succeeded, with zero structural exclusions or replay rejections. Actual downloaded ZIP SHA/CRC, original words/body hashes, root and seed uniqueness, exact fixture lines and compiled verdicts checked; 107 distinct previously unmodeled defined starts, 3,424 cases, 11,488 checked typed predicate events. No repeat credit for helpers. All use rank artifact 16609809024 and pinned catalog179.
+
+- Search ZIP 8abc0e9cfd2a8ac8f38d4f9859c4643b1a3b0ef1df3faeba6336cbdfa5711794; evidence 5985a4ef9f401a089580b7fe043c58f28c48ddd04262c51dba19f2cde449dbe6; fixtures 84dd41efe2d8ea853702f9b46034b562287b08a308c6cac1c6b5b0c1b8474716; compiled 895bb684335293401644168573549cfbfc934a089481269a321ada1fc1a3e1ab; expires 2027-01-12 16:51:48 UTC. 36 forwarding wrappers and 36 unrolled random-access loops; stride 1/8/48/56/64; initialized 0–15 element ranges, two biases, exact native distance/advancement, 10,368 synthetic typed predicate calls. No underlying key equality or cache semantics.
+- Equality adapter ZIP 6a2853f9cf6678d6e2e9a994540ac124c6e5dd219a61a97d7165e2a5f7bb3649; evidence b6faa8c9c3a7e199fa944d6b7291758b71f5a2a0b7c5ce75c5439c7d1b783f17; fixtures 5f914f9ec01cb1256690bbb36c76bb3b69e51e479756c35d325b0d29b66a5417; compiled a7a8dbf0ecbe2432eeba909168b1a9a28884255e9aba98ba5b3c36ada6d8db9e; expires 2027-01-12 17:12:23 UTC. Original iterator dereference, exact two argument addresses and typed equality result at concrete defined callee, 576 events; no actual String or CacheEntry equality.
+- Unary adapter ZIP 7ca82b3cb9f44251c2f8019c79a1ebd5e028bba5b065a8ca179eda59aa3765f6; evidence 2fd77df4037eece2d539bceee8e2988bd825ea6e09f2bae1ab884bcf29fec634; fixtures 5fcfee3433bc6bb610473578e41d9a3bafcc4f980d17c2a85b8f80c6fa43005a; compiled 907a78006c6e8a5fddf5b9741b7cf8c79836301995bd238903620df5286e853e; expires 2027-01-12 17:14:18 UTC. Exact original dereference and one fixture-bound typed isInvalid target per root, concrete type and exact body provenance, 544 supplied boolean outcomes, no arbitrary or external callback execution and no actual cache validity or service semantics.
+- Regression 49136689825, 49138876008, 49139088279 all successful; latest explicitly 22/22. Previous rejected constructors remain untouched.
+
+Additional render snapshot batch (unpromoted on observation): 0xdf1d4c AvatarRenderData::StarFighterRenderCheck and 0xde5d04 pointer-vector push_back preallocated path. Initial run 49139381503 at 90a409aaa1adbbf9b4e68fad8a8066deacbbbb24 failed before replay on incorrectly classifying excluded growth edge 0x17c00e8 as a defined dynamic symbol. Corrected provenance against catalog179 (non-dynamic FUN_018c00e8; executable extent, exact branch and exclusion still required) at 3b0fad630c70e10d47dbe3cdf52a24357afb09a6; run 49139468692 in progress, regression 49139468788. No credit until successful compiled comparison and downloaded evidence validation. Next: consolidate verified related batches; projected 29,233/48,120 (60.75%) with 107 only or 29,235 (60.75%) if both additional render roots pass. Retain all bounds and exclusions.
