@@ -240,7 +240,7 @@ def fixture(va,d,seed,raw):
     assert all(u.reg_read(getattr(ac,f"UC_ARM64_REG_Q{i}"))&((1<<64)-1)==v for i,v in qsaved.items())
     assert u.reg_read(ac.UC_ARM64_REG_FPCR)==u.reg_read(ac.UC_ARM64_REG_FPSR)==0
     assert slot_reads==set().union(*(span(bias+bindings[p]["slot_va"],8) for p in trace if p in bindings))
-    assert rd<=reads<=allowed_rd and wr<=writes<=allowed_wr
+    assert rd<=reads<=allowed_rd and wr<=writes<=allowed_wr,(hex(va),seed,'missing_reads',list(map(hex,sorted(rd-reads))),'extra_reads',list(map(hex,sorted(reads-allowed_rd))),'missing_writes',list(map(hex,sorted(wr-writes))),'extra_writes',list(map(hex,sorted(writes-allowed_wr))))
     assert bytes(u.mem_read(SRC,size))==src
     assert all(bytes(u.mem_read(p-16,16))==bytes([0xa5])*16 and bytes(u.mem_read(p+len(b),16))==bytes([0x5a])*16 for p,b in regions.items())
     assert trace.count(d["create"])==trace.count(d["construct"])==trace.count(PLACEMENT)==trace.count(INSERT)==1
