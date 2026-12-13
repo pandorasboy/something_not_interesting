@@ -1,6 +1,6 @@
 # GT 4.03 reconstruction handoff
 
-> **Resume from [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md) and [../AGENTS.md](../AGENTS.md).** Catalog 174 is the latest independently verified aggregate; tree clear candidates prepared. Earlier statements are historical.
+> **Resume from [CURRENT_CHECKPOINT.md](CURRENT_CHECKPOINT.md) and [../AGENTS.md](../AGENTS.md).** Catalog 174 is the latest independently verified aggregate; 31 tree clear roots pending consolidation. Earlier statements are historical.
 
 Branch: `decomp-4.03`. Read `decomp/STATUS.md` and the latest successful whole-native catalog before selecting a batch. The authoritative binary SHA-256 is `594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52`.
 
@@ -1492,3 +1492,10 @@ Code 787896ca059a4d55657c50fb7eb2668c80f536a0; catalog run 49097050037 and seman
 ### Numeric tree insertion prepared (2026-12-13 UTC)
 
 24 primitive numeric comparator candidates from 60-root insertion family; 36 structurally outside scope. Re-derive prior 105 create/construct contracts, exact original insertion and two rotation FDE extents from readelf plus pinned avatar tree evidence, exact local PLT dependencies. Valid empty, singleton, two-node and three-node trees, left/right, forced-left, single/double rotations, recoloring, signed/unsigned key ranges. Full receiver and node snapshots compared with compiled rebalancing model, native read/write domains, pointer returns and RB invariants. Successful synthetic allocator and nontrivial copy snapshot only. No credit pending run. Tree clear run 49102113227 and regression 49102113240 last observed in_progress.
+
+
+### Tree clear verified; optimized tree erasure prepared (2026-12-13 UTC)
+
+- Tree clear code 1a48e3999298ce1a4b12bccbfe2f505f8d122798 run 49102113227/regression 49102113240 success. Artifact 16671137584 expires 2027-01-12 11:09:38 UTC, actual ZIP SHA 942043b819a5bdb13e046ef1efc8c1595843991917c40fc0f9d0360f58837f86 CRC clean; evidence 20d459c5626ba4a66cdd2498b715652eb436adb3cf53803f332f98bd8030cca7, fixtures 7394174c8c4f43cfce1f27f59de4927eb11bbc7af23958704829d0e4a0539427, verdict d68b02df0e76edab5e417ec9787919c25e436b42185d5b09b5ad8fe1682b8011. 31 unique previously unmodeled defined starts/496 native-C++ cases; 1 structural rejection (0xae21f8 underlying erasure unverified), no replay rejects. Original recursive erase and header reset. Official 28,631/48,120 (59.50%), projected 28,662 (59.56%).
+- Initial numeric insert run 49102327662 failed all 24 at required memory access subset assertion; no credit. Diagnostic-only commit a4b5a7caa24394351f59bdf8377428291228d832 run 49102450523 pending. Preserve failure and diagnose precise byte sets, not relax guard.
+- New direct tree erase batch 26 remaining 76-byte roots, original right-first recursive traversal and original _ZdlPv tail to exact synthetic free, no post-free access, no actual allocator/lifetime claim. Independent compiled event order. Includes game-specific tree types eItemID, Tile, AvatarRenderData and AvatarRenderObject. Pending evidence.
