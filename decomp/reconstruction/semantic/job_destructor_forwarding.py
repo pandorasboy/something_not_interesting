@@ -139,7 +139,7 @@ def derive(data,rank,current,inspection):
             if not path:raise ValueError("unproved_derived_zero_offset_path")
             word,=struct.unpack_from("<I",b,40);assert word&0xffc003ff==0x91000000
             off=(word>>10)&4095;assert 0xe0<=off<=SIZE-8
-            add(rr,dict(jobs[t],kind=4,derived_point=q,derived_calls=cs,member_offset=off,derived_path=path))
+            add(rr,dict(jobs[t],kind=4,derived_point=q,derived_calls=cs,member_offset=off,derived_path=path,derived_auto=cs[0]["rec"]["target_va"]==AUTO[1]))
         except (ValueError,KeyError,AssertionError) as e:reject(rr,e)
     assert len(models)+len(excluded)==97
     return models,rows,raw,excluded
@@ -155,10 +155,10 @@ def fixture(va,d,seed,raw):
     def boundary(c,off):
         calls.append(c);t=c["rec"]["target_va"]
         boundaries.setdefault(t,[]).append(c);planned.append([0,bias+t,OBJ+off])
-    def auto(j,off):
+    def auto(j,off,derived=False):
         a=d["auto"][j];v=a["va"];bodies.add(v)
-        active=bool(mode&(1<<j))
-        ptr=POINTEES[j] if active else 0
+        active=bool(mode&(4 if derived else (1<<j)))
+        ptr=(0xd00100 if derived else POINTEES[j]) if active else 0
         obj[off:off+8]=ptr.to_bytes(8,"little");want[off:off+8]=obj[off:off+8];rd.update(span(OBJ+off,8))
         if active:
             blob=bytearray((seed*13+i*11+j)&255 for i in range(64));blob[:8]=(bias+a["point"]).to_bytes(8,"little")
@@ -175,7 +175,10 @@ def fixture(va,d,seed,raw):
     elif kind==2:http(0)
     else:
         if kind==4:
-            store(0,d["derived_point"]);boundary(d["derived_calls"][0],d["member_offset"]);local(d["derived_calls"][1])
+            store(0,d["derived_point"])
+            if d["derived_auto"]:local(d["derived_calls"][0]);auto(1,d["member_offset"],True)
+            else:boundary(d["derived_calls"][0],d["member_offset"])
+            local(d["derived_calls"][1])
         store(0,d["job_point"]);cs=d["job_calls"]
         for c in cs[:4]:local(c)
         auto(0,0xd8);auto(1,0xd0);http(0xb8);facade(0x98);boundary(cs[4],0)
@@ -277,7 +280,7 @@ def fixture(va,d,seed,raw):
     a=[bias+x["target"] for x in d.get("auto",[])] or [0,0]
     f=[target(c) for c in d.get("facade",[])] or [0]*4
     h=[target(c) for c in d.get("http",[])] or [0]*2
-    vals=[va,seed,kind,d.get("index",0),d.get("member_offset",0),bias+d["derived_point"]["point"] if kind==4 else 0,bias+d["job_point"]["point"] if kind>=3 else 0,bias+d["http_point"]["point"] if kind>=2 else 0,target(d["derived_calls"][0]) if kind==4 else 0,target(d["job_calls"][4]) if kind>=3 else 0,*a,*f,*h,*obj]
+    vals=[va,seed,kind,d.get("index",0),d.get("member_offset",0),int(d.get("derived_auto",False)),bias+d["derived_point"]["point"] if kind==4 else 0,bias+d["job_point"]["point"] if kind>=3 else 0,bias+d["http_point"]["point"] if kind>=2 else 0,target(d["derived_calls"][0]) if kind==4 else 0,target(d["job_calls"][4]) if kind>=3 else 0,*a,*f,*h,*obj]
     out=[*want,len(actual),*[x for e in actual for x in e]]
     return vals+out,dict(seed=seed,bias=bias,trace=trace,reads=sorted(reads),writes=sorted(writes),slot_reads=sorted(slot_reads),vptr_stores=stores,events=actual,inputs=vals,result=out)
 def generate(a):
