@@ -29,8 +29,13 @@ def derive(data,rank,current,prior,old):
         assert cv in cd and cd[cv]["kind"]==0 and current[cv]["semantic_model"]=="TreeCreateBulkModel::CreateNode"
         inner=cd[cv];assert rec["symbol"].endswith("9_M_valptrEv")
         r=p.deps[vv];vb=p.exact(r);raw[vv]=vb;assert len(vb)==36 and asm(vb,vv)[4]==("add","x0, x0, #0x20")
-        addr=stub(r,20);a=addr["target_va"];ar=p.deps[a];ab=p.exact(ar);raw[a]=ab
-        assert not ar["edges"] and current[a]["semantic_model"]=="NonOwningHelperModel::address_of"
+        addr=stub(r,20);a=addr["target_va"]
+        sz,={n for n,_ in symbols[a]};assert 4<=sz<=64 and sz%4==a%4==0 and text[3]<=a<a+sz<=text[3]+text[5] and a+sz<=mc.NEXT_START.get(a,a+sz)
+        ab=image.file_bytes(a,sz);raw[a]=ab
+        assert addr["symbol"] in [s for _,s in symbols[a]] and "__addressof" in addr["symbol"]
+        if a in p.deps:assert ab==p.exact(p.deps[a]) and not p.deps[a]["edges"]
+        assert all(w&0x7c000000!=0x14000000 and w&0xfffffc1f not in (0xd61f0000,0xd63f0000) for w, in struct.iter_unpack("<I",ab))
+        assert current[a]["semantic_model"]=="NonOwningHelperModel::address_of" or current[a]["machine_lift"]
         assert current[vv]["semantic_model"] or current[vv]["machine_lift"]
         ws=list(w for w, in struct.iter_unpack("<I",b))
         for o in (20,32):ws[o//4]&=0xfc000000
