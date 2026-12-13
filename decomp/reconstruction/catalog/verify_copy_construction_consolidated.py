@@ -150,4 +150,9 @@ def verify(data,text,symbols,inputs,inspection,closure,fde,names,base,machine_ro
     assert not set(out)&set(more)
     out.update(more)
     assert len(out)==1040 and sum(r["native_cases"] for r in out.values())==16720
+    from verify_bulk_scale_consolidated import verify as verify_bulk_scale
+    more=verify_bulk_scale(data,text,symbols,inputs,rank,names,base,machine_rows,{**existing,**out})
+    assert not set(out)&set(more)
+    out.update(more)
+    assert len(out)==1245 and sum(r["native_cases"] for r in out.values())==20528
     return out
