@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 171 independently verified; 9 verified game roots pending catalog 172 consolidation). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-13 UTC (catalog 172 independently verified; bulk iterator-copy replay prepared). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -8,15 +8,15 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 
 | Field | Verified value |
 |---|---|
-| Catalog 171 code | 1a7b9688d9df98566c49f3ccb5877d6e51e3fdb3 |
-| Run | [49076394690](https://github.com/pandorasboy/something_not_interesting/actions/runs/49076394690), success |
-| Artifact | 16661917502, expires 2027-01-12 07:10 UTC |
-| ZIP SHA-256 | 51327bec28d1515164f4e77d974ad7897f8131fc2efd00bf9a0f36009f70a293 |
-| Summary SHA-256 | 62ba308b4617d4fa5a1b5743f6d11780114bfc6d4437511d04c538a5fe91d27f |
-| Inventory SHA-256 | 27bfe42790f183504edf9964ebd79c88a068e025deeabec712b60240fc4b7ffb |
+| Catalog 172 code | a29f2808c9836d57fa23670810b46aa10f1c81c9 |
+| Run | [49084687935](https://github.com/pandorasboy/something_not_interesting/actions/runs/49084687935), success |
+| Artifact | 16665029857, expires 2027-01-12 08:43:50 UTC |
+| ZIP SHA-256 | 434d58a408d2b3cebe665d6663ec8b7c643b0e80da77e0203ab7ed58446f7c9c |
+| Summary SHA-256 | e5872636b2adcbd02604afb04c8948791b3a44002ae016d510d5d49633b5031f |
+| Inventory SHA-256 | b42925fde22cf993cde9d8b6f79b6acb6ffa2439f11ad57725b8a758366c506f |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-Actual ZIP independently hashed and CRC checked, 48,120 distinct dynamic defined starts, 27,984 modeled (58.15%), 20,136 remaining. Exactly 80 new roots, no lost roots, exact union of six verified targeted archives. 17,191 dynamic machine, 18,012 semantic, 27,995 incl non-dynamic. Nine pending independently verified game roots / 224 comparisons, projected 27,993/48,120 (58.17%), 20,127 remaining. Catalog172 consolidation prepared; see latest entry below.
+Actual ZIP independently hashed and CRC checked. 48,120 dynamic defined starts, 27,993 modeled (58.17%), 20,127 remaining; exactly nine new roots, no lost roots. 17,191 dynamic machine, 18,021 semantic, 28,004 including non-dynamic. No pending verified roots; 73 iterator-copy candidates unverified.
 
 ## Catalog 170 independently verified (2026-12-12 UTC)
 
@@ -1005,3 +1005,9 @@ A fresh agent should be able to act after reading this file, AGENTS.md, and the 
 
 
 Catalog172 consolidation code a29f2808c9836d57fa23670810b46aa10f1c81c9, [run 49084687935](https://github.com/pandorasboy/something_not_interesting/actions/runs/49084687935) last observed in_progress (downloading pinned artifacts), regression [49084687893](https://github.com/pandorasboy/something_not_interesting/actions/runs/49084687893) last observed in_progress (CTest). No catalog172 artifact or official promotion yet. Next agent: check these exact runs, diagnose any failure from job logs before retrying; on success download and independently verify actual ZIP digest/CRC, summary, full inventory and exact nine-root delta against 171, with no lost starts. Keep 27,984 official until verified. Do not start a duplicate full build.
+
+
+### Catalog 172 verified; bulk iterator-copy forwarding batch (2026-12-13 UTC)
+
+- Catalog172 code a29f2808c9836d57fa23670810b46aa10f1c81c9, run 49084687935 and regression 49084687893 success. Artifact 16665029857 expires 2027-01-12 08:43:50 UTC; independently downloaded ZIP SHA-256 434d58a408d2b3cebe665d6663ec8b7c643b0e80da77e0203ab7ed58446f7c9c, CRC clean; summary e5872636b2adcbd02604afb04c8948791b3a44002ae016d510d5d49633b5031f; inventory b42925fde22cf993cde9d8b6f79b6acb6ffa2439f11ad57725b8a758366c506f. Both inventories have 48,120 dynamic defined starts; exact +9 union of three targeted archives, zero lost. Official 27,993/48,120 (58.17%), 20,127 remaining; semantic 18,021, dynamic machine 17,191, total incl non-dynamic 28,004. No pending verified roots.
+- Shift toward larger shared families: historical rank 16609809024 filtered by catalog172 reveals 74 iterator-copy wrapper roots (73 with prior verified copy contract), 137 deleting wrappers, 89 Boost assignment, 78 Boost slot constructors, 64 JobUbiservicesCall destructors, 60 RB-tree insert, 59 create-node, 59 erase and 52 find. Candidate counts are not coverage. New semantic/iterator_copy_bulk.py, header/test and dedicated workflow re-derive both prior copy-loop contracts from pinned catalogs and exact original bytes, execute original iterator base, wrapper and result construction helpers with 16 cases per root, compare with existing independent C++ copy semantics. Preserve explicit synthetic assignment or memmove boundary, no actual nontrivial assignment or unwind claims. 73 candidates, one structural rejection without verified inner loop, no credit until successful verified archive. No full rebuild yet. Next inspect bulk RB-tree numeric-key search/insert and Job destructor shared closure. No QoL changes, force push, secret or binary committed.
