@@ -65,14 +65,27 @@ def derive(data,rank,current,inspection):
     def autos(v,owner):
         rr=ir[v];b=exact(v);assert len(b)==68 and digest(b)=="1994d749c1d4c2e37661e9c12f9d4052e56eed7469b607876aa523bd5cc15e34" and not rr["edges"]
         assert all(a.endswith(("D1Ev","D2Ev")) for a in rr["aliases"])
-        t=p.tables[owner];assert t["rtti_evidence"]!="null_rtti" and image.file_bytes(t["vtable_va"],8)==bytes(8)
-        slot=t["address_point"]+8
-        target,kind=image.defined_function(rb.relocation(image,slot),set(symbols))
-        assert target is not None
-        aliases=sorted(a for _,a in symbols[target]);assert any(a.endswith("D0Ev") for a in aliases)
-        assert current[target]["name"]==owner+"::~"+owner.split("::")[-1]+"()"
-        tb=exact(target)
-        return dict(va=v,point=t["address_point"],slot=slot,target=target,relocation_kind=kind,aliases=aliases,target_sha256=digest(tb),target_size=len(tb))
+        # Abstract RestErrorHandler does not itself have a concrete primary
+        # table in the inventory. Select a real derived primary table only
+        # with a unique zero-offset RTTI path back to the exact pointee type.
+        rt="_ZTIN11ubiservices"+str(len(owner.split("::")[-1]))+owner.split("::")[-1]+"E"
+        assert rt in p.types
+        candidates=[]
+        for concrete,t in sorted(p.tables.items(),key=lambda x:(x[0]!=owner,x[0])):
+            if t["rtti_evidence"]=="null_rtti":continue
+            path=p.path("_ZTI"+t["vtable_symbol"][4:],rt)
+            if not path:continue
+            if image.file_bytes(t["vtable_va"],8)!=bytes(8) or image.overlaps_reloc(t["vtable_va"],8):continue
+            slot=t["address_point"]+8
+            target,kind=image.defined_function(rb.relocation(image,slot),set(symbols))
+            if target is None:continue
+            aliases=sorted(a for _,a in symbols[target])
+            if not any(a.endswith("D0Ev") for a in aliases):continue
+            if current[target]["name"]!=concrete+"::~"+concrete.split("::")[-1]+"()":continue
+            tb=exact(target)
+            candidates.append(dict(va=v,point=t["address_point"],slot=slot,target=target,relocation_kind=kind,aliases=aliases,target_sha256=digest(tb),target_size=len(tb),concrete=concrete,rtti_path=path))
+        assert candidates,(owner,"no_concrete_primary_D0")
+        return candidates[0]
     av=[autos(v,o) for v,o in zip(AUTO,("ubiservices::RestErrorHandler","ubiservices::HttpRequest"))]
     fr=ir[FACADE];b=exact(FACADE);assert len(b)==136 and digest(b)=="d9fde470c70c009730837f3c4616545f12f353f57531358197b4f29a1c769c9c"
     fs=[boundary(call(fr,o)) for o in (24,36,48,56)]
