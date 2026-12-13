@@ -129,7 +129,7 @@ def replay(d,seed):
         elif op=="ret":assert links and at==links.pop()
         elif op=="br":
             rec=bindings[owners[prev]]
-            assert prev==rec["branch_va"]+12 and pc==slots[rec["slot_va"]]
+            assert prev==rec["branch_va"]+12 and pc==slots[rec["slot_va"]],("plt_branch",hex(prev),hex(pc),rec)
         elif op.startswith("b.") or op in ("cbz","cbnz","tbz","tbnz"):
             assert pc in (prev+4,int(args.rsplit("#",1)[1],0)) and owners.get(pc)==owners[prev]
         else:assert pc==prev+4 and owners.get(pc)==owners[prev]
@@ -155,14 +155,15 @@ def replay(d,seed):
                 resume[0]=links.pop();last[0]=None;uc.emu_stop();return
             trace.append(pc);last[0]=pc
             if pc==LENGTH:
-                ptr=uc.reg_read(regs[0]);assert ptr==SP-0x30
-                assert bytes(uc.mem_read(ptr,8))==struct.pack("<2f",y,x)
+                ptr=uc.reg_read(regs[0]);assert ptr==SP-0x30,("length_pointer",hex(ptr),hex(SP-0x30),seed)
+                actual=bytes(uc.mem_read(ptr,8));want=struct.pack("<2f",y,x)
+                assert actual==want,("length_input",actual.hex(),want.hex(),seed)
         except (AssertionError,KeyError,ValueError) as e:fail(("control",pc,str(e)))
     u.hook_add(UC_HOOK_CODE,step);u.hook_add(UC_HOOK_MEM_READ|UC_HOOK_MEM_WRITE,access)
     next_pc=bias+ROOT
     for _ in range(2):
         resume[0]=None;u.emu_start(next_pc,STOP+4,count=50000)
-        assert not bad,bad
+        assert not bad,(seed,bad,trace[-16:])
         if resume[0] is None:break
         next_pc=resume[0]
     assert len(events)==1 and trace.count(LENGTH)==1 and u.reg_read(ac.UC_ARM64_REG_PC)==STOP and not links
