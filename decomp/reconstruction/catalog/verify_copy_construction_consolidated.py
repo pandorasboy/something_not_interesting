@@ -145,4 +145,9 @@ def verify(data,text,symbols,inputs,inspection,closure,fde,names,base,machine_ro
     assert not set(out)&set(more)
     out.update(more)
     assert len(out)==1031 and sum(r["native_cases"] for r in out.values())==16496
+    from verify_avatar_game_consolidated import verify as verify_avatar_game
+    more=verify_avatar_game(data,text,symbols,inputs,rank,names,base,machine_rows,{**existing,**out})
+    assert not set(out)&set(more)
+    out.update(more)
+    assert len(out)==1040 and sum(r["native_cases"] for r in out.values())==16720
     return out
