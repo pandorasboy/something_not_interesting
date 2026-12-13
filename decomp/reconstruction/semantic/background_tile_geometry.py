@@ -43,7 +43,7 @@ def derive(data,current,game):
     starts=sorted(symbols);nxt=dict(zip(starts,starts[1:]));dis=Cs(CS_ARCH_ARM64,CS_MODE_ARM)
     saved={r["va"]:r for r in game["bodies"]}
     proof=gs.global_binding(image)
-    assert proof["relocation"]["kind"]==1025 and proof["symbol"]["name"]=="g_pApp" and proof["target_va"]==0x1e06ec0
+    assert proof["relocation"]["kind"]==1025 and proof["symbol"]["name"]=="g_pApp" and proof["target_va"]==0x1e16ec0
     for v in (APPGET,LOGICGET):
         ref,=[r for r in saved[v]["candidate_relocated_adrp_ldr_references"] if r["slot"]==gs.GOT and r["symbol"]=="g_pApp"]
         assert ref["symbol_va"]==proof["target_va"] and ref["relocation_type"]==1025
