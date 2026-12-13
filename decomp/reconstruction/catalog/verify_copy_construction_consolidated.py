@@ -160,4 +160,9 @@ def verify(data,text,symbols,inputs,inspection,closure,fde,names,base,machine_ro
     assert not set(out)&set(more)
     out.update(more)
     assert len(out)==1678 and sum(r["native_cases"] for r in out.values())==27456
+    from verify_tree_tracked_consolidated import verify as verify_tree_tracked
+    more=verify_tree_tracked(data,text,symbols,inputs,rank,names,base,machine_rows,{**existing,**out})
+    assert not set(out)&set(more)
+    out.update(more)
+    assert len(out)==1837 and sum(r["native_cases"] for r in out.values())==30000
     return out
