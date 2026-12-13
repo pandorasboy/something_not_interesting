@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 173 independently verified; 433 verified bulk roots pending catalog 174). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-13 UTC (catalog 174 independently verified; tree clear candidates prepared). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -8,15 +8,15 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 
 | Field | Verified value |
 |---|---|
-| Catalog 173 code | f5582fc889064758e0c64ccd27ebd02c47a3cdff |
-| Run | [49091328606](https://github.com/pandorasboy/something_not_interesting/actions/runs/49091328606), success |
-| Artifact | 16667981941, expires 2027-01-12 09:51:37 UTC |
-| ZIP SHA-256 | 7722ea55896d36c608cb670a214f0a63b8df1ae4b1cb883cb80cf13e15d2ba8f |
-| Summary SHA-256 | 5de77f5bca6fb8574daeff98589f527543dcdbe058ab3768f358d0cda4dbbce9 |
-| Inventory SHA-256 | 436e5a3f01ee2629936acd9c29f2eb7ac4f5f038f4985163b5a660078586b94c |
+| Catalog 174 code | 787896ca059a4d55657c50fb7eb2668c80f536a0 |
+| Run | [49097050037](https://github.com/pandorasboy/something_not_interesting/actions/runs/49097050037), success |
+| Artifact | 16669773632, expires 2027-01-12 10:51:32 UTC |
+| ZIP SHA-256 | 8cd1363036a0ffa94ed53b1479b47c1619915d3f45481dd65470af7b744c5d0d |
+| Summary SHA-256 | 149bf64683bd27b2a719e6ab844d244d7530448dc852ede3229f530471ed4c3b |
+| Inventory SHA-256 | 54fa47e00a215c45c9d471db74f2921e58a3883638e9c705e16517d647342f08 |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-Actual ZIP independently hashed and CRC checked. 48,120 dynamic defined starts, 28,198 modeled (58.60%), 19,922 remaining; +205 exact verified union, zero lost. 17,191 dynamic machine, 18,226 semantic, 28,209 including non-dynamic. 433 verified pending roots / 6928 comparisons; projected 28,631/48,120 (59.50%), remaining 19,489. Catalog 174 in progress.
+Actual ZIP independently hashed and CRC checked. 48,120 defined starts, 28,631 modeled (59.50%), 19,489 remaining; exact +433, no lost. 17,191 dynamic machine, 18,659 semantic, 28,642 including non-dynamic. No new verified pending roots; tree clear candidate batch prepared.
 
 ## Catalog 170 independently verified (2026-12-12 UTC)
 
@@ -1065,3 +1065,8 @@ New vector_range_erase.py and independent C++ header/test/workflow cover 45 orig
 - Actual four targeted archives independently SHA/CRC checked. All 433 root addresses distinct, defined, unmodeled in catalog173, pairwise disjoint; 6928 comparisons, seven structural exclusions, no replay rejects. Official 28198/48120 (58.60%), projected 28631/48120 (59.50%), remaining 19489, semantic projected 18659, machine unchanged 17191.
 - Consolidation commit 787896ca059a4d55657c50fb7eb2668c80f536a0; catalog174 run [49097050037](https://github.com/pandorasboy/something_not_interesting/actions/runs/49097050037) and regression 49097050040 last observed in_progress. Re-derive exact descriptors, bodies, fixtures, compiled verdicts, all 6928 native cases and structural rejections. Combined verifier expects 1678 roots/27456 comparisons, no overlap. Do not mark catalog174 official until successful run, actual ZIP SHA/CRC and exact defined-start delta compared against the four-report union.
 - Next: 60 _M_insert_ candidates (264-byte group 02ad209c79558dc6dc2901d3b212905f1ed171e9c4b22fe6575077ef78fd8ea3). Reuse verified create-node closure, original numeric comparator, and exact original RB insert/rebalance FDE 0x17a7620..0x17a77e0 (448 bytes, SHA 970d472dd990f2eeb9c11940d32cd7c091532dc94ebe91d56b16a5e3e851e283), rotate helpers 0x17a7300/0x17a7360. Prove left/right/header insertion and count, independent C++ rebalancing, no credit for already modeled or FDE-only helpers. Also 78 Boost slot constructor and 64 typed job destructor families remain candidates; use exact original shared dependencies. No QoL changes, force push, secret or binary committed.
+
+
+## Catalog 174 independently verified (2026-12-13 UTC)
+
+Code 787896ca059a4d55657c50fb7eb2668c80f536a0; catalog run 49097050037 and semantic regression 49097050040 successful. Actual downloaded artifact 16669773632 expires 2027-01-12 10:51:32 UTC; ZIP SHA 8cd1363036a0ffa94ed53b1479b47c1619915d3f45481dd65470af7b744c5d0d CRC clean; summary 149bf64683bd27b2a719e6ab844d244d7530448dc852ede3229f530471ed4c3b; inventory 54fa47e00a215c45c9d471db74f2921e58a3883638e9c705e16517d647342f08. Exact 433-root delta against catalog173 equals four-report union; 48,120 defined starts unchanged, no lost roots. Official 28,631 (59.50%), remaining 19,489; semantic 18,659, dynamic machine 17,191. New tree_clear_bulk driver rederives verified tree erasure closure and actual header resets for 31 of 32 clear roots, 496 planned comparisons. One unverified underlying erasure excluded; no credit until evidence. Next numeric-key insertion and FDE rotation; no QoL changes, force push, secret or binary committed.
