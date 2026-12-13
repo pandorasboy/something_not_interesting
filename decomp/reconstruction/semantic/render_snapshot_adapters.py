@@ -51,8 +51,10 @@ def derive(data,current,game):
             if root<=t<root+b["size"]:continue
             e=es[off];assert e["target"]==t
             if kind and off==256:
-                assert t==0x17c00e8 and e["binding"] is None and t in symbols
-                excluded.append(dict(owner=root,offset=off,target=t,aliases=sorted(a for _,a in symbols[t])));continue
+                assert t==0x17c00e8 and e["binding"] is None and t not in symbols
+                assert current[t]["defined_symbol"]=="0" and current[t]["name"]=="FUN_018c00e8"
+                assert text[3]<=t<t+4<=text[3]+text[5]
+                excluded.append(dict(owner=root,offset=off,target=t,defined_dynamic=False,name=current[t]["name"]));continue
             rec=stubs[t];assert rec==e["binding"]
             assert image.file_bytes(t,16)==b"".join(int(w,16).to_bytes(4,"little") for w in rec["words"])
             if kind:
