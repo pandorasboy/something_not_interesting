@@ -170,7 +170,7 @@ def fixture(va,d,seed,raw):
     for i,x in qsaved.items():u.reg_write(getattr(ac,f"UC_ARM64_REG_Q{i}"),x)
     u.reg_write(regs[30],STOP);u.reg_write(ac.UC_ARM64_REG_SP,SP)
     u.reg_write(ac.UC_ARM64_REG_FPCR,0);u.reg_write(ac.UC_ARM64_REG_FPSR,0)
-    trace=[];actual=[];bad=[];retlinks=[STOP];stack_written=set();slot_reads=set();reads=set();writes=set();resume=[None];last=[None];create_sp=[None]
+    trace=[];actual=[];bad=[];retlinks=[STOP];stack_written=set();slot_reads=set();reads=set();writes=set();resume=[None];last=[None];create_sp=[None];compare_args=[];read_events=[]
     allowed_slots=set().union(*(span(bias+p,8) for p in slots))
     def fail(x):bad.append(x);u.emu_stop()
     def access(uc,k,at,n,value,_):
@@ -181,6 +181,7 @@ def fixture(va,d,seed,raw):
         elif k!=UC_MEM_WRITE and s<=allowed_slots:slot_reads.update(s)
         elif s<=(allowed_wr if k==UC_MEM_WRITE else allowed_rd):
             (writes if k==UC_MEM_WRITE else reads).update(s)
+            if k!=UC_MEM_WRITE:read_events.append((uc.reg_read(ac.UC_ARM64_REG_PC)-bias,at,n))
         else:return fail(("unexpected_original_access",k,at,n))
     def step(uc,at,nbytes,_):
         pc=at-bias
@@ -219,6 +220,7 @@ def fixture(va,d,seed,raw):
             if not k:uc.reg_write(regs[0],node)
             resume[0]=retlinks.pop();last[0]=None;uc.emu_stop();return
         trace.append(pc);last[0]=pc
+        if pc==d["compare"]:compare_args.append([uc.reg_read(regs[i]) for i in range(3)])
         if pc==d["create"]:
             assert [uc.reg_read(regs[i]) for i in range(2)]==[OBJ,SRC]
             create_sp[0]=uc.reg_read(ac.UC_ARM64_REG_SP)
@@ -240,7 +242,7 @@ def fixture(va,d,seed,raw):
     assert all(u.reg_read(getattr(ac,f"UC_ARM64_REG_Q{i}"))&((1<<64)-1)==v for i,v in qsaved.items())
     assert u.reg_read(ac.UC_ARM64_REG_FPCR)==u.reg_read(ac.UC_ARM64_REG_FPSR)==0
     assert slot_reads==set().union(*(span(bias+bindings[p]["slot_va"],8) for p in trace if p in bindings))
-    assert rd<=reads<=allowed_rd and wr<=writes<=allowed_wr,(hex(va),seed,'missing_reads',list(map(hex,sorted(rd-reads))),'extra_reads',list(map(hex,sorted(reads-allowed_rd))),'missing_writes',list(map(hex,sorted(wr-writes))),'extra_writes',list(map(hex,sorted(writes-allowed_wr))))
+    assert rd<=reads<=allowed_rd and wr<=writes<=allowed_wr,(hex(va),seed,'missing_reads',list(map(hex,sorted(rd-reads))),'extra_reads',list(map(hex,sorted(reads-allowed_rd))),'missing_writes',list(map(hex,sorted(wr-writes))),'extra_writes',list(map(hex,sorted(writes-allowed_wr))),'compare_args',compare_args,'root_disassembly',asm(raw[va],va),'comparator_disassembly',asm(raw[d['compare']],d['compare']),'trace',list(map(hex,trace)),'read_events',read_events)
     assert bytes(u.mem_read(SRC,size))==src
     assert all(bytes(u.mem_read(p-16,16))==bytes([0xa5])*16 and bytes(u.mem_read(p+len(b),16))==bytes([0x5a])*16 for p,b in regions.items())
     assert trace.count(d["create"])==trace.count(d["construct"])==trace.count(PLACEMENT)==trace.count(INSERT)==1
