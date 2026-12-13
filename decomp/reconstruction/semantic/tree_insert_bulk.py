@@ -104,7 +104,7 @@ def fixture(va,d,seed,raw):
     node=nodes[old_count];dest=node+32;header=OBJ+8
     root=nodes[0] if old_count else 0
     parent=header if not old_count else nodes[1] if mode in (4,5,6) else nodes[2] if mode==7 else root
-    x=parent if mode==3 else 0
+    hint=parent if mode==3 else 0
     left=mode in (0,1,3,4)
     if mode==6:left=False
     keys=[10,5 if mode in (4,6,7) else 15,15]
@@ -128,7 +128,7 @@ def fixture(va,d,seed,raw):
         regions[p]=bytes(blob)
     src=bytearray((seed*13+i*23)&255 for i in range(size));put(src,0,key,width);src=bytes(src);regions[SRC]=src
     initial=regions[node]
-    compare=not x and parent!=header
+    compare=not hint and parent!=header
     rd=span(OBJ+40,8)|(span(SRC,width)|span(parent+32,width) if compare else set())
     wr=span(OBJ+40,8)|span(node,4)|span(node+8,24)
     if d["trivial"]:rd|=span(SRC,size);wr|=span(dest,size)
@@ -164,7 +164,7 @@ def fixture(va,d,seed,raw):
     saved={i:0x1234000000000000+seed*32+i for i in range(19,30)}
     for i,r in enumerate(regs):u.reg_write(r,0x5a000000+seed*32+i)
     for i,x in saved.items():u.reg_write(regs[i],x)
-    args=[OBJ,x,parent,SRC]
+    args=[OBJ,hint,parent,SRC]
     for i,x in enumerate(args):u.reg_write(regs[i],x)
     qsaved={i:0x123456789abcdef0+i+seed for i in range(8,16)}
     for i,x in qsaved.items():u.reg_write(getattr(ac,f"UC_ARM64_REG_Q{i}"),x)
@@ -220,7 +220,10 @@ def fixture(va,d,seed,raw):
             if not k:uc.reg_write(regs[0],node)
             resume[0]=retlinks.pop();last[0]=None;uc.emu_stop();return
         trace.append(pc);last[0]=pc
-        if pc==d["compare"]:compare_args.append([uc.reg_read(regs[i]) for i in range(3)])
+        if pc==va:assert [uc.reg_read(regs[i]) for i in range(4)]==[OBJ,hint,parent,SRC]
+        if pc==d["compare"]:
+            ca=[uc.reg_read(regs[i]) for i in range(3)];assert ca==[OBJ,SRC,parent+32],(hex(va),seed,ca)
+            compare_args.append(ca)
         if pc==d["create"]:
             assert [uc.reg_read(regs[i]) for i in range(2)]==[OBJ,SRC]
             create_sp[0]=uc.reg_read(ac.UC_ARM64_REG_SP)
@@ -269,7 +272,7 @@ def fixture(va,d,seed,raw):
     _,seq=check(get(h,16),header);assert len(seen)==old_count+1 and seq[0]==get(h,24) and seq[-1]==get(h,32)
     def order(k):return lift.sign_value(k,width*8) if signed else k
     kvals=[order(get(actual[p],32,width)) for p in seq];assert kvals==sorted(set(kvals))
-    vals=[va,seed,size,width,int(signed),OBJ,node,x,parent,old_count,bias+d["allocation"]["rec"]["target_va"],bias+d["copy"]["rec"]["target_va"] if d["copy"] else 0,*nodes,*src,*[v for p in [OBJ,*nodes] for v in regions[p]]]
+    vals=[va,seed,size,width,int(signed),OBJ,node,hint,parent,old_count,bias+d["allocation"]["rec"]["target_va"],bias+d["copy"]["rec"]["target_va"] if d["copy"] else 0,*nodes,*src,*[v for p in [OBJ,*nodes] for v in regions[p]]]
     out=[node,*[v for b in result for v in b],len(events),*[v for e in events for v in e]]
     return vals+out,dict(seed=seed,bias=bias,trace=trace,reads=sorted(reads),writes=sorted(writes),slot_reads=sorted(slot_reads),events=actual,inputs=vals,result=out)
 
