@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 175 independently verified; 220 verified roots pending catalog 176; 27 additional verified recursive-copy and rotated hand roots). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-13 UTC (catalog 176 independently verified; 27 verified roots pending next consolidation). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -8,15 +8,15 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 
 | Field | Verified value |
 |---|---|
-| Catalog 175 code | 4ea82e36187a29ce2d546fd7e61248a19de837f5 |
-| Run | [49103750257](https://github.com/pandorasboy/something_not_interesting/actions/runs/49103750257), success |
-| Artifact | 16672883053, expires 2027-01-12 12:03:51 UTC |
-| ZIP SHA-256 | 8af8c559a883a260df145e11e7e77ce66f3aaeb2e784b9e72fda800dc067024f |
-| Summary SHA-256 | a71a279043b463f7fc3da20cbbc8dfb8f17b09e8c5455e8ab155ef0b80ed106b |
-| Inventory SHA-256 | 3ea5716282d5a7eb09ff33a77ecc9671c5c37e646afa9f30fa77dd8654192c43 |
+| Catalog 176 code | 84add2dddac4d3e6071952b4bfc34be327026503 |
+| Run | [49109304564](https://github.com/pandorasboy/something_not_interesting/actions/runs/49109304564), success |
+| Artifact | 16674799814, expires 2027-01-12 13:03:42 UTC |
+| ZIP SHA-256 | 66ed850ee1d73530408b2909e1d6f56502b06b2885fd9d9ef6efdebf6aad0a27 |
+| Summary SHA-256 | 5fc7fc9aef02e874307b0aa2dca5e1f616f326985ba59d27275695c5346902d6 |
+| Inventory SHA-256 | ebfab05021c445dd918c2b0140e1cc382915c9352f10cda0f6dd7408aa7db69e |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-Actual ZIP independently hashed and CRC checked. 48,120 defined starts, 28,790 modeled (59.83%), 19,330 remaining; exact +159, no lost. 17,191 dynamic machine, 18,818 semantic, 28,801 including non-dynamic. 220 verified pending roots/3552 cases; projected 29,010 (60.29%), remaining 19,110; catalog 176 consolidation running. Additional 27 verified roots/464 comparisons pending next consolidation; combined projection 29,037/48,120 (60.34%), 19,083 remaining. Across all six verified targeted batches: 247 roots/4016 comparisons, disjoint against catalog175.
+Actual ZIP independently SHA/CRC checked. 48,120 defined starts, 29,010 modeled (60.29%), 19,110 remaining; exact +220, no lost. 17,191 dynamic machine, 19,038 semantic, 29,021 including non-dynamic. 27 verified pending roots/464 cases; projected 29,037 (60.34%), 19,083 remaining.
 
 ## Catalog 170 independently verified (2026-12-12 UTC)
 
@@ -1143,3 +1143,12 @@ Vector copy/storage code 5cd1d3235812f217a71b93eb13ac4e4769dbc66a, targeted run 
 - Corrected code 2293a9506d0369e4bd3970bf31536ef01b045747, targeted run [49111346248](https://github.com/pandorasboy/something_not_interesting/actions/runs/49111346248) and regression 49111346226 success. Exact seed-dependent 8-byte scratch initializations at entry SP-0xa0+8 and SP-0xa0+0x28; missing-write exceptions only at the two original load PCs, precise dead-stack read set recorded and checked, other stack reads still guarded. No original instruction changes. Actual artifact 16674759104 expires 2027-01-12 12:47:22 UTC; independently downloaded ZIP SHA-256 ebace7fa31a74ab33dc833cb627c33c39de9865cfcd829c56d5fc46b721632d0, CRC clean. Evidence 87c99c1d2376a4a8eca551820bd0eee67425e4ecb1b91e56f605921d2176b9e2; fixtures 697085430a00b3647a13f2dae1a2decf49db61198ac559a44d50848cbaab3247; compiled verdict 061debbc0e33e3763282a6fa46f119872e5e8849ff2c7fa1f7a9ebefd4c15719. Two new defined roots 0x10e3890 RecalculateHandPosWithOffset and 0x10e38d0 RecalculateHandPosByDefaultSetting, 64 comparisons, zero final rejects. Existing CalulateHandPos 0xde75c4 receives no extra coverage. Explicit host-math synthetic cosf/sinf returns and finite binary32 geometry, not Android libm or full renderer.
 - Next bounded inspection in same successful artifact: next-inspection/tree-vector-copy-inspection.json SHA-256 c2436d1ad47691eda481a25489ca72ffc3832bd2ac1bf249d1915615d3c90fad; 41 candidate roots, 54 original bodies, 228 explicit dependency exclusions, zero coverage credit. All 14 remaining _Rb_tree copy constructors are 228-byte bodies with 14 typed PLT call edges and call one of the now-verified recursive copies at +128. Root -> copy addresses: 0x1560c58 -> 0x15b7bf4; 0x1562774 -> 0x15b93d0; 0x1571220 -> 0x15c57d8; 0x1571b50 -> 0x15c6110; 0x1577270 -> 0x15c9738; 0x1590ce8 -> 0x15e25ac; 0x1591344 -> 0x15e2adc; 0x15968c4 -> 0x15e7188; 0x15a1934 -> 0x15f2044; 0x15a23d8 -> 0x15f2614; 0x1604c84 -> 0x1603888; 0x1628224 -> 0x1654698; 0x1633118 -> 0x165d360; 0x163615c -> 0x15fe194. Prioritize this coherent family: prove allocator selection/impl initialization, empty source branch, nonempty copy, destination header/root/minimum/maximum/count using exact original helper closures, preserve synthetic allocation and value-copy boundaries, validate source/receiver/canaries and independent compiled model. Other inspection roots: 19 remaining recursive copies of differing forms and 8 vector initialization/constructor candidates. Do not treat inspection as verification.
 - Independently checked the actual six targeted archives against catalog175: 247 mutually disjoint, previously unmodeled defined starts, 4016 comparisons; 220 from prior four batches plus 27 this session (25 recursive copies/400 + two named game methods/64). No duplicate credit, no machine lifts added. Eleven prior structural exclusions retained; no final replay rejects. Catalog176 run 49109304564 remains in progress at whole-native catalog build step, regression 49109304554 success; official 28790/48120 (59.83%), projected catalog176 29010/48120 (60.29%), combined projection 29037/48120 (60.34%), remaining 19083. Once 176 succeeds, download and independently check exact +220 delta before promoting, then consolidate new verified batches together after further related reconstruction. No redundant full catalog launch, QoL changes, original binary/secret commits, or force push.
+
+
+## Catalog 176 independently verified (2026-12-13 UTC)
+
+Code 84add2dddac4d3e6071952b4bfc34be327026503; run 49109304564 and regression 49109304554 success. Actual artifact 16674799814 expires 2027-01-12 13:03:42 UTC; downloaded ZIP SHA-256 66ed850ee1d73530408b2909e1d6f56502b06b2885fd9d9ef6efdebf6aad0a27, CRC clean. Summary 5fc7fc9aef02e874307b0aa2dca5e1f616f326985ba59d27275695c5346902d6; inventory ebfab05021c445dd918c2b0140e1cc382915c9352f10cda0f6dd7408aa7db69e. Exact defined-start set unchanged, 220 new roots equal prior four-report union (3552 comparisons), zero lost. Official 29,010/48,120 (60.29%), remaining 19,110, semantic 19,038, dynamic machine 17,191. Recursive copy and hand rotation 27 verified roots/464 comparisons are disjoint from catalog176; projection 29,037 (60.34%), 19,083 remaining. No new full catalog started.
+
+Added catalog/audit_catalog_transition.py, a read-only offline inventory/evidence-accounting tool. Validates caller-pinned archive digests and CRC, unique defined and modeled starts, ELF identity, per-root distinct case seeds, total case counts, compiled verdict counts, no replay rejects, and exact integrated/pending root-set disjointness. It does not rerun or replace original native/compiled tests. Tested locally against the actual downloaded catalog175, catalog176 and six targeted archives; positive result exactly 220 integrated and 27 pending; intentionally duplicated, incomplete and integrated-as-pending sets rejected. For reproduction use Python 3.11+ and --baseline ZIP SHA256 --result ZIP SHA256 followed by repeated --integrated ZIP SHA256 REPORT and --pending ZIP SHA256 REPORT arguments (archive hashes and report names in previous notes). All inputs stay local; no credentials or binary access required.
+
+The proposed new 14-root tree copy constructor implementation was blocked by the connector before any write. No constructor code, workflow run, or new root credit resulted from that attempt. Next target remains the 14 constructor roots from inspection artifact 16674759104, then the remaining recursive copy variants and vector initialization candidates; resume in an authorized coding environment. Preserve the verified 27 pending roots and consolidate with subsequent verified batches rather than launching a redundant full rebuild. No QoL changes, force push, or binary committed.
