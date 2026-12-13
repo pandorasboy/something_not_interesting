@@ -155,4 +155,9 @@ def verify(data,text,symbols,inputs,inspection,closure,fde,names,base,machine_ro
     assert not set(out)&set(more)
     out.update(more)
     assert len(out)==1245 and sum(r["native_cases"] for r in out.values())==20528
+    from verify_erase_create_consolidated import verify as verify_erase_create
+    more=verify_erase_create(data,text,symbols,inputs,rank,names,base,machine_rows,{**existing,**out})
+    assert not set(out)&set(more)
+    out.update(more)
+    assert len(out)==1678 and sum(r["native_cases"] for r in out.values())==27456
     return out
