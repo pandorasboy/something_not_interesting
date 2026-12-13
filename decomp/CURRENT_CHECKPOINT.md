@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 173 independently verified; vector range erase batch prepared). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-13 UTC (catalog 173 independently verified; 198 verified erasure roots pending; deleting wrappers prepared). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -16,7 +16,7 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 | Inventory SHA-256 | 436e5a3f01ee2629936acd9c29f2eb7ac4f5f038f4985163b5a660078586b94c |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-Actual ZIP independently hashed and CRC checked. 48,120 dynamic defined starts, 28,198 modeled (58.60%), 19,922 remaining; +205 exact verified union, zero lost. 17,191 dynamic machine, 18,226 semantic, 28,209 including non-dynamic. No pending verified roots; 79 vector range candidates prepared.
+Actual ZIP independently hashed and CRC checked. 48,120 dynamic defined starts, 28,198 modeled (58.60%), 19,922 remaining; +205 exact verified union, zero lost. 17,191 dynamic machine, 18,226 semantic, 28,209 including non-dynamic. 198 verified pending roots / 3168 comparisons; projected 28,396/48,120 (59.01%), remaining 19,724. Deleting wrapper candidates unverified.
 
 ## Catalog 170 independently verified (2026-12-12 UTC)
 
@@ -1045,3 +1045,10 @@ New vector_range_erase.py and independent C++ header/test/workflow cover 45 orig
 ### Tree erase family prepared (2026-12-13 UTC)
 
 - 60 _M_destroy_node and 59 _M_erase candidates: exact original node value pointer, stateless allocator reference/copy construction, destroy adapter, put-node and recursive right-first subtree traversal. Synthetic pair destructor only for nontrivial exact D1 target; trivial actual destroy executes. Exact allocator-traits deallocate boundary, verify no post-deallocation node access; no actual allocator or lifetime claim. 16 cases each, actual read sets, branch/return/PLT checks, independent compiled event order. Pending verification, no credit. Vector range replay run 49096001325 in progress; regression 49096001221 success.
+
+### Vector and tree erasure independently verified; deleting wrappers prepared (2026-12-13 UTC)
+
+- Vector range erase code 0fcd58ac3a802a1469196ed037fcb466fb22cc82, run 49096001325/regression 49096001221 success; artifact 16669150201 expires 2027-01-12 10:03:17 UTC; ZIP 88895c83b014ef0e31ca9f70e378990b11b52fb1ef63f5e173af89d518467ea9; evidence 8e43a73f4c035d1e20187d166e3628d7b74b17e75310f21060b164e732bd8a94; fixtures 3ae4df58321cdd361b460ba39eb1232bcbae7363d001f5bc4fe2ae63467a3548; verdict 65788e1b48882976b3255fe3471624f5657eaf5f9f66cac6936aac85f7d847e0. 79 roots (45 iterator destroy, 34 erase-at-end), 1264 comparisons, zero structural/native rejects. Exact original helpers, synthetic nonmutating allocator-traits destroy only.
+- Tree erase code 076c4c8a819085faa5ec9f1a1b9204dfe9bd5932, run 49096201690/regression 49096201609 success; artifact 16668289600 expires 2027-01-12 10:05:24 UTC; ZIP f45cf33d9eb8a3f87d3d18f510a36f7bcb77a71f532246b0b4e56750f84ef042; evidence b6d501855e6cf759aa0fb3f830259189c488f85623511f03ea3635285082cbe4; fixtures 24a82455e95e3f0a4ecf338342d87f8a8f7b40d91a0ad711a55ddb3dbb0cf24c; verdict 8590bdde70164ba1b8a49f56ee78767192fe0458ab8100db920180f47946ad14. 119 roots (60 node destruction, 59 recursive erase), 1904 comparisons, no rejects. Actual allocator reference, copy construction, value pointer, trivial destroy or exact pair D1 boundary, deallocation adapter boundary; recursive right-first visitation and no post-free access. No real lifetime or allocator.
+- Independently SHA/CRC checked actual ZIPs, all 198 roots defined and unmodeled in catalog173, pairwise disjoint; 3168 comparisons. Projected 28,396/48,120 (59.01%), remaining 19,724. Official catalog173 unchanged until consolidation.
+- New deleting_wrapper_bulk.py and C++ model/test/workflow inspect all 137 remaining members of exact D0-shaped family. Exclude non-D0, unresolved direct targets, nonstandard delete and unproved cross-owner RTTI. Original wrapper, original operator delete and free linkage; exact typed synthetic D1/D2 normal-return and free boundary, caller-clobber test and restored frame, no actual destructor body or allocator claim. Pending replay; do not credit candidates. Next numeric-key node creation and shared JobUbiservicesCall destructor dependencies.
