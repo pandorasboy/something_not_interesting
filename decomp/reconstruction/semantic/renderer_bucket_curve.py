@@ -101,7 +101,9 @@ def derive(data,native,defined,base,ledger,rank,old,kind):
             d=dict(kind=kind,deleting=deleting,owner=owner,primary=primary,concrete=concrete,edges=es)
             if kind==2:
                 assert all(x==common["delete"] for x in es.values())
-                d["curve"]=got(v,b,refs[1],"_ZTV14AnimationCurveIfE")
+                curve_type="_ZTV14AnimationCurveI7CL_Vec2IiEE" if v==0x1155db4 else "_ZTV14AnimationCurveIfE"
+                assert refs[1]["symbol"]==curve_type
+                d["curve"]=got(v,b,refs[1],curve_type)
             else:
                 assert es[52]==es[104]==common["delete"] and (not deleting or es[132]==common["delete"])
                 call=es[112 if deleting else 124]
