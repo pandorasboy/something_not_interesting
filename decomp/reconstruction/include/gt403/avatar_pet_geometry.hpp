@@ -45,7 +45,8 @@ struct AvatarPetGeometryModel {
                 case 0x640:out.position.x+=float(-5*sign);out.position.y+=2;break;
                 case 0x2a90:case 0x2d08:out.position.x+=float(-3*sign);out.position.y+=8;break;
                 case 0xda:case 0x814:case 0x1160:case 0x1e3a:case 0x2306:case 0x23a8:out.position.y+=1;break;
-                case 0x1142:case 0x1812:case 0x1814:case 0x181e:case 0x183e:case 0x2cfc:out.position.y+=2;break;
+                // MOVK #5 replaces the complete low halfword; bit 12 is clear.
+                case 0x1142:case 0x1812:case 0x1814:case 0x183e:case 0x2cfc:out.position.y+=2;break;
                 case 0x23ec:out.position.y+=5;break;
                 case 0x18b4:case 0x2fa6:out.position.y+=6;break;
                 case 0x2b30:out.position.y-=7;break;
