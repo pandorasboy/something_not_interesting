@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Original Vulkan destruction wrappers, exact defined writable globals and
+"""Original Vulkan destruction wrappers, exact direct writable context-pointer
+slot and defined dispatch-variable GOT binding, with
 typed synthetic driver callback (no real GPU, API driver or deallocation).
 Null handle branch, nonnull device/handle/allocator forwarding, handle clear.
 No general graphics context layout, live resource lifetime or concurrency."""
@@ -13,6 +14,8 @@ GROUP="9eb6e0e5ba71d7388bae4f30882188ec8050067e8369e0607efb724b29576c5d"
 CASES=32
 SIZE=0x778
 BASE=0x1100100
+CONTEXT=0x1300100
+CONTEXT_SLOT=0x1f3a378
 def digest(b):return hashlib.sha256(b).hexdigest()
 def derive(data,current,rank,prior):
     assert digest(data)==mc.lift.SHA and rank["coverage_credit"]==0
@@ -30,6 +33,24 @@ def derive(data,current,rank,prior):
         seg=image.segment(s["va"],s["size"]);assert seg and seg[4]&2 and s["section"]!=0
         assert image.sections[s["section"]][2]&3==3
         return dict(slot=slot,symbol_index=r.symbol,symbol=s,kind=r.kind,addend=r.addend)
+    def context_pointer(v,b):
+        aw,lw=struct.unpack_from("<I",b,16)[0],struct.unpack_from("<I",b,24)[0]
+        assert aw&0x9f00001f==0x90000008 and lw&0xffc003ff==0xf9400108
+        imm=mc.lift.sign_value((((aw>>5)&0x7ffff)<<2)|((aw>>29)&3),21)
+        at=((v+16)&~4095)+(imm<<12)+8*((lw>>10)&4095)
+        assert at==CONTEXT_SLOT and at%8==0
+        # Direct storage, not a GOT cell: exact original instructions
+        # identify this slot. Confirm allocated writable extent and absence
+        # of any overlapping dynamic relocation before synthetic binding.
+        seg=image.segment(at,8);sec=image.section(at,8)
+        assert seg and seg[4]&2 and not seg[4]&1 and seg not in image.unknown_relocation_segments and sec is not None
+        assert image.sections[sec][2]&3==3 and not image.overlaps_reloc(at,8) and relocation(image,at) is None
+        kind=image.classify(at,8);assert kind in ("writable_file_data","zero_fill_or_cross_file_boundary")
+        raw=image.file_bytes(at,8)
+        assert raw==bytes(8) or (raw is None and at>=seg[1] and image.sections[sec][1]==8)
+        named=[s for s in image.symbols if s["section"]==sec and s["size"] and s["va"]<at+8 and at<s["va"]+s["size"]]
+        assert all(s["va"]<=at and at+8<=s["va"]+s["size"] and s["info"]&15==1 for s in named)
+        return dict(slot=at,classification=kind,section=image.names[sec],initial="zero_fill" if raw is None else raw.hex(),containing_symbols=named,synthetic_pointer=True)
     desc={};raws={};excluded=[];context=None
     for r in g["members"]:
         v=r["va"];assert eligible(current,prior,v) and current[v]["name"]==r["name"]
@@ -39,10 +60,9 @@ def derive(data,current,rank,prior):
         name=re.fullmatch(r"bgfx::vk::vkDestroy\(bgfx::vk::Vk([A-Za-z0-9]+)&\)",r["name"]);assert name
         suffix=name.group(1);function="vkDestroy"+suffix;expected_symbol="_ZN4bgfx2vk"+str(len(function))+function+"E"
         try:
-            ctx=got(v,b,16,24,8);fn=got(v,b,20,28,9)
-            assert ctx["symbol"]["size"]>=SIZE and fn["symbol"]["name"]==expected_symbol and fn["symbol"]["size"]==8,("typed global extents",ctx,fn)
-            assert ctx["symbol"]["va"]!=fn["symbol"]["va"] and not (ctx["symbol"]["va"]<=fn["symbol"]["va"]<ctx["symbol"]["va"]+ctx["symbol"]["size"])
-            assert not image.overlaps_reloc(ctx["symbol"]["va"]+8,8) and not image.overlaps_reloc(ctx["symbol"]["va"]+0x770,8)
+            ctx=context_pointer(v,b);fn=got(v,b,20,28,9)
+            assert fn["symbol"]["name"]==expected_symbol and fn["symbol"]["size"]==8,("typed global extent",fn)
+            assert ctx["slot"]!=fn["symbol"]["va"] and abs(ctx["slot"]-fn["symbol"]["va"])>=48
             proof=[q for q in r["candidate_relocated_adrp_ldr_references"] if q["adrp_offset"]==20 and q["load_offset"]==28];assert len(proof)==1
             q=proof[0];assert q["slot"]==fn["slot"] and q["symbol"]==expected_symbol and q["symbol_va"]==fn["symbol"]["va"] and q["symbol_index"]==fn["symbol_index"]
             # Independently prove full decoded dataflow (including context
@@ -72,17 +92,17 @@ def fixture(v,d,seed,raw):
     allocator=0 if mode&1 else 0x1200100+mode*32
     obj=bytearray((i*13+seed*17)&255 for i in range(32));sd.put(obj,0,handle,8)
     ctx=bytearray((i*11+seed*7)&255 for i in range(SIZE));sd.put(ctx,8,allocator,8);sd.put(ctx,0x770,device,8)
-    c=d["context"]["symbol"]["va"];f=d["dispatch"]["symbol"]["va"];ep=d["endpoint"]
-    regions={BASE:bytes(obj),bias+c:bytes(ctx),bias+f:struct.pack("<Q",bias+ep)}
+    c=d["context"]["slot"];f=d["dispatch"]["symbol"]["va"];ep=d["endpoint"]
+    regions={BASE:bytes(obj),CONTEXT:bytes(ctx),bias+c:struct.pack("<Q",CONTEXT),bias+f:struct.pack("<Q",bias+ep)}
     slots={};closure={};rd=sd.span(BASE,8);wr=set()
     if handle:
-        slots={d["context"]["slot"]:c,d["dispatch"]["slot"]:f};closure={ep:struct.pack("<I",0xd65f03c0)}
-        rd|=sd.span(bias+c+8,8)|sd.span(bias+c+0x770,8)|sd.span(bias+f,8);wr|=sd.span(BASE,8)
+        slots={d["dispatch"]["slot"]:f};closure={ep:struct.pack("<I",0xd65f03c0)}
+        rd|=sd.span(bias+c,8)|sd.span(CONTEXT+8,8)|sd.span(CONTEXT+0x770,8)|sd.span(bias+f,8);wr|=sd.span(BASE,8)
     u,trace,fpsr,reads,writes,imm,tls,slot_reads=mc.execute(v,raw,seed,[BASE],regions,rd,rd,wr,wr,{},closure,slots,qargs={})
     assert not imm and not tls and fpsr==0 and slot_reads==sorted(a+i for a in slots for i in range(8))
     want=bytearray(obj)
     if handle:sd.put(want,0,0,8)
-    assert bytes(u.mem_read(BASE,len(obj)))==want and bytes(u.mem_read(bias+c,SIZE))==ctx and bytes(u.mem_read(bias+f,8))==regions[bias+f]
+    assert bytes(u.mem_read(BASE,len(obj)))==want and bytes(u.mem_read(CONTEXT,SIZE))==ctx and bytes(u.mem_read(bias+c,8))==regions[bias+c] and bytes(u.mem_read(bias+f,8))==regions[bias+f]
     expected=[v+o for o in (range(0,48,4) if handle else (0,4,8,12))]
     if handle:expected.append(ep);expected.append(v+48)
     expected.extend((v+52,v+56));assert trace==expected
