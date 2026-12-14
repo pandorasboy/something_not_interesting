@@ -18,6 +18,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
       - name: Acquire exact authorized input
         env:
           BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
@@ -339,11 +344,20 @@ jobs:
             objdump="$(command -v aarch64-linux-gnu-objdump)"
           fi
           echo "GT403_OBJDUMP=$objdump" >> "$GITHUB_ENV"
-      - name: Build native catalog and next reconstruction evidence batch
+      - name: Install pinned native replay dependencies
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/catalog-venv"
-          "$RUNNER_TEMP/catalog-venv/bin/pip" install --disable-pip-version-check unicorn==2.1.4 capstone==5.0.3
+          "$RUNNER_TEMP/catalog-venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+      - name: Preflight new post-183 evidence before historical replay
+        env:
+          PYTHONPATH: decomp/reconstruction/semantic:decomp/reconstruction/catalog
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/catalog-venv/bin/python" decomp/reconstruction/catalog/verify_post183_consolidated.py --inputs "$RUNNER_TEMP/catalog-input"
+      - name: Build native catalog and next reconstruction evidence batch
+        run: |
+          set -euo pipefail
           "$RUNNER_TEMP/catalog-venv/bin/python" decomp/reconstruction/catalog/build.py \
             --elf "$RUNNER_TEMP/catalog-input/libgrowtopia.so" \
             --baseline "$RUNNER_TEMP/catalog-input/baseline/gt403-decomp.tar.gz" \

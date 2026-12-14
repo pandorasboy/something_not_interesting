@@ -29,7 +29,7 @@ def metadata(mod,d):
         model="OrderedTreeSingleEraseModel::erase"
         objects=["bounded_initialized_valid_rb_tree","original_erase_rebalance_and_rotations",
                  "original_count_decrement","nonthrowing_typed_destroy_node_boundary_no_lifetime_or_deallocation"]
-        callbacks=["synthetic_defined_destroy_node:"+hex(d["destroy"])]
+        callbacks=["synthetic_defined_destroy_node:"+hex(d["destroy"]["va"])]
     elif mod is strings:
         model="OrderedTreeStringPosition::LocateString"
         objects=["bounded_initialized_read_only_tree_and_byte_string_snapshots",
@@ -115,3 +115,22 @@ def verify(data,text,symbols,inputs,rank,names,base,machine_rows,existing):
         print(f"post183 verified {folder}: {count} roots, {count*seeds} native/compiled comparisons",flush=True)
     assert len(out)==78 and sum(r["native_cases"] for r in out.values())==2592
     return out
+
+if __name__=="__main__":
+    import argparse
+    parser=argparse.ArgumentParser(description="Preflight only the new post-183 evidence before historical replay")
+    parser.add_argument("--inputs",required=True,type=pathlib.Path)
+    args=parser.parse_args()
+    inputs=args.inputs
+    data=(inputs/"libgrowtopia.so").read_bytes()
+    text,symbols=erase.lift.read_elf(data)
+    baseline=inputs/"post-183-baseline"
+    raw=pinned(baseline/"native-functions.tsv",erase.INVENTORY_SHA)
+    rows={int(r["elf_va"],16):r for r in csv.DictReader(io.StringIO(raw.decode()),delimiter="\t")}
+    base=0x100000
+    names={v+base:r["name"] for v,r in rows.items()}
+    machine={v+base for v,r in rows.items() if r["machine_lift"]}
+    existing={v+base for v,r in rows.items() if r["semantic_model"]}
+    rank=json.loads(pinned(inputs/"scale-family-inspection"/"scale-family-evidence.json",strings.RANK_SHA))
+    out=verify(data,text,symbols,inputs,rank,names,base,machine,existing)
+    print(f"post183 preflight passed: {len(out)} distinct roots, {sum(r['native_cases'] for r in out.values())} native/compiled comparisons",flush=True)
