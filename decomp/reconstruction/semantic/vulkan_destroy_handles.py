@@ -73,8 +73,12 @@ def derive(data,current,rank,prior):
             assert a[4][0]=="adrp" and a[5][0]=="adrp" and a[6][0]=="ldr" and a[7][0]=="ldr"
             assert a[8:]==[("ldr","x0, [x8, #0x770]"),("ldr","x9, [x9]"),("ldr","x2, [x8, #8]"),("blr","x9"),("str","xzr, [x19]"),("ldp","x19, x30, [sp], #0x10"),("ret","")]
             ws=list(struct.unpack("<15I",b))
+            # The ranker masks every ADRP immediate, including the direct
+            # context slot, even when no relocation reference is discovered.
+            assert [i for i,w in enumerate(ws) if w&0x9f000000==0x90000000]==[4,5]
+            for i in (4,5):ws[i]&=0x9f00001f
             for p in r["candidate_relocated_adrp_ldr_references"]:
-                ws[p["adrp_offset"]//4]&=0x9f00001f;ws[p["load_offset"]//4]&=0xffc003ff
+                ws[p["load_offset"]//4]&=0xffc003ff
             assert digest(struct.pack("<15I",*ws))==GROUP
             if context is None:context=ctx
             assert ctx==context
