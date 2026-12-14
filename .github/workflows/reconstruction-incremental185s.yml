@@ -1,0 +1,59 @@
+name: Incremental verification of catalog185s bounded list state and RTTI destructors
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/verify_frontier185s.py'
+      - '.github/workflows/reconstruction-incremental185s.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  delta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Download independently pinned artifacts concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16760067238 1099004f0d8c63c6deccfcf067261dddb344602db00403303be30bc17ea6a5ab catalog' \
+            '16749673188 7d938c092bf70f99c0f0eb463a15aeb0189630d142c89e29ec4e1d7ad8d40455 rank' \
+            '16795611901 588e3c0cc5faf0908ad0bbc985b2a9f296cf20c5eaf711f67893c626759210af delta' \
+            '16795928589 9aa2321c90ba263ec9fa7e87a5deece8e5b2c00c31ed3a12547559538916372f lane0' \
+            '16793489516 59589202f039112caad4ff6a0cdc48a57c7cfb62a5a6aadee9377a0efc8e44b8 lane1' \
+            '16794254764 373b414c516fb974a79f6cdcb5833d6e95c1ea767ba2c941433a9c1828fd60b8 lane2' \
+            '16794459798 3f3cd2817956e8708b5c56e343f35eb0001cbddb52789d42715d5bafd1bc4e9d lane3'
+      - name: Re-derive native closures and compare independent compiled models in parallel
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/verify_frontier185s.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/verified" --workers 3 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: gt403-verified-incremental185s
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: error
+          retention-days: 30
