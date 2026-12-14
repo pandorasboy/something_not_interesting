@@ -1,6 +1,6 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-13 UTC (catalog 180 independently verified; 138 roots verified pending consolidation). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-14 UTC (catalog 181 independently verified; 88 roots verified pending consolidation). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
@@ -8,19 +8,19 @@ Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md)
 
 | Field | Verified value |
 |---|---|
-| Catalog 180 code | 7c0a17671fc3a5d276da7c760a22ec21773069fb |
-| Run | [49139838358](https://github.com/pandorasboy/something_not_interesting/actions/runs/49139838358), success |
-| Artifact | 16688688182, expires 2027-01-12 18:00:52 UTC |
-| ZIP SHA-256 | 43f34c71e7d63ff49cd9968487e923bf9d7ac47e77bb62ad9bc31ce9d4680e2e |
-| Summary SHA-256 | ccbbc9ac54b078d3885fad7788146a0c9b01d5adaa8edc80ef960a6d418443da |
-| Inventory SHA-256 | 753b2f15cd1a04cf4bc6f5e06a205ba8d700a27dcef4bccac9c130ab8e982a8e |
+| Catalog 181 code | 596deb1589af766ac068043a8747b19e5e6edec9 |
+| Run | [49149324081](https://github.com/pandorasboy/something_not_interesting/actions/runs/49149324081), success |
+| Artifact | 16692324932, expires 2027-01-12 19:45:56 UTC |
+| ZIP SHA-256 | de0dc2bd8545ae8059cb96ff417516c2aa4911b8c995c81815258c61f480d959 |
+| Summary SHA-256 | 2b915edaae57fd8d382e835c4c8646c050a21496b598ee5303e7bb2e8e73f420 |
+| Inventory SHA-256 | ffb0af14fe910af6fd217e67e871f391bfef854e88ec649176d8aedfaee811f8 |
 | Authorized ELF SHA-256 | 594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52 |
 
-48,120 defined starts, 29,235 modeled (60.75%), 18,885 remaining; exact +109 and no losses. 17,191 dynamic machine, 19,263 semantic, 29,246 including non-dynamic. 138 verified pending roots (4,416 native/compiled comparisons); projected 29,373/48,120 (61.04%), 18,747 remaining. Latest explicitly checked regression 49149126414 passed 22/22.
+48,120 defined starts, 29,373 modeled (61.04%), 18,747 remaining; exact +138 and no losses. 17,191 dynamic machine, 19,401 semantic, 29,384 including non-dynamic. 88 verified pending roots (2,816 native/compiled comparisons); projected 29,461/48,120 (61.22%), 18,659 remaining. Latest explicitly checked regression 49238169431 passed 22/22.
 
 ## Active pending verification queue
 
-Deque artifact 16690648195 and vector artifact 16690793409 independently validated; inspection 16691310001 (zero credit). Full consolidation code 596deb1589af766ac068043a8747b19e5e6edec9; [run 49149324081](https://github.com/pandorasboy/something_not_interesting/actions/runs/49149324081) last observed in_progress; regression 49149323921. Verify success, archive SHA/CRC and exact +138 defined-start delta with zero losses before credit. Do not start overlapping catalog builds. Retain previously rejected constructors without retry.
+Deque lifecycle artifact 16726833742 and iterator compaction artifact 16727722842 independently validated; 10 structural exclusions retained. Full consolidation code d3a6139de3b769427bf3124e16e5e1d1530f92b7; [run 49238427314](https://github.com/pandorasboy/something_not_interesting/actions/runs/49238427314) last observed in_progress; regression 49238427312. Verify success, archive SHA/CRC and exact +88 defined-start delta with zero losses before credit. Do not start overlapping catalog builds. Retain previously rejected constructors without retry.
 
 ## Catalog 170 independently verified (2026-12-12 UTC)
 
@@ -1277,3 +1277,18 @@ Catalog 180 code 7c0a17671fc3a5d276da7c760a22ec21773069fb; run 49139838358 succe
 - Vector append ZIP ce22161ac6b69c06b547d7c05bcba33d1e9def5edd162555c89ae2cee472d6a3; evidence e7295d1e33ecf2b8ac6ff03f81353b814ddfa8ff34fde07d17d47f2bebaebc96; fixtures f1fa7824dab326868978295cd7f5e5094ecec0d691f46bd3f0dab5923eae9a55; compiled verdict e658bb402ad28668f31230cfd528319138abee653bf0f945a439d7fde08e6a6d. Expires 2027-01-12 18:48:51 UTC. 30 strides, 3,392 typed nonthrowing synthetic construction-result snapshots through original allocator forwarding body, exact original end-pointer update, full initialized object/payload/source equality and access checks. No actual element constructors, allocation, ownership, lifetime or capacity-growth semantics; full-capacity end/insert-aux edges retained as exclusions. Regression 49149126414 explicitly passed 22/22.
 
 Both downloaded replay ZIPs independently SHA/CRC checked; original words/body hashes, distinct previously unmodeled defined starts, exact fixture lines, compiled verdicts, ordered case coverage and disjointness checked. All 138 roots passed, 4,416 comparisons, 4,832 typed synthetic boundary events; no structural exclusions or replay rejects in either accepted batch. The inspection exclusions are not replay failures or coverage. Catalog consolidation code 596deb1589af766ac068043a8747b19e5e6edec9; [run 49149324081](https://github.com/pandorasboy/something_not_interesting/actions/runs/49149324081) in progress on observation, regression 49149323921 in progress. verify_post180_consolidated.py pins baseline180, inspection and two replay artifacts, re-derives descriptors, reruns 4,416 cases, checks full canonical evidence and fixture lines and disjointness. Combined verifier expected 2,420 roots / 44,256 cases. Projected catalog181: 29,373/48,120 (61.04%), 18,747 remaining; 19,401 semantic, 17,191 dynamic machine, 29,384 total including non-dynamic. No aggregate credit before successful run, ZIP SHA/CRC and exact +138 root-set delta with zero losses. Next: verify aggregate, then re-rank remaining permitted independent families; distinguish complete element semantics from synthetic boundaries. Retain prior rejected constructors without retry. No QoL/default-branch changes, force push, secret exposure or original binary committed.
+
+
+## Catalog 181 verified; 88 deque lifecycle and iterator compaction follow-ups (2026-12-14 UTC)
+
+Catalog 181 code 596deb1589af766ac068043a8747b19e5e6edec9; run 49149324081 success, regression 49149323921 success. Artifact 16692324932 expires 2027-01-12 19:45:56 UTC; ZIP SHA-256 de0dc2bd8545ae8059cb96ff417516c2aa4911b8c995c81815258c61f480d959; summary 2b915edaae57fd8d382e835c4c8646c050a21496b598ee5303e7bb2e8e73f420; inventory ffb0af14fe910af6fd217e67e871f391bfef854e88ec649176d8aedfaee811f8. Actual downloaded ZIP independently SHA/CRC checked; defined set unchanged from catalog180; exact +138 matches the two successful targeted artifacts, no lost roots. 29,373/48,120 (61.04%), 18,747 remaining, 17,191 dynamic machine, 19,401 semantic, 29,384 total including non-dynamic.
+
+| Batch | Code | Run | Artifact | Distinct roots / comparisons |
+|---|---|---|---|---:|
+| Deque node lifecycle | 8e73c889ee156b505ae0044ddcde9aa5b8ac4781 | 49237776763 | 16726833742 | 70 / 2,240 |
+| Iterator compaction | 9ad2414c27b356d479541b03f0bfc5284822f37b | 49238169657 | 16727722842 | 18 / 576 |
+
+- Deque ZIP 2e4561c4b4a92681dacda93abf47218908764744a7cf541da684f80de6ed2915; evidence 0fe8d3a921048ec67ce87fbaeb4d2606292c75af852dceb7ab8a66e0abe043f4; fixtures edc754055b62bccabb31664dff251f4629327ecb3106e9bed16e111c43cbd0e7; compiled verdict 6b9a3530250953d3f6b5cf4444645f83bf3cc8a3824a945bc97cd93fa5a490d0. Expires 2027-01-13 07:45:00 UTC. Accepted 16 allocate-map, 16 deallocate-map, six create-nodes, 16 destroy-nodes and 16 base destructor roots. Exact original map allocator conversion, block-size arithmetic, node traversal and pointer writes. 420 node allocation, 2,080 node release, 512 map allocation and 896 map release typed synthetic boundary events. Initialized bounded snapshots, nonthrowing normal path; no actual allocation, deallocation, element lifetime or unwind. Ten structural create-nodes exclusions (0x1641740,0x167d2d4,0x1687970,0x168dbd4,0x168f4c8,0x16907b8,0x1692b0c,0x1694b60,0x169597c,0x1696d4c): allocator callee extent/model differs from required 72-byte AllocationGrowthFamiliesModel::ContainerAllocate. Existing alternative allocator models/lengths observed in catalog181, not credited here. No replay failures. Rank artifact 16609809024. Regression 49237776598 success.
+- Iterator ZIP 61442e27d0fab0539373a7d7ed558b736a434920dd606ad8d8cf33b67d48cdb7; evidence 71b6e708eb00bdf636da3cf2433c6ae1350fa26b196bae6d1636142fdf104e87; fixtures 4e18a8c5c477765a3b3373f7a55be3799c4e08bc768dfe41682584898dd7be21; compiled verdict a7a8dbf0ecbe2432eeba909168b1a9a28884255e9aba98ba5b3c36ada6d8db9e. Expires 2027-01-13 07:47:24 UTC. 18 remove-if roots, strides 16/48/56/64; original search closure and compaction traversal through exact iterator helpers; 2,952 typed predicate responses and 1,044 supplied assignment-result snapshots. No actual predicate, element assignment implementation, erase, lifetime, service or network behavior. Zero structural exclusions or replay failures. Rank artifact 16609809024. Regression 49238169431 explicitly 22/22.
+
+Both downloaded replay ZIPs independently SHA/CRC checked; original words/body hashes, distinct previously unmodeled defined starts, exact fixture lines, compiled verdicts, ordered case coverage and disjointness checked. All 88 accepted roots passed 2,816 comparisons, 7,904 typed synthetic boundary events. Ten structural exclusions retained and not promoted. Catalog consolidation code d3a6139de3b769427bf3124e16e5e1d1530f92b7; [run 49238427314](https://github.com/pandorasboy/something_not_interesting/actions/runs/49238427314) in progress on observation, regression 49238427312 in progress. verify_post181_consolidated.py pins baseline181 and both replay artifacts, re-derives descriptors and exclusions, reruns 2,816 cases and verifies canonical evidence/fixture lines and disjointness. Combined verifier expected 2,508 roots / 47,072 cases. Projected catalog182: 29,461/48,120 (61.22%), 18,659 remaining; 19,489 semantic, 17,191 dynamic machine, 29,472 total including non-dynamic. No aggregate credit before successful run, ZIP SHA/CRC and exact +88 root-set delta with zero losses. Next: verify aggregate, then re-rank remaining permitted independent families; distinguish complete element semantics from synthetic boundaries. Ten create-nodes exclusions require separately evidenced typed allocator variant proof rather than relaxing the current pinned verifier. Retain prior rejected constructors without retry. No QoL/default-branch changes, force push, secret exposure or original binary committed.
