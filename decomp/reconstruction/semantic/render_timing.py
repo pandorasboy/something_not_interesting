@@ -132,7 +132,8 @@ def fixture(image,d,seed):
             if not initialized:
                 wr(OBJ,0,getclock());wr(OBJ,8,0x101,2)
             rd(OTHER,0x1c3c,4);wr(OBJ,9,int(not flags&0x10000),1)
-            if not flags&0x10:
+            # TBNZ #0x10 tests bit index 16 (mask 0x10000).
+            if not flags&0x10000:
                 now=getclock();rd(OBJ,0,4);rd(OBJ,4,4);literal=True
                 elapsed=f32(f32((now-get(expected[OBJ],0))&gs.MASK)/1000.)
                 if elapsed>gs.fval(threshold):wr(OBJ,0,getclock())

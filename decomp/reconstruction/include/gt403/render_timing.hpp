@@ -18,7 +18,8 @@ inline Result Glow(bool present,U initialized,U active,U old,U threshold,U flags
     if(present){
         if(!initialized){old=tick;initialized=1;++clocks;}
         active=(flags&0x10000)==0;
-        if(!(flags&0x10)){
+        // TBNZ #0x10 tests bit index 16.
+        if(!(flags&0x10000)){
             ++clocks;
             float elapsed=static_cast<float>(static_cast<U>(tick-old))/1000.0f;
             if(elapsed>value(threshold)){old=tick;++clocks;}
