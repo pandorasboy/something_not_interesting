@@ -296,7 +296,10 @@ def replay(d,seed):
     assert cloned==set(fresh)
     assert u.reg_read(regs[0])==OBJ
     assert slot_reads==set().union(*(span(bias+bindings[p]["slot_va"],8) for p in trace if p in bindings))
-    assert all(bytes(u.mem_read(p,len(b)))==final_regions[p] and bytes(u.mem_read(p-16,16))==bytes([0xa5])*16 and bytes(u.mem_read(p+len(b),16))==bytes([0x5a])*16 for p,b in regions.items())
+    for p,b in regions.items():
+        actual=bytes(u.mem_read(p,len(b)))
+        assert actual==final_regions[p],(hex(root),seed,hex(p),[hex(x) for x in struct.unpack("<8Q",actual)],[hex(x) for x in struct.unpack("<8Q",final_regions[p])],events)
+        assert bytes(u.mem_read(p-16,16))==bytes([0xa5])*16 and bytes(u.mem_read(p+len(b),16))==bytes([0x5a])*16,(hex(root),seed,hex(p),"canary")
     inputs=[root,seed,OBJ,src,on,sn,*obj,*source]
     for v,a in old.items():inputs.extend([v,*a])
     if not self_assign:
