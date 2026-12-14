@@ -1,0 +1,57 @@
+name: Incremental verification of catalog185 frame and vector frontier
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/verify_frontier185.py'
+      - '.github/workflows/reconstruction-incremental185.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  delta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Download independently pinned artifacts concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16760067238 1099004f0d8c63c6deccfcf067261dddb344602db00403303be30bc17ea6a5ab catalog' \
+            '16749673188 7d938c092bf70f99c0f0eb463a15aeb0189630d142c89e29ec4e1d7ad8d40455 rank' \
+            '16759204253 e83a63af621d96edd78cde9ffa5a29274972c048492fb15b6ebbbfe407af9045 frames' \
+            '16761145105 1699af05282cf76457cdc8a4f9032cad1210217bba8ebfd2d2375b0dae406da3 destroy' \
+            '16762410163 b945333dbb2b41cb5025b126652c8ab818df66e92cca4ea0e2c50122f6bb4114 vector-erase'
+      - name: Re-derive native closures and compare independent compiled models in parallel
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/verify_frontier185.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/verified" --workers 3 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: gt403-verified-incremental185
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: error
+          retention-days: 30
