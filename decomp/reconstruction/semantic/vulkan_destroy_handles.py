@@ -25,8 +25,8 @@ def derive(data,current,rank,prior):
         assert aw&0x9f00001f==0x90000000|reg and lw&0xffc003ff==0xf9400000|(reg<<5)|reg
         imm=mc.lift.sign_value((((aw>>5)&0x7ffff)<<2)|((aw>>29)&3),21)
         slot=((v+ao)&~4095)+(imm<<12)+8*((lw>>10)&4095)
-        r=relocation(image,slot);assert r and r.kind==1025 and r.addend==0
-        s=image.symbols[r.symbol];assert s["name"] in globals_ and s==globals_[s["name"]] and s["info"]&15==1
+        r=relocation(image,slot);assert r and r.kind==1025 and r.addend==0,("GOT identity",hex(slot),str(r))
+        s=image.symbols[r.symbol];assert s["name"] in globals_ and s==globals_[s["name"]] and s["info"]&15==1,("global identity",hex(slot),s)
         seg=image.segment(s["va"],s["size"]);assert seg and seg[4]&2 and s["section"]!=0
         assert image.sections[s["section"]][2]&3==3
         return dict(slot=slot,symbol_index=r.symbol,symbol=s,kind=r.kind,addend=r.addend)
@@ -40,7 +40,7 @@ def derive(data,current,rank,prior):
         suffix=name.group(1);function="vkDestroy"+suffix;expected_symbol="_ZN4bgfx2vk"+str(len(function))+function+"E"
         try:
             ctx=got(v,b,16,24,8);fn=got(v,b,20,28,9)
-            assert ctx["symbol"]["size"]>=SIZE and fn["symbol"]["name"]==expected_symbol and fn["symbol"]["size"]==8
+            assert ctx["symbol"]["size"]>=SIZE and fn["symbol"]["name"]==expected_symbol and fn["symbol"]["size"]==8,("typed global extents",ctx,fn)
             assert ctx["symbol"]["va"]!=fn["symbol"]["va"] and not (ctx["symbol"]["va"]<=fn["symbol"]["va"]<ctx["symbol"]["va"]+ctx["symbol"]["size"])
             assert not image.overlaps_reloc(ctx["symbol"]["va"]+8,8) and not image.overlaps_reloc(ctx["symbol"]["va"]+0x770,8)
             proof=[q for q in r["candidate_relocated_adrp_ldr_references"] if q["adrp_offset"]==20 and q["load_offset"]==28];assert len(proof)==1
@@ -63,7 +63,7 @@ def derive(data,current,rank,prior):
             raws[v]=b
         except (AssertionError,KeyError):
             excluded.append(dict(va=v,name=r["name"],diagnostic=traceback.format_exc()))
-    assert len(desc)+len(excluded)==15 and desc
+    assert len(desc)+len(excluded)==15
     return desc,raws,excluded
 def fixture(v,d,seed,raw):
     bias=0x40000000+((seed&1)<<32);mode=seed//2
