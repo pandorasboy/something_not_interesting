@@ -38,7 +38,7 @@ def fixture(image,va,raw,d,seed,raws):
     sd.put(self,8,old,8);sd.put(source,8,new,8);sd.put(blocks[0],8,ca);sd.put(blocks[1],8,cb)
     want=bytearray(self);want[:8]=source[:8];expected=[bytearray(b) for b in blocks]
     regions={base:bytes(self),SOURCE:bytes(source),**{p:bytes(b) for p,b in zip(CTRL,blocks)}}
-    rd=sd.span(base,16)|sd.span(SOURCE,16);wr=sd.span(base,8);slots={};closure={};bindings={}
+    rd=sd.span(base+8,8)|sd.span(SOURCE,16);wr=sd.span(base,8);slots={};closure={};bindings={}
     def stub(rec):
         at=rec["branch_va"];closure[at]=b"".join(int(w,16).to_bytes(4,"little") for w in rec["words"]);slots[rec["slot_va"]]=rec["target_va"];bindings[at]=rec;closure[rec["target_va"]]=raws[rec["target_va"]]
     stub(d["pair"])
