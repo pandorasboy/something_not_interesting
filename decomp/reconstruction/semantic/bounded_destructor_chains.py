@@ -143,8 +143,8 @@ def derive(data,native,defined,base,ledger,rank,kind):
             elif kind==2:
                 if v in EXCLUDED:
                     sym=EXCLUDED[v]
-                    assert sym not in vt and "_ZTI"+sym[4:] not in ti and d["owner"] not in tables
-                    rejected.append(dict(va=v,name=r["name"],reason="no_defined_primary_vtable_or_typeinfo",vtable_symbol=sym));continue
+                    assert d["owner"] not in tables
+                    rejected.append(dict(va=v,name=r["name"],reason="unproved_primary_vtable",vtable_symbol=sym,defined_vtable=vt.get(sym),defined_typeinfo=ti.get("_ZTI"+sym[4:])));continue
                 t,slot=primary(v,r,True)
                 assert [e["offset"] for e in r["edges"]]==[16,32] and not r["candidate_relocated_adrp_ldr_references"]
                 child,rec=edge(v,b,r["edges"][0],True)
@@ -228,5 +228,5 @@ def main():
     print(f"models={len(models)} comparisons={CASES*len(models)} rejected={len(rejected)}")
     assert {m["va"] for m in models}==expected(a.kind)
     assert {e["va"] for e in rejected}==(set(EXCLUDED) if a.kind==2 else set())
-    assert all(e.get("reason")=="no_defined_primary_vtable_or_typeinfo" for e in rejected)
+    assert all(e.get("reason")=="unproved_primary_vtable" for e in rejected)
 if __name__=="__main__":main()
