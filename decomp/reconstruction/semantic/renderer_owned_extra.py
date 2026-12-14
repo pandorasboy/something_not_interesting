@@ -119,6 +119,7 @@ def fixture(image,va,raw,d,seed,raws,common,extra):
         erase(root);sd.put(obj,0xb0,root,8);rd|=sd.span(base+0xb0,8);wr|=sd.span(base,8)
         b=common["AvatarRenderObject"];slots[b["got"]]=b["table_va"];g=common["GenericAvatarRenderObject"];slots[g["got"]]=g["table_va"]
         stub(common["base"],BASE);closure[BASE]=raws[BASE];stub(common["tree"],TREE);closure[TREE]=raws[TREE]
+    if kind:wr|=sd.span(base,8) # exact concrete vptr store at +32 in D0
     if deleting:release(base,mc.STOP-bias)
     if free:
         stub(common["delete"],sd.DELETE)

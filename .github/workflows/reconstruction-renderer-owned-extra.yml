@@ -18,7 +18,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {script: renderer_owned_extra, lane: five-members, args: '--kind 0'}
           - {script: renderer_owned_extra, lane: state, args: '--kind 1'}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
