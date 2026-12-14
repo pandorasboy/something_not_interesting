@@ -160,7 +160,7 @@ def replay(d,seed):
     args=[OBJ,p] if single else [OBJ,p,q]
     inputs=[root,seed,int(single),stride,start,cap,used,first,last,targets[2],targets[4],*obj,*payload]
     output=[p,*want,*after]
-    u=Uc(UC_ARCH_ARM64,UC_MODE_ARM);mapped=set();code={};owners={};slots={};trace=[];reads=set();writes=set();slot_reads=set();stack_writes=set();events=[];returns=[STOP];last=[None];bad=[];resume=[None]
+    u=Uc(UC_ARCH_ARM64,UC_MODE_ARM);mapped=set();code={};owners={};slots={};trace=[];reads=set();writes=set();slot_reads=set();stack_writes=set();events=[];returns=[STOP];last_pc=[None];bad=[];resume=[None]
     dis=Cs(CS_ARCH_ARM64,CS_MODE_ARM)
     def mem(at,b):
         for p in range(at&-4096,(at+len(b)+4095)&-4096,4096):
@@ -221,7 +221,7 @@ def replay(d,seed):
         pc=at-bias
         try:
             assert size==4 and (pc in code or at==STOP)
-            if last[0] is not None:transition(last[0],pc,at)
+            if last_pc[0] is not None:transition(last_pc[0],pc,at)
             if at==STOP:u.emu_stop();return
             assert pc not in d["excluded_sites"]
             if pc in targets:
@@ -239,8 +239,8 @@ def replay(d,seed):
                 events.append(ev)
                 for i in range(19):uc.reg_write(regs[i],0x6a000000+seed*32+i)
                 if k==2:uc.reg_write(regs[0],x)
-                resume[0]=returns.pop();last[0]=None;uc.emu_stop();return
-            trace.append(pc);last[0]=pc
+                resume[0]=returns.pop();last_pc[0]=None;uc.emu_stop();return
+            trace.append(pc);last_pc[0]=pc
         except (AssertionError,KeyError,ValueError,IndexError) as e:fail(("control",pc,str(e)))
     u.hook_add(UC_HOOK_CODE,step);u.hook_add(UC_HOOK_MEM_READ|UC_HOOK_MEM_WRITE,access)
     next_pc=bias+root
