@@ -13,7 +13,7 @@ inline void Discard(Bytes& state,const Constants& c){
  set(0x68,1,4);std::copy_n(c.begin()+32,8,state.begin()+0x6c);set(0x74,0xffff,4);
  state[0x78]=255;std::fill_n(state.begin()+0x7a,8,255);
  set(0x90,0,4);set(0x94,0xffff,2);set(0xa0,0xffff000000000000ULL,8);set(0xa8,0xff000000,4);
- for(unsigned i=0;i<15;++i){const auto off=0xac+12*i;set(off,0,4);set(off+4,0xffff,2);state[off+6]=0;}
+ for(unsigned i=0;i<16;++i){const auto off=0xac+12*i;set(off,0,4);set(off+4,0xffff,2);state[off+6]=0;}
  set(0x160,0,4);state[0x18d]=0;
 }
 }
