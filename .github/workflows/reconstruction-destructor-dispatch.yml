@@ -1,0 +1,80 @@
+name: Parallel destructor dispatch reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/destructor_dispatch.py'
+      - 'decomp/reconstruction/include/gt403/destructor_dispatch.hpp'
+      - 'decomp/reconstruction/tests/destructor_dispatch_native.cpp'
+      - '.github/workflows/reconstruction-destructor-dispatch.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  dispatch:
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {group: owned, kind: 0, count: 34}
+          - {group: member16, kind: 1, count: 25}
+          - {group: member8, kind: 2, count: 29}
+          - {group: member32, kind: 3, count: 21}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/libgrowtopia.so" | sha256sum -c -
+      - name: Verify pinned artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id="$1" digest="$2" dest="$3"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$id.zip"
+            echo "$digest  $RUNNER_TEMP/$id.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dest"
+            unzip -q "$RUNNER_TEMP/$id.zip" -d "$RUNNER_TEMP/$dest"
+          }
+          fetch 16748304170 d5c135ec60bc0947903712fb41468c60bb5dbfea9440016672f4b8ac06a4c92c catalog & p1=$!
+          fetch 16609809024 817798fc2ee6521984833ebc837ba193e7d2518f607ba5b1f1af87ba1c842249 inspection & p2=$!
+          failed=0
+          wait "$p1" || failed=1
+          wait "$p2" || failed=1
+          test "$failed" -eq 0
+      - name: Original native replay and independent compiled comparison
+        env:
+          GROUP: ${{ matrix.group }}
+          COUNT: ${{ matrix.count }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/destructor_dispatch.py --elf "$RUNNER_TEMP/libgrowtopia.so" --catalog "$RUNNER_TEMP/catalog" --inspection "$RUNNER_TEMP/inspection/scale-family-evidence.json" --group "$GROUP" --out "$RUNNER_TEMP/dispatch"
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/destructor_dispatch_native.cpp -o "$RUNNER_TEMP/dispatch-native"
+          "$RUNNER_TEMP/dispatch-native" "$RUNNER_TEMP/dispatch/destructor_dispatch_fixtures.txt" "$COUNT" "$KIND" | tee "$RUNNER_TEMP/dispatch/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-destructor-dispatch-${{ matrix.group }}
+          path: ${{ runner.temp }}/dispatch/
+          if-no-files-found: ignore
+          retention-days: 30
