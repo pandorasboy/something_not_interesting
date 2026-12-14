@@ -25,6 +25,8 @@ ROOTS=(
  {0x1776b8c,0x1777518,0x177753c,0x1777564,0x177758c,0x177863c,0x1778674,0x1778918,0x1778b78,0x1778ca8,0x1778f9c,0x17cb818,0x17cb85c,0x17cb8a0,0x17cba78,0x17cd0d8,0x17cd11c},
  {0x1776b78,0x1778628,0x1778660,0x1778b64,0x1778c94,0x1778f88,0x17cba64})
 SIZES=(60,60,36,20)
+EXCLUDED={0x1777564:"_ZTVN10__cxxabiv115__forced_unwindE",0x177758c:"_ZTVN10__cxxabiv119__foreign_exceptionE"}
+def expected(kind):return ROOTS[kind]-set(EXCLUDED) if kind==2 else ROOTS[kind]
 TERMINAL=0x1778f18
 def digest(b):return hashlib.sha256(b).hexdigest()
 def read(i):
@@ -111,7 +113,8 @@ def derive(data,native,defined,base,ledger,rank,kind):
             return [dict(va=v,size=4,body_sha256=digest(b),primary=slot,table=None,tail=None)]
         assert len(b)==20
         aw,lw,add,store,branch=struct.unpack("<5I",b)
-        assert add==0x91004108 and store==0xf9000008
+        assert aw&0x9f00001f==0x90000001 and lw&0xffc003ff==0xf9400021
+        assert add==0x91004021 and store==0xf9000001
         g=got(v,b,r,t,0,4)
         e,=r["edges"];assert e["offset"]==16
         child,rec=edge(v,b,e,False)
@@ -138,6 +141,10 @@ def derive(data,native,defined,base,ledger,rank,kind):
                 assert struct.unpack_from("<I",b,20)[0]==0xf9400660
                 d.update(initial=g["point"],final=g["point"],primary=slot,stores=[g],calls=[delete])
             elif kind==2:
+                if v in EXCLUDED:
+                    sym=EXCLUDED[v]
+                    assert sym not in vt and "_ZTI"+sym[4:] not in ti and d["owner"] not in tables
+                    rejected.append(dict(va=v,name=r["name"],reason="no_defined_primary_vtable_or_typeinfo",vtable_symbol=sym));continue
                 t,slot=primary(v,r,True)
                 assert [e["offset"] for e in r["edges"]]==[16,32] and not r["candidate_relocated_adrp_ldr_references"]
                 child,rec=edge(v,b,r["edges"][0],True)
@@ -219,5 +226,7 @@ def main():
     (a.out/"bounded_destructor_chains_evidence.json").write_text(json.dumps(report,separators=(",",":"))+"\n")
     for e in rejected:print(e)
     print(f"models={len(models)} comparisons={CASES*len(models)} rejected={len(rejected)}")
-    assert len(models)==len(ROOTS[a.kind]) and not rejected
+    assert {m["va"] for m in models}==expected(a.kind)
+    assert {e["va"] for e in rejected}==(set(EXCLUDED) if a.kind==2 else set())
+    assert all(e.get("reason")=="no_defined_primary_vtable_or_typeinfo" for e in rejected)
 if __name__=="__main__":main()
