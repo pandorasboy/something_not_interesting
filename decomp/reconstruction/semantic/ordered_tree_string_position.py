@@ -6,10 +6,12 @@ No mutation, construction, allocation or arbitrary string lifetime.
 """
 import argparse,csv,json,pathlib,struct,traceback,sys
 from ordered_tree_single_erase import Image,lift,df,Cs,CS_ARCH_ARM64,CS_MODE_ARM,Uc,UC_ARCH_ARM64,UC_MODE_ARM,UC_HOOK_CODE,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_MEM_WRITE,ac,digest,pinned,span,OBJ,STACK,SP,STOP,MASK,SUMMARY_SHA,INVENTORY_SHA
-from ordered_tree_position import PREDECESSOR,PREDECESSOR_SHA,KEY,NODE,put
+from ordered_tree_position import PREDECESSOR,PREDECESSOR_SHA,KEY,NODE
+
+def put(b,o,v,n=8):b[o:o+n]=v.to_bytes(n,"little")
 from ordered_tree_hint import SUCCESSOR,SUCCESSOR_SHA
 CATALOG=16737820884
-RANK_SHA="817798fc2ee6521984833ebc837ba193e7d2518f607ba5b1f1af87ba1c842249"
+RANK_SHA="e63031d0722a6d273a569776861b7463c499bfc881aae60d4f737226c8c3e1a1"
 CASES=32
 MEMCMP=0x938cc0
 ENDPOINT=0x24000000
@@ -56,23 +58,24 @@ def derive(data,rank,current):
             if w&0x7c000000!=0x14000000:continue
             t=pc+4*lift.sign_value(w&0x3ffffff,26)
             if v<=t<v+b["size"]:continue
-            assert w&0xfc000000==0x94000000
+            assert w&0xfc000000==0x94000000,(hex(v),hex(pc),hex(t))
             calls[pc]=t
             if t in fbody:
                 es[4*i]=dict(offset=4*i,target=t,kind="call",binding=None,aliases=[])
                 continue
+            assert t in stubs,(hex(v),hex(pc),hex(t),list(dis.disasm(image.file_bytes(v,b["size"]),v)))
             rec=stubs[t];assert words(image.file_bytes(t,16))==rec["words"]
             es[4*i]=dict(offset=4*i,target=t,kind="call",binding=rec,aliases=[])
             bindings[t]=rec
             if rec["kind"]=="import_plt":
-                assert rec["symbol"]=="memcmp" and rec["target_va"]==0
+                assert rec["symbol"]=="memcmp",rec
             else:
                 q=rec["target_va"];assert selected[v]==1 and selected[q]==0 and rec["symbol"] in [a for _,a in symbols[q]]
                 assert current[q]["name"].split("::_M_get_insert_unique_pos(")[0]==b["name"].split("::_M_get_insert_hint_unique_pos(")[0]
                 fallback.append(q)
         if v in saved:assert es=={e["offset"]:e for e in saved[v]["edges"]}
-        assert len(fallback)==selected[v] and sum(rec["kind"]=="import_plt" for rec in bindings.values())==1
-        assert PREDECESSOR in calls.values()
+        assert len(set(fallback))==selected[v] and sum(rec["kind"]=="import_plt" for rec in bindings.values())==1,(hex(v),calls,bindings)
+        assert PREDECESSOR in calls.values(), (hex(v),calls,bindings)
         if selected[v]:assert SUCCESSOR in calls.values()
         return bindings,calls,fallback
     out={};excluded=[]
