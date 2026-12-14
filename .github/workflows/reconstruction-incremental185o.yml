@@ -1,0 +1,71 @@
+name: Incremental verification of catalog185o custom notification deque block copy
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/verify_frontier185o.py'
+      - '.github/workflows/reconstruction-incremental185o.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  delta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Download independently pinned artifacts concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16760067238 1099004f0d8c63c6deccfcf067261dddb344602db00403303be30bc17ea6a5ab catalog' \
+            '16749673188 7d938c092bf70f99c0f0eb463a15aeb0189630d142c89e29ec4e1d7ad8d40455 rank' \
+            '16760986288 ed803ccb90fc5553f50265e07d7bfe4e151ab675cc46fba2f913aff0f8f6ce90 delta' \
+            '16660023881 26b47dd441eb7e7d17da0521b5c932b42983c2ce1ddd7e9b1c10123c9165d50a game' \
+            '16764906689 0475eafdf3a7c60a0ef9afee418925ea49e3b3235a8da889bb745d5ab0577c93 prior' \
+            '16768507545 ef9a2ef79100f9bbdab7e6b15ce60dd484a1eac311a897bf6c348b60a15cc2a9 next-prior' \
+            '16768857936 4f0185087e1e2dd3e923d6166ef0c71362451329724cfff24abc0d51b14b6743 latest' \
+            '16609809024 817798fc2ee6521984833ebc837ba193e7d2518f607ba5b1f1af87ba1c842249 old-rank' \
+            '16775232725 ee4acefe50825bf3912fd19d9e5967728e9253b76b10f0325900697b7de2fe50 newest' \
+            '16774878900 f4acdb16392d00c9de5e43faabf9f55b366a946e03561c456d5abbef0efebd62 assignment' \
+            '16775353970 15f88d00130f55aeee61eb11ffa3a7f09291fbf729acfd4eda0b3f5ac1e686cd baseline' \
+            '16784537508 78e8060a949dc0c1c275b36e24fd603171cdb03996aaced5973a3a34ddf8123b notification' \
+            '16785985681 091959a38061e38f872f5f19884320727a2585531e761e358b8f412e7021dce5 deque' \
+            '16786350978 f6a983e4bb2b41f7c4792eb29c803285781b595fe2119dab7775dc4a6055bb18 vulkan' \
+            '16788873654 e2f9d1e61081b6e7d63728500cc85fcb562124c2b3b115f298ddf35702f94eca two-string' \
+            '16788983372 f82f63c3ba57d15314bd0722203c06625116532a9165e785cae09bbc847f18b5 two-deque' \
+            '16789855750 8d18ebcc1566389ea928e0010bd9022dc1db755212b10927c8e2685bb3797fbc custom' \
+            '16789815398 ece3e4d765146dfbaa2e77b3ee8c939c4de07e8ddd3d9067d4144bb7ed4896fd forward' \
+            '16789540740 cfc378586a7b41e41462b8838263e7609cbccbdf7c7785e5efcdb40714f82189 backward'
+      - name: Re-derive native closures and compare independent compiled models in parallel
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/verify_frontier185o.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/verified" --workers 2 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: gt403-verified-incremental185o
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: error
+          retention-days: 30
