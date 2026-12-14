@@ -1,0 +1,60 @@
+name: Incremental verification of deque renderer and tree assignment
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/verify_frontier184.py'
+      - '.github/workflows/reconstruction-incremental184b.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  delta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Download independently pinned artifacts concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16748304170 d5c135ec60bc0947903712fb41468c60bb5dbfea9440016672f4b8ac06a4c92c catalog' \
+            '16749727666 a252764a182e671f15f6c649d34de1bc3af7eaf8580f85c2ce753acaa4a81126 delta' \
+            '16749673188 7d938c092bf70f99c0f0eb463a15aeb0189630d142c89e29ec4e1d7ad8d40455 rank' \
+            '16750753881 61a99dd2d8f5760053a8e81c7f8aa7803fb0f138a4f896145aa56236d430ebce front' \
+            '16750674069 d51d1ea31a942c3f47263cf9f12f2548eff4358098b519ebbe5e5e70b3f8951c pop' \
+            '16750749054 c37901945462b1b9dcfcb27cfda8059197f5069d18433adb7cdf50714e59d43b scale' \
+            '16751541386 33acd416ef8c45c2840b150fb4bd78cac6aa7c830384934813fed46736bf9052 glow' \
+            '16752890405 59f6b60e605254c68d0387f281075d2b1dad2b9fc89648b2ed291f7ad6de0763 tree-assign'
+      - name: Re-derive native closures and compare independent compiled models in parallel
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/verify_frontier184.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/verified" --workers 4 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: gt403-verified-incremental184b
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: error
+          retention-days: 30
