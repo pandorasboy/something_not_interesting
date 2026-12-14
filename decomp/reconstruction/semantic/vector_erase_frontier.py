@@ -106,10 +106,15 @@ def derive(data,rank,current):
                 if v in bodies:return
                 if v!=root:modeled(v)
                 bb=exact(v);visiting.add(v)
-                loop=current[v]["semantic_model"]=="CopyLoopFamiliesModel::AssignmentLoopBoundary"
-                if loop:
-                    assert inside_copy;copy_loops.add(v)
-                    assert "::__copy_m(" in bb["name"] and "std::__copy_move<false, false," in bb["name"]
+                family=current[v]["semantic_model"]=="CopyLoopFamiliesModel::AssignmentLoopBoundary"
+                loop=family and "::__copy_m<" in bb["name"]
+                if family:
+                    assert inside_copy
+                    if loop:
+                        assert "std::__copy_move<false, false," in bb["name"]
+                        copy_loops.add(v)
+                    else:
+                        assert "std::__copy_move_a<false," in bb["name"] and len(edges(bb))==1
                 for off,rec in edges(bb).items():
                     t=rec["target_va"];site=v+off;stub=rec["branch_va"]
                     calls[site]=stub;bindings[stub]=rec
