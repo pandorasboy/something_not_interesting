@@ -1,0 +1,54 @@
+name: Refresh remaining reconstruction family queue
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/scale_family_rank184.py'
+      - '.github/workflows/reconstruction-rank184.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rank:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Fetch pinned catalog and verified delta concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16748304170 d5c135ec60bc0947903712fb41468c60bb5dbfea9440016672f4b8ac06a4c92c catalog' \
+            '16749727666 a252764a182e671f15f6c649d34de1bc3af7eaf8580f85c2ce753acaa4a81126 delta'
+      - name: Rank exact bounded bodies and dependency frontier
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/scale_family_rank184.py --elf "$RUNNER_TEMP/inputs/libgrowtopia.so" --catalog "$RUNNER_TEMP/inputs/catalog" --delta "$RUNNER_TEMP/inputs/delta" --out "$RUNNER_TEMP/rank" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: gt403-scale-family-rank184
+          path: ${{ runner.temp }}/rank/
+          if-no-files-found: error
+          retention-days: 30
