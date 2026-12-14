@@ -577,6 +577,15 @@ jobs:
             '16752493315 0491036cd30d5e6177e09ae13e1b1fae6fcae31770fbd8f0b238a57da5f5ac72 frontier184c-end-nonnull' \
             '16753774621 4b362c57f2634608765935d1b2806c3acb662f02d867447d35db1527c83ac466 frontier184c-factory' \
             '16752433993 401c3bdd99464ce015e0ee701383cb5162da7d8e9a99208694f9a8879e9f21ab incremental184c'
+      - name: Fetch post185 consolidation sources and verified preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GT403_FETCH_JOBS: "6"
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/semantic/verify_post185_preflight.py --inputs "$RUNNER_TEMP/catalog-input/post185" --download
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/catalog-input/post185" \
+            '16797771153 3f88888c91957df3bc921c6ff3dbc6d1227b6646365ff8bdbfcd7120822aad6a preflight'
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -595,6 +604,12 @@ jobs:
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/catalog-venv"
           "$RUNNER_TEMP/catalog-venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+      - name: Validate pinned post185 preflight and prior exact transition before historical replay
+        env:
+          PYTHONPATH: decomp/reconstruction/semantic:decomp/reconstruction/catalog
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/catalog-venv/bin/python" decomp/reconstruction/catalog/verify_post185_consolidated.py --inputs "$RUNNER_TEMP/catalog-input"
       - name: Preflight new post-183 evidence before historical replay
         env:
           PYTHONPATH: decomp/reconstruction/semantic:decomp/reconstruction/catalog
@@ -778,12 +793,12 @@ jobs:
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Verify exact catalog185 coverage transition
+      - name: Verify exact catalog186 coverage transition and preserve catalog185 transition
         env:
           PYTHONPATH: decomp/reconstruction/semantic:decomp/reconstruction/catalog
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/catalog-venv/bin/python" decomp/reconstruction/catalog/verify_post184_consolidated.py --inputs "$RUNNER_TEMP/catalog-input" --result "$RUNNER_TEMP/native-catalog"
+          "$RUNNER_TEMP/catalog-venv/bin/python" decomp/reconstruction/catalog/verify_post185_consolidated.py --inputs "$RUNNER_TEMP/catalog-input" --result "$RUNNER_TEMP/native-catalog"
       - name: Classify whole native inventory for automated batches
         run: |
           set -euo pipefail
