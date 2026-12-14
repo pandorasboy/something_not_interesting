@@ -41,7 +41,7 @@ def read(i):
     assert summary["elf_sha256"]==mc.lift.SHA and summary["delta_sha256"]==LEDGER_SHA and summary["verified_union_count"]==30191 and summary["parent_catalog_artifact"]==CATALOG
     assert sum(int(r["native_compiled_cases"]) for r in rows)==7904
     rank=json.loads(pinned(i/"rank"/"scale-family-evidence.json",RANK_SHA))
-    assert rank["elf_sha256"]==mc.lift.SHA and rank["coverage_credit"]==0 and rank["source_catalog_artifact"]==CATALOG
+    assert rank["elf_sha256"]==mc.lift.SHA and rank["coverage_credit"]==0 and rank["source_catalog_artifact"]==16748304170 and rank["source_delta_artifact"]==16749727666
     old=json.loads(pinned(i/"old-rank"/"scale-family-evidence.json",av.INSPECT_SHA))
     return native,defined,base,ledger,rank,old
 def derive(data,native,defined,base,ledger,rank,old,kind):
