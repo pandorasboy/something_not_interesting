@@ -1,0 +1,62 @@
+name: Incremental native verification on catalog 184
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/verify_incremental184.py'
+      - 'decomp/reconstruction/semantic/fetch_pinned_artifacts.sh'
+      - '.github/workflows/reconstruction-incremental184.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  delta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Download independently pinned artifacts concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GT403_FETCH_JOBS: '4'
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16737820884 58e3b3c8576c4712a5d6a61b67d632b3f7b1911b87a38fafb358e37a871123b3 post-183-baseline' \
+            '16748304170 d5c135ec60bc0947903712fb41468c60bb5dbfea9440016672f4b8ac06a4c92c post-184-baseline' \
+            '16609809024 817798fc2ee6521984833ebc837ba193e7d2518f607ba5b1f1af87ba1c842249 scale-family-inspection' \
+            '16743638356 2df982793e1027ed64178b7b6de095c097ef57a310148f84d8b1d868658256f4 insert-remaining' \
+            '16749647030 ae93877a7f35393a595e151019471882cb25e83f72eceb59c4ea6460bdc45536 dispatch-owned' \
+            '16748944726 50693ffb973cf19090da59b531879ebfb2e0d7323a699624ce520e5232f3374a dispatch-member16' \
+            '16750156285 cef7920d4f62342d8d097a3bf93cbaaf452f026f0e54ce639025101aeb51a4f1 dispatch-member8' \
+            '16749519086 d066703638b3f243e28bd99797d0359ee46e5d7f181cb4572666a5a2b18d14f9 dispatch-member32'
+      - name: Re-derive and replay all new roots concurrently
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/verify_incremental184.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/delta" --workers 4 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: gt403-verified-incremental184
+          path: ${{ runner.temp }}/delta/
+          if-no-files-found: error
+          retention-days: 30
