@@ -16,8 +16,8 @@ int main(int argc,char** argv){
    Bytes a(0x280),want(0x280);
    for(auto p:{&a,&want})for(auto& x:*p)if(!(f>>x)||x>255)return 3;
    U count;if(!(f>>count)||count>19)return 3;std::vector<U> free_args(count);for(auto& x:free_args)if(!(f>>x))return 3;
-   if(Destroy(a,kind,deleting,base,receiver,point,root,nodes)!=free_args||a!=want){std::cerr<<"avatar extra deleting mismatch "<<va<<" "<<seed<<"\n";return 1;}
+   if(Destroy(a,kind,deleting,base,receiver,point,root,nodes)!=free_args||a!=want){std::cerr<<"renderer deleting mismatch "<<va<<" "<<seed<<"\n";return 1;}
  }
  if(!f.eof()||addresses.size()!=roots||seen.size()!=32*roots)return 3;
- std::cout<<roots<<" independent avatar-extra-deleting-families models, "<<16*roots<<" conditional native/compiled comparisons\n";
+ std::cout<<"models="<<roots<<" comparisons="<<32*roots<<"\n";
 }
