@@ -57,7 +57,8 @@ def fixture(image,va,raw,d,seed,raws):
     blocks=[bytearray((i*5+seed*19+j)&255 for i in range(32)) for j in range(2)]
     sd.put(self,field,old,8);sd.put(source,field,new,8);sd.put(blocks[0],8,ca);sd.put(blocks[1],8,cb)
     want=bytearray(self);want[scalar:scalar+4]=source[scalar:scalar+4]
-    if not direct:want[32:40]=source[32:40];expected=[bytearray(b) for b in blocks]
+    if not direct:want[32:40]=source[32:40]
+    expected=[bytearray(b) for b in blocks]
     regions={base:bytes(self),SOURCE:bytes(source),**{p:bytes(b) for p,b in zip(CTRL,blocks)}}
     rd=sd.span(base+field,8)|sd.span(SOURCE+field,8)|sd.span(SOURCE+scalar,4);wr=sd.span(base+scalar,4);
     if not direct:rd|=sd.span(SOURCE+32,8);wr|=sd.span(base+32,8)
