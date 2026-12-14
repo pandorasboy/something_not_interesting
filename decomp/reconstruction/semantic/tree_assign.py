@@ -17,9 +17,9 @@ BUFFER=0xd00100
 CASES=32
 
 SRC=0xa00100
-OLD=0xb00100
-SOURCE=0xc00100
-CLONE=0xd00100
+OLD=0x1100100
+SOURCE=0x1200100
+CLONE=0x1300100
 def derive(data,rank,current):
     assert digest(data)==lift.SHA==rank["elf_sha256"] and rank["coverage_credit"]==0
     image=Image(data);assert not image.textrel
@@ -192,6 +192,8 @@ def replay(d,seed):
     def pack(a):return struct.pack("<8Q",*a)
     regions={v:pack(a) for v,a in regsdata.items()}
     final_regions={v:pack(a) for v,a in final.items()}
+    intervals=sorted([(p-16,p+len(b)+16) for p,b in regions.items()]+[(STACK,SP),(STOP,STOP+4)])
+    assert all(a[1]<=b[0] for a,b in zip(intervals,intervals[1:]))
     u=Uc(UC_ARCH_ARM64,UC_MODE_ARM);mapped=set();code={};owners={};slots={};trace=[];reads=set();writes=set();slot_reads=set();stack_writes=set();events=[];returns=[STOP];last=[None];bad=[];resume=[None]
     dis=Cs(CS_ARCH_ARM64,CS_MODE_ARM)
     def mem(at,b):
