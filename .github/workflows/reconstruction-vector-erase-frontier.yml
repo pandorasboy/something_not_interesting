@@ -1,0 +1,73 @@
+name: Catalog185 vector erase reconstruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/vector_erase_frontier.py'
+      - 'decomp/reconstruction/include/gt403/vector_erase_frontier.hpp'
+      - 'decomp/reconstruction/tests/vector_erase_frontier_native.cpp'
+      - '.github/workflows/reconstruction-vector-erase-frontier.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {lane: vector-erase, script: vector_erase_frontier, count: 32, extra: '', kind: ''}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Download independently pinned artifacts concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16760067238 1099004f0d8c63c6deccfcf067261dddb344602db00403303be30bc17ea6a5ab catalog' \
+            '16749673188 7d938c092bf70f99c0f0eb463a15aeb0189630d142c89e29ec4e1d7ad8d40455 rank'
+      - name: Original native replay and independent compiled comparison
+        env:
+          SCRIPT: ${{ matrix.script }}
+          COUNT: ${{ matrix.count }}
+          EXTRA: ${{ matrix.extra }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          args=()
+          testargs=()
+          if [[ -n "$EXTRA" ]]; then args=(--group "$EXTRA"); testargs=("$KIND"); fi
+          "$RUNNER_TEMP/venv/bin/python" "decomp/reconstruction/semantic/$SCRIPT.py" --elf "$RUNNER_TEMP/inputs/libgrowtopia.so" --catalog "$RUNNER_TEMP/inputs/catalog" --inspection "$RUNNER_TEMP/inputs/rank/scale-family-evidence.json" --out "$RUNNER_TEMP/verified" "${args[@]}"
+          c++ -std=c++17 -O2 -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include "decomp/reconstruction/tests/${SCRIPT}_native.cpp" -o "$RUNNER_TEMP/native"
+          actual=$("$RUNNER_TEMP/venv/bin/python" -c 'import json,sys; d=json.load(open(sys.argv[1])); assert not d["rejected"] and len(d["models"])+len(d["structural_rejections"])==int(sys.argv[2]); print(len(d["models"]))' "$RUNNER_TEMP/verified/${SCRIPT}_evidence.json" "$COUNT")
+          "$RUNNER_TEMP/native" "$RUNNER_TEMP/verified/${SCRIPT}_fixtures.txt" "$actual" "${testargs[@]}" | tee "$RUNNER_TEMP/verified/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-frontier185-${{ matrix.lane }}
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: ignore
+          retention-days: 30
