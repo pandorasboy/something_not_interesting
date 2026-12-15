@@ -96,7 +96,7 @@ def replay(d,seed):
     def mem(at,b):
         for p in range(at&-4096,(at+len(b)+4095)&-4096,4096):
             if p not in mapped:u.mem_map(p,4096);mapped.add(p)
-        u.mem_write(at,b)
+        u.mem_write(at,bytes(b))
     def body(at,ws):mem(bias+at,b"".join(int(w,16).to_bytes(4,"little") for w in ws))
     rec=d["binding"];body(ROOT,d["words"]);body(PBASE,d["parent_words"]);body(rec["branch_va"],rec["words"])
     mem(bias+rec["slot_va"],struct.pack("<Q",bias+PBASE))
