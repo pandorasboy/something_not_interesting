@@ -67,7 +67,12 @@ def derive(i):
         assert actual=={e["offset"]:e["target"] for e in r["edges"]}
         active=[];inactive=[]
         for e in r["edges"]:
-            off=e["offset"];rec=proof.binding(r,b,off)
+            off=e["offset"];rec=e["binding"]
+            assert rec and rec==mc.STUBS[e["target"]] and rec["kind"]=="defined_plt"
+            assert di[off//4].mnemonic=="bl" and di[off//4].operands[0].imm==rec["branch_va"]
+            w,=struct.unpack_from("<I",b,off)
+            assert w&0xfc000000==0x94000000 and v+off+4*mc.lift.sign_value(w&0x3ffffff,26)==rec["branch_va"]
+            if "kind" in e:assert e["kind"]=="call"
             assert bytes.fromhex("".join(bytes.fromhex(w)[::-1].hex() for w in rec["words"]))==image.file_bytes(rec["branch_va"],16)
             assert rec["symbol"] in [a for _,a in symbols[rec["target_va"]]]
             if v in ROOTS and off in ({100,108} if v==CONFIG else {68,76} if v in COPY else {64,72}):
