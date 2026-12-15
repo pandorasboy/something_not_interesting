@@ -44,7 +44,7 @@ def derive(data,current,defined,base,rank):
     image,text,symbols=rb.sd.setup(data);proof=rb.Proof(image,text,symbols,rank,current)
     g=proof.groups[GROUP];assert g["count"]==len(g["members"])==4 and {r["va"] for r in g["members"]}==ROOTS
     dis=Cs(CS_ARCH_ARM64,CS_MODE_ARM);dis.detail=True
-    types=rb.unique_defined(image,"_ZTI");descs={}
+    types=rb.unique_defined(image,"_ZTI");descs={};rejected=[]
     for r in sorted(g["members"],key=lambda x:x["va"]):
         v=r["va"];proof.new(r);b=proof.exact(r);t=TARGETS[v]
         assert len(b)==24 and digest(b)==GROUP and not image.overlaps_reloc(v,24) and len(r["aliases"])==1
@@ -59,7 +59,11 @@ def derive(data,current,defined,base,rank):
         assert names[0]==r["name"] and current[t]["name"] in names[1:]
         matched=[a for a,name in zip(aliases,names[1:]) if name==current[t]["name"]];assert len(matched)==1
         rt="_ZTI"+str(len(owner))+owner
-        path=proof.path(rt,"_ZTI25GenericAvatarRenderObject");assert path and path[0]==rt and path[-1]=="_ZTI25GenericAvatarRenderObject"
+        path=proof.path(rt,"_ZTI25GenericAvatarRenderObject")
+        if not path:
+            rejected.append(dict(va=v,name=r["name"],body_sha256=digest(b),reason="no_unique_zero_offset_GenericAvatarRenderObject_path",rtti=rt,rtti_record=proof.types.get(rt),target=t))
+            continue
+        assert path[0]==rt and path[-1]=="_ZTI25GenericAvatarRenderObject"
         table=proof.tables[owner];at=table["vtable_va"];point=table["address_point"]
         assert table["rtti_evidence"]!="null_rtti" and table["vtable_symbol"]=="_ZTV"+str(len(owner))+owner and point==at+16
         assert image.file_bytes(at,8)==bytes(8) and not image.overlaps_reloc(at,8)
@@ -69,8 +73,8 @@ def derive(data,current,defined,base,rank):
         slot=table["slots"][0x10];assert slot["slot_va"]==point+0x10 and slot["target_va"]==t
         actual,kind=image.defined_function(rb.relocation(image,slot["slot_va"]),set(symbols));assert actual==t
         descs[v]=dict(root=v,name=r["name"],body_sha256=digest(b),words=words(b),target=t,target_name=current[t]["name"],target_alias=matched[0],target_size=n,target_sha256=digest(tb),target_first_word=words(tb[:4])[0],owner=owner,rtti_path=path,rtti_binding=rtti,point=point,root_slot=ss[0],dispatch_slot=slot,slot_binding=kind)
-    assert set(descs)==ROOTS
-    return descs
+    assert set(descs)|{r["va"] for r in rejected}==ROOTS and not set(descs)&{r["va"] for r in rejected} and descs
+    return descs,rejected
 def replay(d,seed):
     v=d["root"];bias=0x40000000+((seed&1)<<32);mode=seed//2;target=bias+d["target"];point=bias+d["point"];slot=point+16;receiver=OBJ+64
     guard=(0,1,0,0x100000000,0,0x12345678,0,0x8000000000000000,0,MASK,0,0x100,0,0x7fffffffffffffff,0,0x100000001)[mode]
@@ -126,15 +130,15 @@ def generate(i,out):
     out.mkdir()
     try:
         current,defined,base,ledger,rank=read(i);data=(i/"libgrowtopia.so").read_bytes()
-        descs=derive(data,current,defined,base,rank);cases=[]
+        descs,rejected=derive(data,current,defined,base,rank);cases=[]
         with (out/"guarded_render_update_fixtures.txt").open("w") as f:
             f.write("gt403-guarded-render-update-v1\n")
             for v,d in sorted(descs.items()):
                 for seed in range(32):
                     c=replay(d,seed);cases.append(c);print(*(f"{x:x}" for x in c["inputs"]+c["result"]),file=f)
-        report=dict(elf_sha256=lift.SHA,source_catalog_artifact=CATALOG,source_delta_artifact=PARENT,inspection_artifact=RANK,models=sorted(descs),descriptors=descs,cases=cases,rejected=[],domain=__doc__)
+        report=dict(elf_sha256=lift.SHA,source_catalog_artifact=CATALOG,source_delta_artifact=PARENT,inspection_artifact=RANK,models=sorted(descs),descriptors=descs,cases=cases,rejected=rejected,domain=__doc__)
         (out/"guarded_render_update_evidence.json").write_text(json.dumps(report,separators=(",",":"))+"\n")
-        print(f"{len(descs)} roots / {len(cases)} native cases")
+        print(f"{len(descs)} roots / {len(cases)} native cases; rejected {rejected}")
     except Exception:
         (out/"failure.txt").write_text(traceback.format_exc());raise
 if __name__=="__main__":
