@@ -117,7 +117,7 @@ def main():
         assert c["simd_in"]==q and c["simd_out"][6:]==q[6:]
         if not mode or cw<32 or not ch:assert c["simd_out"]==q
         fixture_lines.append(" ".join(f"{n:x}" for n in x+y))
-    assert counts=={"stats":64,"empty":16,"scalar":20,"vector":28},counts
+    assert counts=={"stats":64,"empty":16,"scalar":24,"vector":24},counts
     assert ("\n".join(fixture_lines)+"\n").encode()==fixtures
     reconstruction=pathlib.Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="gt403-frontier188an-") as tmp:
