@@ -1,0 +1,60 @@
+name: Verify frontier187p actual GuardianArmor closure
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/verify_frontier187p.py'
+      - '.github/workflows/verify-frontier187p.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Download independently pinned artifacts concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16852918811 17ea3c0453f500f924ebcb533776591f5978649b7117c5384517141b1a562c3c catalog' \
+            '16749673188 7d938c092bf70f99c0f0eb463a15aeb0189630d142c89e29ec4e1d7ad8d40455 rank' \
+            '16862847584 6f6d98095afe72352aa98be28722e5e78ddd57857993188f100d159cc59127e2 parent' \
+            '16864230454 97739837cf4e2903e34a179af36891da0cfd4e45f033ae88b7f85fb717168ba2 inspection' \
+            '16861410474 f76704c84b51e53b58630b0f0127d461331229feda1005cb68ec65728ad9e78c primary' \
+            '16862294007 2c9f90ce5a012402382202ae3090e10148c779bf8aecbf4af8ff783a4d2edbc9 punch' \
+            '16863551506 aafe5c50af0ba90c31ffdef33891b466e8f27408908f84c670695a4913639b36 guardian_lookup' \
+            '16864241760 b6c12fbeebe0c7c082cfe55f11571ff2bfa63e3cc7bdb9964d504c748ed1b43f guardian_shutdown'
+      - name: Native replay and independent C++ comparison
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/verify_frontier187p.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/verified"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: gt403-verified-frontier187p
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: error
+          retention-days: 30
