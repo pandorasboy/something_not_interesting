@@ -118,3 +118,12 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/browser_touch_layout.hpp" "${BROWSER_LAY
 # rather than Android 4.03 DisplayMetrics. Copy it without algorithm changes.
 set(BROWSER_PPI "${CMAKE_CURRENT_SOURCE_DIR}/../../../reconstructed/include/platform/device_ppi.hpp")
 configure_file("${BROWSER_PPI}" "${CMAKE_CURRENT_BINARY_DIR}/browser_device_ppi.hpp" COPYONLY)
+
+
+# Embed the Build button artwork in the single-library distribution.
+set(BUILD_CONTROL_ART "${CMAKE_CURRENT_SOURCE_DIR}/patch/user/build_control.png")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${BUILD_CONTROL_ART}")
+file(READ "${BUILD_CONTROL_ART}" BUILD_CONTROL_HEX HEX)
+string(REGEX REPLACE "(..)" "0x\\1," BUILD_CONTROL_HEX "${BUILD_CONTROL_HEX}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/browser_build_art.hpp"
+    "#pragma once\nstatic const unsigned char kBuildControlArt[] = {${BUILD_CONTROL_HEX}};\n")

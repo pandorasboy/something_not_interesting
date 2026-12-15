@@ -51,6 +51,10 @@ jobs:
           /tmp/music-preview-test
           javac --release 8 -d /tmp/music-import-test mod-assets/music-preview/com/osgtqol/music/MusicFiles.java tests/MusicFilesTest.java
           java -cp /tmp/music-import-test com.osgtqol.music.MusicFilesTest
+      - name: Host touch control checks
+        run: |
+          g++ -std=c++20 -Wall -Wextra -Werror -I src -I ../../reconstructed/include tests/touch_controls_test.cpp -o /tmp/touch-controls-test
+          /tmp/touch-controls-test
       - name: Build Android import and audio bridge
         run: bash mod-assets/music-preview/build-bridge.sh
       - name: Configure

@@ -1,4 +1,5 @@
 #include "browser_ui.hpp"
+#include "build_target.hpp"
 #ifdef __ANDROID__
 #include "game/music_preview_android.hpp"
 #include "game/tile_layout_android.hpp"
@@ -14,9 +15,12 @@
 #include "game/struct/rtrect.hpp"
 #include "game/struct/renderutils.hpp"
 #include "game/struct/components/gamelogic.hpp"
+#include "game/struct/netavatar/netavatar.hpp"
+#include "browser_build_art.hpp"
 #include "patch/patch.hpp"
 #include <array>
 #include <chrono>
+#include <limits>
 #include <map>
 #include <set>
 #include <memory>
@@ -41,6 +45,10 @@ constexpr const char* kOverlapChat = "osgt_qol_controls_overlap_chat";
 constexpr const char* kPanelChat = "osgt_qol_chat_in_menus_and_dialogs";
 constexpr const char* kHandles = "osgt_qol_browser_handles";
 constexpr const char* kHorizontal = "interface/handle_horizontal.rttex";
+constexpr int kBuild = 4;
+constexpr int kMaxControls = ControlEditModel::max_buttons;
+constexpr const char* kExtraLayout = "qolExtraControls";
+const char* kControlLabels[] = {"Left", "Right", "Jump", "Punch", "Build"};
 const char* kControls[] = {"TouchLeft", "TouchRight", "JumpButton", "PunchButton"};
 const char* kControlArt[] = {"interface/large/left_arrow.rttex", "interface/large/right_arrow.rttex",
                              "interface/large/jump_icon.rttex", "interface/large/punch_icon.rttex"};
@@ -75,6 +83,9 @@ struct Native {
     void (*dialogSelect)(VariantList*);
     bool (*dialogIsOpen)(GameLogicComponent*);
     void (*levelTouch)(void*,const CL_Vec2f&,bool);
+    NetAvatar* (*localPlayer)(GameLogicComponent*);
+    void (*levelTouchAdded)(EntityComponent*,Entity*);
+    void (*levelTouchRemoved)(EntityComponent*);
     void (*avatarIcon)(void*,int);
     void* (*worldRenderer)();
     bool (*resetWeather)(void*);
@@ -293,13 +304,44 @@ ControlTuning loadTuning() {
     }
     return t;
 }
-void saveTuning(const ControlTuning& t) {
+struct ExtraControl {
+    int kind, target;
+    float x, y, scale;
+};
+
+std::vector<ExtraControl> loadExtraControls() {
+    std::vector<ExtraControl> controls;
+    const auto* value=pref(kExtraLayout);
+    if (value->GetType()!=Variant::TYPE_STRING) return controls;
+    std::istringstream input(value->GetString());
+    ExtraControl extra;
+    while (controls.size()<kMaxControls-4 && input >> extra.kind >> extra.x >> extra.y >> extra.scale >> extra.target) {
+        if (extra.kind>=0 && extra.kind<=kBuild && extra.target>=-2 && extra.target<=2 && std::isfinite(extra.x) &&
+            std::isfinite(extra.y) && std::isfinite(extra.scale)) {
+            extra.x=std::max(0.f,std::min(1.f,extra.x));
+            extra.y=std::max(0.f,std::min(1.f,extra.y));
+            extra.scale=clamp_scale(extra.scale);
+            controls.push_back(extra);
+        }
+    }
+    return controls;
+}
+
+void saveTuning(const ControlTuning& t, const ControlEditModel* model=nullptr) {
     set(pref("ctrlOffX"), Variant(t.off_x)); set(pref("ctrlOffY"), Variant(t.off_y));
     set(pref("ctrlScale"), Variant(t.scale_all));
     for (int i = 0; i < 4; ++i) {
         set(pref(kScale[i]), Variant(t.scale[i])); set(pref(kX[i]), Variant(t.own_x[i]));
         set(pref(kY[i]), Variant(t.own_y[i]));
     }
+    std::ostringstream extras;
+    extras.precision(9);
+    if (model) for (int i=4;i<model->count();++i) {
+        const Box& b=model->button_box(i);
+        extras << model->kind(i) << ' ' << b.cx()/width() << ' ' << b.cy()/height()
+               << ' ' << model->button_scale(i) << ' ' << model->target(i) << '\n';
+    }
+    set(pref(kExtraLayout),Variant(extras.str()));
     n.save(real::GetApp());
 }
 
@@ -520,20 +562,27 @@ const char* interruptedEditorStep() {
     return nullptr;
 }
 
-struct Widget { Entity* entity; Box bounds; int action; };
+enum EditorAction {
+    SelectAll=4, MatchY, MatchSize, ResetLayout, Done, Cancel, RemoveControl,
+    AddControl, SetBuildTarget=AddControl+5
+};
+struct Widget { Entity* entity; Box bounds; int action; Entity* background=nullptr; };
 struct Editor {
     Entity* overlay = nullptr;
-    std::array<Entity*,4> previews{};
+    Entity* controlLayer = nullptr;
+    std::array<Entity*,kMaxControls> previewGroups{}, previews{};
     std::array<EntityComponent*,4> gameplayRenderers{};
     std::array<EntityComponent*,4> gameplayInputs{};
     std::array<uint32_t,4> gameplayInputDisabled{};
-    std::array<Geometry,4> previewGeometry{};
-    std::array<Entity*,4> badgeBackgrounds{};
+    std::array<Geometry,kMaxControls> previewGeometry{};
+    std::array<Entity*,kMaxControls> badgeBackgrounds{};
     std::unique_ptr<ControlEditModel> model;
     std::vector<Widget> widgets;
-    std::array<Entity*, 4> badges{};
-    std::array<std::array<Entity*,9>,4> frames{};
+    std::array<Entity*, kMaxControls> badges{};
+    std::array<std::array<Entity*,9>,kMaxControls> frames{};
     float W = 0, H = 0;
+    unsigned font = 1;
+    float fontScale = 1;
     Box panelBounds{};
     int finger = -1, hit = -1, corner = -1, widget = -1;
     CL_Vec2f start, centre;
@@ -552,9 +601,109 @@ bool controlEntities(std::array<Entity*, 4>& buttons) {
     for (int i = 0; i < 4; ++i) { buttons[i] = find(kControls[i], bg); if (!buttons[i]) return false; }
     return true;
 }
+Box extraDefault(const Boxes& stock,int kind) {
+    if (kind!=kBuild) return stock[kind];
+    const Box& punch=stock[kPunch];
+    const float radius=std::min(punch.w(),punch.h())*.5f;
+    return {punch.cx()-radius,punch.cy()-radius,punch.cx()+radius,punch.cy()+radius};
+}
+Box extraBox(const Box& base,float x,float y,float factor,float W,float H) {
+    factor=std::min({factor,W/base.w(),H/base.h()});
+    const float w=base.w()*factor,h=base.h()*factor;
+    const float l=std::max(0.f,std::min(W-w,x-w*.5f));
+    const float t=std::max(0.f,std::min(H-h,y-h*.5f));
+    return {l,t,l+w,t+h};
+}
+
+void* buildArtSurface() {
+    static void* surface=nullptr;
+    if (surface) return surface;
+    const std::string base=real::GetSavePath();
+    if (base.empty()) return nullptr;
+    const std::string path=base+"qol-build-control.png";
+    std::FILE* file=std::fopen(path.c_str(),"wb");
+    if (!file) return nullptr;
+    const bool written=std::fwrite(kBuildControlArt,1,sizeof(kBuildControlArt),file)==sizeof(kBuildControlArt);
+    if (std::fclose(file)!=0 || !written) return nullptr;
+    surface=n.surface(n.resources(),path,false);
+    return surface;
+}
+
+Entity* createControlArt(Entity* parent,const std::string& name,int kind,Entity* stock) {
+    const char* fallback=kControlArt[kind==kBuild?kPunch:kind];
+    std::string art=fallback;
+    if (stock) if (auto* render=n.component(stock,"OverlayRender",false)) {
+        const auto* file=render->GetVar("fileName");
+        if (file->GetType()==Variant::TYPE_STRING) {
+            const std::string custom=file->GetString();
+            if (!custom.empty()) art=custom;
+        }
+    }
+    void* buildSurface=kind==kBuild ? buildArtSurface() : nullptr;
+    if (kind==kBuild && !buildSurface)
+        return real::CreateTextLabelEntity(parent,name,0,0,"Build");
+    Entity* entity=real::CreateOverlayEntity(parent,name,art,0,0);
+    if (entity && buildSurface) {
+        auto* render=n.component(entity,"OverlayRender",false);
+        if (!render) {
+            n.remove(parent,entity,true);
+            return nullptr;
+        }
+        n.setSurface(render,buildSurface,false);
+    }
+    return entity;
+}
+
+struct RuntimeControl {
+    ExtraControl layout;
+    Entity* entity;
+    Geometry geometry;
+    Box bounds{};
+    int finger=-1;
+};
+void placeRuntimeControl(const RuntimeControl& control) {
+    Box b=control.bounds;
+    if (control.finger>=0) {
+        const float dx=b.w()*.075f,dy=b.h()*.075f;
+        b={b.l-dx,b.t-dy,b.r+dx,b.b+dy};
+    }
+    place(control.entity,b,control.geometry);
+}
+Entity* extraControlLayer=nullptr;
+std::vector<RuntimeControl> runtimeControls;
+void removeExtraControls() {
+    if (extraControlLayer) n.remove(extraControlLayer->GetParent(),extraControlLayer,true);
+}
+
+void syncExtraControls(const std::array<Entity*,4>& stock) {
+    const auto layout=loadExtraControls();
+    Entity* hud=stock[0]->GetParent()->GetParent();
+    bool same=extraControlLayer && extraControlLayer->GetParent()==hud && runtimeControls.size()==layout.size();
+    if (same) for (size_t i=0;i<layout.size();++i)
+        same &= layout[i].kind==runtimeControls[i].layout.kind;
+    if (!same) {
+        removeExtraControls();
+        if (layout.empty()) return;
+        extraControlLayer=n.rect(hud,CL_Vec2f(0,0),CL_Vec2f(0,0),0,0);
+        if (!extraControlLayer) return;
+        extraControlLayer->sig_onRemoved.connect([](Entity*) {
+            extraControlLayer=nullptr;
+            runtimeControls.clear();
+        });
+        for (const ExtraControl& item:layout) {
+            Entity* reference=stock[item.kind==kBuild?kPunch:item.kind];
+            Entity* art=createControlArt(extraControlLayer,"QOLExtraControl",item.kind,reference);
+            runtimeControls.push_back({item,art,art?read(art):Geometry{}});
+        }
+    } else for (size_t i=0;i<layout.size();++i) {
+        runtimeControls[i].layout=layout[i];
+    }
+}
+
 void applyControls() {
     std::array<Entity*, 4> buttons;
     if (!world() || !controlEntities(buttons)) return;
+    if (!editor) syncExtraControls(buttons);
     Boxes orig;
     for (int i=0;i<4;++i) {
         const Geometry& stock=remember(buttons[i]);
@@ -564,8 +713,9 @@ void applyControls() {
     const ControlTuning t = editor ? editor->model->tuning() : loadTuning();
     // A saved editor layout also works with the browser-chat preference off.
     if (!editor) savedLayout=place_controls(orig,t,true,width(),height());
-    if (!enabled() && t.is_default() && !editor) { current=orig; return; }
-    current=editor ? editor->model->boxes() : savedLayout;
+    const bool stockLayout=!enabled() && t.is_default() && !editor;
+    if (stockLayout && runtimeControls.empty()) { current=orig; return; }
+    current=editor ? editor->model->boxes() : (stockLayout ? orig : savedLayout);
     if (!editor) {
         AvoidRects obstacles;
         // Browser compute_avoid_target uses the actual panel/quick-slot rects.
@@ -582,8 +732,20 @@ void applyControls() {
                 if (Entity* e=find(name)) if (shown(e)) obstacles.add_below(box(e));
         }
         auto shifts = avoid_shifts(current, obstacles, height(), std::round(height() * .006f));
-        for (int i = 0; i < 4; ++i) current[i] = moved(current[i], 0, shifts[i]);
+        if (!stockLayout) for (int i = 0; i < 4; ++i) current[i] = moved(current[i], 0, shifts[i]);
+        for (RuntimeControl& control:runtimeControls) {
+            if (!control.entity) continue;
+            const auto& layout=control.layout;
+            Box b=extraBox(extraDefault(defaults,layout.kind),layout.x*width(),layout.y*height(),
+                           layout.scale,width(),height());
+            const Boxes single{{b,{},{},{}}};
+            const int index=0;
+            b=moved(b,0,avoid_shift_group(single,obstacles,&index,1,height(),std::round(height()*.006f)));
+            control.bounds=b;
+            placeRuntimeControl(control);
+        }
     }
+    if (stockLayout) return;
     for (int i=0;i<4;++i) {
         Entity* button=buttons[i];
         const Geometry& stock=originals.at(button);
@@ -707,7 +869,7 @@ struct ControlDraw {
     CL_Vec2f parentOffset;
     bool queued=false;
 };
-std::array<ControlDraw,4> controlDraws{};
+std::array<ControlDraw,kMaxControls> controlDraws{};
 ControlDraw panelHandleDraw{};
 EntityComponent* panelHandleOverlay=nullptr;
 bool collectingControlDraws=false;
@@ -722,18 +884,32 @@ void beginControlDraw(VariantList*) {
     collectingControlDraws=false;
     std::array<Entity*,4> buttons;
     const bool picker=localPickerOpen();
-    if ((!picker && !overlapEnabled()) || !world() || !controlEntities(buttons)) return;
+    const bool defer=picker || overlapEnabled();
+    if (!defer && runtimeControls.empty()) return;
+    if (!world() || !controlEntities(buttons)) {
+        for (const RuntimeControl& control:runtimeControls) set(control.entity,"visible",Variant(uint32_t(0)));
+        return;
+    }
+    const bool menu=editor || (!picker && menuOpen());
     const ChatBounds chatBounds=picker ? ChatBounds{} : visibleChatBounds();
-    for (int i=0;i<4;++i) {
-        Entity* button=buttons[i];
-        if (!shown(button)) continue;
+    auto collect=[&](Entity* button,size_t i) {
+        if (menu || !defer || !shown(button)) return;
         const Box bounds=box(button);
         if (picker || meetsChat(chatBounds,[&](const Box& chat) { return intersects(bounds,chat); })) {
             controlDraws[i].renderer=n.component(button,"OverlayRender",false);
             collectingControlDraws|=controlDraws[i].renderer!=nullptr;
         }
+    };
+    for (size_t i=0;i<buttons.size();++i) collect(buttons[i],i);
+    for (size_t i=0;i<runtimeControls.size();++i) {
+        const RuntimeControl& control=runtimeControls[i];
+        if (!control.entity) continue;
+        Entity* stock=buttons[control.layout.kind==kBuild?kPunch:control.layout.kind];
+        set(control.entity,"visible",Variant(uint32_t(!menu && shown(stock))));
+        const Variant* alpha=stock->GetVar("alpha");
+        set(control.entity,"alpha",Variant(alpha->GetType()==Variant::TYPE_FLOAT ? alpha->GetFloat() : 1.f));
+        collect(control.entity,i+buttons.size());
     }
-    if (collectingControlDraws && !picker && menuOpen()) collectingControlDraws=false;
 }
 void replayOverlay(const ControlDraw& draw) {
     VariantList args;
@@ -750,11 +926,13 @@ void endControlDraw(VariantList*) {
         collectingControlDraws=false;
         std::array<Entity*,4> buttons;
         if (controlEntities(buttons)) {
-            for (int i=0;i<4;++i) {
+            auto replay=[&](Entity* button,size_t i) {
                 const ControlDraw& draw=controlDraws[i];
-                if (draw.queued && n.component(buttons[i],"OverlayRender",false)==draw.renderer)
+                if (button && draw.queued && n.component(button,"OverlayRender",false)==draw.renderer)
                     replayOverlay(draw);
-            }
+            };
+            for (size_t i=0;i<buttons.size();++i) replay(buttons[i],i);
+            for (size_t i=0;i<runtimeControls.size();++i) replay(runtimeControls[i].entity,i+buttons.size());
         }
     }
     if (weatherFirstFrame!=kNoWeatherRequest) {
@@ -2568,12 +2746,69 @@ void chatLayout(bool on,float preservedHeight=-1.f) {
     if (world()) updateTouch();
 }
 
+void editorBorder(Entity* entity) {
+    if (EntityComponent* render=n.component(entity,"RectRender",false)) {
+        set(render->GetVar("bmpBorderFileName"),Variant(std::string("game/gui_box_white.rttex")));
+        set(render->GetVar("borderColor"),Variant(uint32_t(0xccb887ff)));
+    }
+}
+
+const char* kTargetLabels[]={"2 Left","1 Left","Here","1 Right","2 Right"};
+std::string editorBadge(const ControlEditModel& model,int i) {
+    if (i<4) return std::string(1, char('1'+i));
+    const int kind=model.kind(i);
+    std::string label=kControlLabels[kind];
+    if (kind==kBuild && model.target(i)!=0) label+=std::string(" ")+kTargetLabels[model.target(i)+2];
+    return label;
+}
+
+bool createEditorPreview(Editor& e,int i,Entity* stock) {
+    Entity* group=n.rect(e.controlLayer,CL_Vec2f(0,0),CL_Vec2f(0,0),0,0);
+    if (!group) return false;
+    e.previewGroups[i]=group;
+    auto create=[&] {
+        e.previews[i]=createControlArt(group,"EditorPreview",e.model->kind(i),stock);
+        if (!e.previews[i]) return false;
+        e.previewGeometry[i]=read(e.previews[i]);
+        set(e.previews[i],"alpha",Variant(.52f));
+        for (Entity*& frame:e.frames[i]) {
+            frame=n.rect(group,CL_Vec2f(0,0),CL_Vec2f(1,1),0,0);
+            if (!frame) return false;
+        }
+        e.badgeBackgrounds[i]=n.rect(group,CL_Vec2f(0,0),CL_Vec2f(1,1),0x9f7d27d2u,0);
+        if (!e.badgeBackgrounds[i]) return false;
+        editorBorder(e.badgeBackgrounds[i]);
+        e.badges[i]=real::CreateTextLabelEntity(group,"EditorBadge",0,0,editorBadge(*e.model,i));
+        if (!e.badges[i]) return false;
+        real::SetupTextEntity(e.badges[i],e.font,e.fontScale*.8f);
+        set(e.badges[i],"alignment",Variant(uint32_t(ALIGNMENT_CENTER)));
+        return true;
+    };
+    if (create()) return true;
+    n.remove(e.controlLayer,group,true);
+    e.previewGroups[i]=nullptr;
+    return false;
+}
+
+void removeEditorPreview(Editor& e,int i) {
+    if (e.previewGroups[i]) n.remove(e.controlLayer,e.previewGroups[i],true);
+    for (int j=i+1;j<e.model->count();++j) {
+        e.previewGroups[j-1]=e.previewGroups[j];
+        e.previews[j-1]=e.previews[j];
+        e.previewGeometry[j-1]=e.previewGeometry[j];
+        e.frames[j-1]=e.frames[j];
+        e.badgeBackgrounds[j-1]=e.badgeBackgrounds[j];
+        e.badges[j-1]=e.badges[j];
+    }
+    e.model->remove(i);
+}
+
 void refreshFrames() {
     if (!editor || !editor->overlay || editor->closing) return;
     const float line=std::max(1.f,std::round(editor->H*.0014f));
     const float grip=std::max(10.f,2.f*std::round(editor->H*.010f));
-    for (int i=0;i<4;++i) {
-        const Box b=editor->model->boxes()[i];
+    for (int i=0;i<editor->model->count();++i) {
+        const Box b=editor->model->button_box(i);
         const bool selected=editor->model->selected(i);
         const uint32_t color=selected?0xdceef4d8u:0xacc7d28cu;
         auto& frames=editor->frames[i];
@@ -2593,6 +2828,10 @@ void refreshFrames() {
             placeFrame(5+corner,x-grip*.5f,y-grip*.5f,grip,grip,color);
         }
         Entity* background=editor->badgeBackgrounds[i];
+        const float pad=editor->H*.012f;
+        const CL_Vec2f measured=vec(editor->badges[i],"size2d");
+        size(background,std::max(pad*2.6f,measured.x+pad),
+             std::max(pad*2.6f,measured.y+pad*.65f));
         const CL_Vec2f badgeSize=vec(background,"size2d");
         const float half=badgeSize.x*.5f;
         const float badgeX=std::max(half,std::min(editor->W-half,b.cx()));
@@ -2603,28 +2842,86 @@ void refreshFrames() {
     }
 }
 
+bool selectedBuild(const ControlEditModel& model) {
+    for (int i=4;i<model.count();++i)
+        if (model.selected(i) && model.kind(i)==kBuild) return true;
+    return false;
+}
+
 void refreshWidgets() {
     if (!editor) return;
-    unsigned selected = editor->model->selection();
+    const auto& model=*editor->model;
+    const bool build=selectedBuild(model);
     for (auto& w : editor->widgets) {
-        if (w.action < 5) {
-            bool on = w.action == 4 ? selected == 15u : editor->model->selected(w.action);
+        if (w.action <= SelectAll) {
+            const bool on=w.action==SelectAll ? model.selected_count()==model.count() : model.selected(w.action);
             n.checkBox(w.entity,on,false);
-        }
-        if (w.action == 5 || w.action == 6) {
-            set(w.entity, "alpha", Variant(selected ? 1.f : .5f));
+        } else if (w.action == MatchY || w.action == MatchSize) {
+            set(w.entity,"alpha",Variant(model.selection() ? 1.f : .5f));
+        } else if (w.action == RemoveControl) {
+            set(w.entity,"alpha",Variant((model.selection() & ~15u) ? 1.f : .5f));
+        } else if (w.action >= SetBuildTarget) {
+            bool matches=build;
+            for (int i=4;i<model.count();++i)
+                if (model.selected(i) && model.kind(i)==kBuild && model.target(i)!=w.action-SetBuildTarget-2)
+                    matches=false;
+            set(w.background,"color",Variant(matches ? 0x7cb6d5ffu : 0xccb887ffu));
+            set(w.entity,"alpha",Variant(build ? 1.f : .5f));
+        } else if (w.action >= AddControl) {
+            set(w.entity,"alpha",Variant(model.count()<kMaxControls ? 1.f : .5f));
         }
     }
 }
+
+void addEditorControl(Editor& e,int kind) {
+    auto& model=*e.model;
+    if (model.count()==kMaxControls) return;
+    const int reference=kind==kBuild ? kPunch : kind;
+    auto* stock=find(kControls[reference],find("TouchControlsBG"));
+    const Box base=extraDefault(defaults,kind);
+    const Box& original=model.button_box(reference);
+    const float step=std::max(base.w(),base.h())+e.H*.016f;
+    const float x=original.cx(),y=original.t-base.h()*.5f-e.H*.016f;
+    Box best=extraBox(base,x,y,1.f,e.W,e.H);
+    float score=std::numeric_limits<float>::max();
+    for (int row=-2;row<=2;++row) for (int col=-4;col<=4;++col) {
+        const Box candidate=extraBox(base,x+col*step,y+row*step,1.f,e.W,e.H);
+        if (intersects(candidate,e.panelBounds)) continue;
+        bool occupied=false;
+        for (int i=0;i<model.count();++i)
+            occupied|=intersects(candidate,model.button_box(i));
+        const float dist=std::hypot(candidate.cx()-x,candidate.cy()-y);
+        if (!occupied && dist<score) { best=candidate; score=dist; }
+    }
+    const int i=model.count();
+    model.add(kind,base,best);
+    if (createEditorPreview(e,i,stock)) model.select_only(i);
+    else model.remove(i);
+}
+
 void action(int id) {
     if (!editor) return;
     auto& m = *editor->model;
-    if (id < 4) m.toggle(id);
-    else if (id == 4) { if (m.selection() == 15u) m.select_none(); else m.select_all(); }
-    else if (id == 5) m.match_y();
-    else if (id == 6) m.match_size();
-    else if (id == 7) m.reset();
-    else { editor->closing = true; closeRequested = id == 8 ? 1 : 2; }
+    if (id < SelectAll) m.toggle(id);
+    else if (id == SelectAll) {
+        if (m.selected_count()==m.count()) m.select_none();
+        else m.select_all();
+    } else if (id == MatchY) m.match_y();
+    else if (id == MatchSize) m.match_size();
+    else if (id == ResetLayout || id == RemoveControl) {
+        for (int i=m.count()-1;i>=4;--i)
+            if (id==ResetLayout || m.selected(i)) removeEditorPreview(*editor,i);
+        if (id==ResetLayout) m.reset();
+    } else if (id == Done || id == Cancel) {
+        editor->closing=true;
+        closeRequested=id==Done ? 1 : 2;
+    } else if (id < SetBuildTarget) addEditorControl(*editor,id-AddControl);
+    else {
+        for (int i=4;i<m.count();++i) if (m.selected(i) && m.kind(i)==kBuild) {
+            m.set_target(i,id-SetBuildTarget-2);
+            n.setText(editor->badges[i],editorBadge(m,i));
+        }
+    }
     refreshWidgets(); refreshFrames(); applyControls();
 }
 void handleEditorInput(VariantList* vl) {
@@ -2645,22 +2942,22 @@ void handleEditorInput(VariantList* vl) {
         e.finger = finger; e.start = p; e.moved = false; e.hit = e.corner = e.widget = -1;
         for (int i = 0; i < int(e.widgets.size()); ++i) if (contains(e.widgets[i].bounds, p)) { e.widget = i; return; }
         if (contains(e.panelBounds,p)) return;
-        const Boxes& b = m.boxes();
         float radius=std::max(12.f,e.H*.022f);
-        for (int pass = 0; pass < 2 && e.hit < 0; ++pass) for (int i = 3; i >= 0 && e.hit < 0; --i) {
+        for (int pass = 0; pass < 2 && e.hit < 0; ++pass) for (int i = m.count()-1; i >= 0 && e.hit < 0; --i) {
             if (pass == 0 && !m.selected(i)) continue;
             if (pass == 1 && m.selected(i)) continue;
+            const Box& b=m.button_box(i);
             for (int k = 0; k < 4; ++k) {
-                CL_Vec2f c(k&1 ? b[i].r : b[i].l, k&2 ? b[i].b : b[i].t);
+                CL_Vec2f c(k&1 ? b.r : b.l, k&2 ? b.b : b.t);
                 if (std::hypot(p.x-c.x,p.y-c.y) <= radius) { e.hit=i; e.corner=k; break; }
             }
-            if (e.hit < 0 && contains(b[i],p)) e.hit=i;
+            if (e.hit < 0 && contains(b,p)) e.hit=i;
         }
         if (e.hit >= 0) {
             e.selected = m.selected(e.hit);
             if (!e.selected) m.select_only(e.hit);
             m.begin_gesture();
-            const Box& b = m.boxes()[e.hit]; e.centre = {b.cx(),b.cy()};
+            const Box& b = m.button_box(e.hit); e.centre = {b.cx(),b.cy()};
             e.distance = std::max(1.f,std::hypot(b.w()*.5f,b.h()*.5f));
             refreshWidgets(); refreshFrames();
         }
@@ -2674,7 +2971,7 @@ void handleEditorInput(VariantList* vl) {
         } else if (kind == 1) {
             int widget = e.widget, hit = e.hit; e.finger = -1;
             if (widget >= 0 && !e.moved && contains(e.widgets[widget].bounds,p)) action(e.widgets[widget].action);
-            else if (hit >= 0 && e.corner < 0 && !e.moved && e.selected && contains(m.boxes()[hit],p)) {
+            else if (hit >= 0 && e.corner < 0 && !e.moved && e.selected && contains(m.button_box(hit),p)) {
                 m.toggle(hit); refreshWidgets(); refreshFrames();
             }
         }
@@ -2899,7 +3196,63 @@ bool dialogIsOpen(GameLogicComponent* logic) {
     return !dispatchingPickerControl && !dispatchingPickerWorldTouch && n.dialogIsOpen(logic);
 }
 
+EntityComponent* activeLevelTouch=nullptr;
+Entity* levelTouchEntity=nullptr;
+std::string levelTouchName;
+boost::signals2::scoped_connection levelTouchEntityRemoved;
+void rememberLevelTouch(EntityComponent* component,Entity* owner) {
+    if (!component || !owner || (component==activeLevelTouch && owner==levelTouchEntity)) return;
+    activeLevelTouch=component;
+    levelTouchEntity=owner;
+    levelTouchName=component->GetName();
+    levelTouchEntityRemoved=owner->sig_onRemoved.connect([](Entity*) {
+        activeLevelTouch=nullptr;
+        levelTouchEntity=nullptr;
+    });
+}
+void levelTouchAdded(EntityComponent* component,Entity* owner) {
+    n.levelTouchAdded(component,owner);
+    rememberLevelTouch(component,owner);
+}
+void levelTouchRemoved(EntityComponent* component) {
+    if (component==activeLevelTouch) {
+        activeLevelTouch=nullptr;
+        levelTouchEntity=nullptr;
+        levelTouchEntityRemoved.disconnect();
+    }
+    n.levelTouchRemoved(component);
+}
+
+EntityComponent* findLevelTouch(Entity* entity) {
+    for (const char* name:{"LevelTouch","LevelTouchComponent"})
+        if (auto* component=n.component(entity,name,false)) return component;
+    for (Entity* child:*entity->GetChildren())
+        if (auto* component=findLevelTouch(child)) return component;
+    return nullptr;
+}
+
+void placeSelectedBlock(int offset) {
+    auto* logic=real::GetApp()->GetGameLogic();
+    if (!logic || !logic->m_pWorld || !n.localPlayer || n.nativeUI() || n.dialogIsOpen(logic)) return;
+    // The selected item is the same one used by the stock level-touch handler.
+    int tool;
+    std::memcpy(&tool,reinterpret_cast<const unsigned char*>(logic)+0x288,sizeof(tool));
+    if (tool<=0 || tool==18 || tool==32 || tool==9638) return;
+    const auto* avatar=n.localPlayer(logic);
+    if (!avatar) return;
+    const auto& map=logic->m_pWorld->m_tiles;
+    BuildTile tile;
+    if (!buildTarget(avatar->m_vPos.x,avatar->m_vPos.y,avatar->m_vSize.x,avatar->m_vSize.y,
+                     offset,map.m_sizeX,map.m_sizeY,tile)) return;
+    EntityComponent* component=activeLevelTouch;
+    if (!levelTouchEntity || n.component(levelTouchEntity,levelTouchName,false)!=component)
+        component=findLevelTouch(root());
+    if (component) n.levelTouch(component,CL_Vec2f(buildTileCenter(tile.x),buildTileCenter(tile.y)),true);
+}
+
 void levelTouch(void* component,const CL_Vec2f& worldPoint,bool firstPress) {
+    auto* level=static_cast<EntityComponent*>(component);
+    rememberLevelTouch(level,level->GetParent());
 #ifdef __ANDROID__
     const auto& preview=music_android::preview;
     if(preview.sheets && world() && worldPoint.x>=0 && worldPoint.y>=0 &&
@@ -2963,23 +3316,40 @@ void prioritizeInput(VariantList* args) {
     const bool picker=localPickerOpen();
     const CL_Vec2f point=args->Get(1).GetVector2();
     std::array<Entity*,4> buttons{};
-    const bool controls=picker && controlEntities(buttons);
-    const bool pickerControl=controls && (owner || (kind==0 &&
+    const bool controls=(owner || picker || overlapEnabled() || !runtimeControls.empty()) &&
+        world() && controlEntities(buttons);
+    RuntimeControl* extra=nullptr;
+    if (controls && owner) {
+        for (auto& control:runtimeControls) if (control.entity==owner) extra=&control;
+    } else if (controls && !runtimeControls.empty() && kind==0 && !menuOpen() && !n.nativeUI()) {
+        const bool overChat=meetsChat(visibleChatBounds(),[&](const Box& chat) { return contains(chat,point); });
+        if (picker || overlapEnabled() || !overChat) {
+            for (auto it=runtimeControls.rbegin();it!=runtimeControls.rend();++it) {
+                if (it->entity && shown(buttons[it->layout.kind==kBuild?kPunch:it->layout.kind]) &&
+                    contains(it->bounds,point)) {
+                    extra=&*it;
+                    break;
+                }
+            }
+        }
+    }
+    const bool pickerControl=picker && controls && (extra || owner || (kind==0 &&
         std::any_of(buttons.begin(),buttons.end(),[&](Entity* button) {
             return shown(button) && contains(box(button),point);
         })));
-    if (!pickerControl && (menuChatSession || connecting || panelChat.active || panelChat.dialog ||
+    if (!extra && !pickerControl && (menuChatSession || connecting || panelChat.active || panelChat.dialog ||
          chatDrag.grab || pauseChatFinger>=0) && (kind==0 || chatDrag.grab || pauseChatFinger>=0)) {
         if (void* track=n.getTouch(real::GetApp(),finger)) {
             if (pressPauseChat(kind,finger,point,track) || dragTemporaryChat(kind,finger,point,track)) return;
         }
     }
-    if (!owner && (kind!=0 || (!picker && !overlapEnabled()) || !world())) return;
-    if ((!controls && !controlEntities(buttons)) || (owner && std::find(buttons.begin(),buttons.end(),owner)==buttons.end())) {
+    if (!controls || (owner && !extra && std::find(buttons.begin(),buttons.end(),owner)==buttons.end())) {
         owner=nullptr;
         return;
     }
-    if (kind==0) {
+    if (extra) owner=extra->entity;
+    else if (!owner) {
+        if (kind!=0 || (!picker && !overlapEnabled())) return;
         for (auto it=buttons.rbegin();it!=buttons.rend();++it) {
             if (shown(*it) && contains(box(*it),point)) { owner=*it; break; }
         }
@@ -2989,8 +3359,26 @@ void prioritizeInput(VariantList* args) {
     if (!owner) return;
     void* track=n.getTouch(real::GetApp(),finger);
     if (!track) { owner=nullptr; return; }
-    EntityComponent* receiver=n.component(owner,"TouchHandlerArcade",false);
-    if (!receiver) { owner=nullptr; return; }
+    if (extra && extra->layout.kind==kBuild) {
+        n.claim(track,true,owner);
+        if (kind==0 && extra->finger<0) {
+            extra->finger=finger;
+            placeRuntimeControl(*extra);
+            placeSelectedBlock(extra->layout.target);
+        } else if (kind==1 && extra->finger==static_cast<int>(finger)) {
+            extra->finger=-1;
+            placeRuntimeControl(*extra);
+        }
+        if (kind==1) owner=nullptr;
+        return;
+    }
+    Entity* stock=extra ? buttons[extra->layout.kind] : owner;
+    EntityComponent* receiver=n.component(stock,"TouchHandlerArcade",false);
+    if (!receiver) {
+        if (extra) n.claim(track,true,owner);
+        if (!extra || kind==1) owner=nullptr;
+        return;
+    }
 
     // The visible box already won hit testing. Enter the original arcade
     // state machine using its cached 4.03 click rectangle (UpdateTouchArea).
@@ -2999,18 +3387,19 @@ void prioritizeInput(VariantList* args) {
     int activeFinger;
     std::memcpy(&nativeBounds,data+0xe0,sizeof(nativeBounds));
     std::memcpy(&activeFinger,data+0xf0,sizeof(activeFinger));
-    const Box bounds=box(owner);
+    const Box bounds=extra ? extra->bounds : box(owner);
     if (bounds.w()<=0 || bounds.h()<=0) { owner=nullptr; return; }
     CL_Vec2f local(nativeBounds.l+(point.x-bounds.l)*nativeBounds.w()/bounds.w(),
                    nativeBounds.t+(point.y-bounds.t)*nativeBounds.h()/bounds.h());
     if (kind==0) {
-        if (activeFinger>=0 || receiver->GetVar("disabled")->GetUINT32()) { owner=nullptr; return; }
-        const bool previous=dispatchingPickerControl;
-        dispatchingPickerControl=pickerControl;
-        n.arcadeStart(receiver,local,finger);
-        dispatchingPickerControl=previous;
-        std::memcpy(&activeFinger,data+0xf0,sizeof(activeFinger));
-        if (activeFinger!=static_cast<int>(finger)) { owner=nullptr; return; }
+        if (activeFinger<0 && !receiver->GetVar("disabled")->GetUINT32()) {
+            const bool previous=dispatchingPickerControl;
+            dispatchingPickerControl=pickerControl;
+            n.arcadeStart(receiver,local,finger);
+            dispatchingPickerControl=previous;
+            std::memcpy(&activeFinger,data+0xf0,sizeof(activeFinger));
+        }
+        if (activeFinger!=static_cast<int>(finger) && !extra) { owner=nullptr; return; }
     } else if (activeFinger==static_cast<int>(finger)) {
         const bool previous=dispatchingPickerControl;
         dispatchingPickerControl=pickerControl;
@@ -3018,8 +3407,16 @@ void prioritizeInput(VariantList* args) {
         else n.arcadeMove(receiver,local,finger);
         dispatchingPickerControl=previous;
     }
+    if (extra) {
+        std::memcpy(&activeFinger,data+0xf0,sizeof(activeFinger));
+        const int pressed=kind!=1 && activeFinger==static_cast<int>(finger) ? activeFinger : -1;
+        if ((pressed>=0 || extra->finger==static_cast<int>(finger)) && pressed!=extra->finger) {
+            extra->finger=pressed;
+            placeRuntimeControl(*extra);
+        }
+    }
     // Keep the claim through release, including when native move ended the press.
-    n.claim(track,true,owner);
+    n.claim(track,true,stock);
     priorityControl=receiver;
     priorityKind=kind;
     priorityFinger=finger;
@@ -3061,31 +3458,31 @@ void openEditor() {
         clearEditorStep();
     };
     markEditorStep(EditorStep::CreateFrames);
+    e.controlLayer=n.rect(e.overlay,CL_Vec2f(0,0),CL_Vec2f(0,0),0,0);
+    if (!e.controlLayer) { abortOpen(); return; }
+    real::GetFontAndScaleToFitThisLinesPerScreenY(e.font,e.fontScale,17);
+    e.fontScale*=.6f;
+    const unsigned font=e.font;
+    const float fs=e.fontScale;
     for (int i=0;i<4;++i) {
-        EntityComponent* renderer=n.component(controls[i],"OverlayRender",false);
-        e.gameplayRenderers[i]=renderer;
-        std::string art=renderer?renderer->GetVar("fileName")->GetString():kControlArt[i];
-        if (art.empty()) art=kControlArt[i];
-        e.previews[i]=real::CreateOverlayEntity(e.overlay,std::string("EditorPreview")+char('1'+i),art,0,0);
-        if (!e.previews[i]) { abortOpen(); return; }
-        e.previewGeometry[i]=read(e.previews[i]);
-        set(e.previews[i],"alpha",Variant(.52f));
-        for (Entity*& frame:e.frames[i]) {
-            frame=n.rect(e.overlay,CL_Vec2f(0,0),CL_Vec2f(1,1),0,0);
-            if (!frame) { abortOpen(); return; }
+        e.gameplayRenderers[i]=n.component(controls[i],"OverlayRender",false);
+        if (!createEditorPreview(e,i,controls[i])) { abortOpen(); return; }
+    }
+    for (const ExtraControl& extra:loadExtraControls()) {
+        const Box base=extraDefault(defaults,extra.kind);
+        const int i=e.model->count();
+        e.model->add(extra.kind,base,extraBox(base,extra.x*e.W,extra.y*e.H,extra.scale,e.W,e.H),extra.target);
+        if (!createEditorPreview(e,i,controls[extra.kind==kBuild?kPunch:extra.kind])) {
+            abortOpen();
+            return;
         }
     }
-    markEditorStep(EditorStep::CreateLabels);
-    unsigned font=1;
-    float fs=1;
-    real::GetFontAndScaleToFitThisLinesPerScreenY(font,fs,17);
-    fs*=.6f;
 
-    // Same compact five-column panel as the web editor. Use the native
-    // checkbox artwork and dialog border rather than a screen-wide toolbar.
+    markEditorStep(EditorStep::CreateLabels);
+    // Use native checkbox artwork and dialog borders for the editor panel.
     const float fraction=std::max(.45f,std::min(.70f,.50f+(2.f-e.W/e.H)*.45f));
     const float panelWidth=e.W*fraction;
-    const float panelHeight=e.H*.19f;
+    const float panelHeight=e.H*.295f;
     const float pad=e.H*.012f;
     const float cell=(panelWidth-2*pad)/5;
     const float panelX=(e.W-panelWidth)*.5f;
@@ -3097,13 +3494,7 @@ void openEditor() {
     Entity* panel=n.rect(e.overlay,CL_Vec2f(panelX,top),CL_Vec2f(panelWidth,panelHeight),0x9f7d27d2u,0);
     if (!panel) { abortOpen(); return; }
     n.setName(panel,"EditorBar");
-    auto border=[](Entity* entity) {
-        if (EntityComponent* render=n.component(entity,"RectRender",false)) {
-            set(render->GetVar("bmpBorderFileName"),Variant(std::string("game/gui_box_white.rttex")));
-            set(render->GetVar("borderColor"),Variant(uint32_t(0xccb887ff)));
-        }
-    };
-    border(panel);
+    editorBorder(panel);
     Entity* title=real::CreateTextLabelEntity(e.overlay,"EditorTitle",e.W*.5f,top+pad,"Edit controls");
     if (!title) { abortOpen(); return; }
     real::SetupTextEntity(title,font,fs*1.15f);
@@ -3121,37 +3512,36 @@ void openEditor() {
         pos(check,x+(cell-rowWidth)*.5f,y);
         e.widgets.push_back({check,{x,y-pad,x+cell,y+e.H*.057f},i});
     }
-    const char* acts[]={"Match Y","Match size","Reset","Done","Cancel"};
-    for (int i=0;i<5;++i) {
-        const float x=left+cell*i+pad*.35f;
-        const float y=top+e.H*.121f;
-        const float bw=cell-pad*.7f;
-        const float bh=e.H*.052f;
-        Entity* bg=n.rect(e.overlay,CL_Vec2f(x,y),CL_Vec2f(bw,bh),i==4?0x0703f0ffu:0xccb887ffu,0);
-        if (!bg) { abortOpen(); return; }
-        border(bg);
-        Entity* label=real::CreateTextLabelEntity(e.overlay,acts[i],x+bw*.5f,y,acts[i]);
-        if (!label) { abortOpen(); return; }
+    auto toolbar=[&](const std::string& text,int id,int col,int columns,float row) {
+        const float span=(panelWidth-2*pad)/columns;
+        const float x=left+span*col+pad*.26f;
+        const float y=top+e.H*row;
+        const float bw=span-pad*.52f;
+        const float bh=e.H*.047f;
+        Entity* bg=nullptr;
+        if (id>=0) {
+            bg=n.rect(e.overlay,CL_Vec2f(x,y),CL_Vec2f(bw,bh),id==Cancel?0x0703f0ffu:0xccb887ffu,0);
+            if (!bg) return false;
+            editorBorder(bg);
+        }
+        Entity* label=real::CreateTextLabelEntity(e.overlay,text,x+bw*.5f,y,text);
+        if (!label) return false;
         real::SetupTextEntity(label,font,fs);
         const float textWidth=vec(label,"size2d").x;
         if (textWidth>bw-pad) real::SetupTextEntity(label,font,fs*(bw-pad)/textWidth);
         set(label,"alignment",Variant(uint32_t(ALIGNMENT_CENTER)));
         pos(label,x+bw*.5f,y+bh*.5f-e.H*.002f);
-        e.widgets.push_back({label,{x,y,x+bw,y+bh},i+5});
-    }
-    for (int i=0;i<4;++i) {
-        e.badgeBackgrounds[i]=n.rect(e.overlay,CL_Vec2f(0,0),CL_Vec2f(pad*2.6f,pad*1.8f),0x9f7d27d2u,0);
-        if (!e.badgeBackgrounds[i]) { abortOpen(); return; }
-        border(e.badgeBackgrounds[i]);
-        Entity* badge=real::CreateTextLabelEntity(e.overlay,std::string("badge")+labels[i],0,0,labels[i]);
-        if (!badge) { abortOpen(); return; }
-        real::SetupTextEntity(badge,font,fs*.8f);
-        const CL_Vec2f measured=vec(badge,"size2d");
-        size(e.badgeBackgrounds[i],std::max(pad*2.6f,measured.x+pad),
-             std::max(pad*2.6f,measured.y+pad*.65f));
-        set(badge,"alignment",Variant(uint32_t(ALIGNMENT_CENTER)));
-        e.badges[i]=badge;
-    }
+        if (id>=0) e.widgets.push_back({label,{x,y,x+bw,y+bh},id,bg});
+        return true;
+    };
+    for (int i=0;i<=kBuild;++i)
+        if (!toolbar(std::string("+ ")+kControlLabels[i],AddControl+i,i,5,.116f)) { abortOpen(); return; }
+    if (!toolbar("Build target",-1,0,6,.173f)) { abortOpen(); return; }
+    for (int i=0;i<5;++i)
+        if (!toolbar(kTargetLabels[i],SetBuildTarget+i,i+1,6,.173f)) { abortOpen(); return; }
+    const char* acts[]={"Match Y","Match size","Reset","Done","Cancel","Remove"};
+    for (int i=0;i<6;++i)
+        if (!toolbar(acts[i],MatchY+i,i,6,.230f)) { abortOpen(); return; }
     markEditorStep(EditorStep::LayoutWidgets);
     refreshWidgets();
     refreshFrames();
@@ -3178,7 +3568,7 @@ void openEditor() {
 void closeEditor(bool save, bool reopen) {
     if (!editor) return;
     markEditorStep(EditorStep::Close);
-    if (save) saveTuning(editor->model->tuning());
+    if (save) saveTuning(editor->model->tuning(),editor->model.get());
     // Cancel never wrote preferences; restoring uses the saved initial tuning.
     editor->removed.disconnect();
     Entity* overlay=editor->overlay;
@@ -3212,7 +3602,8 @@ void logChanged(Variant* value) {
         if (world()) updateTouch();
     } else {
         n.logChanged(value);
-        if (!enabled() && world() && !pref(kOverlapChat)->GetUINT32() && !loadTuning().is_default())
+        if (!enabled() && world() && !pref(kOverlapChat)->GetUINT32() &&
+            (!runtimeControls.empty() || !loadTuning().is_default()))
             updateTouch();
     }
 }
@@ -3462,6 +3853,7 @@ public:
         LOAD(entity,"_ZN6Entity15GetEntityByNameERKSs");
         LOAD(component,"_ZN6Entity18GetComponentByNameERKSsb");
         LOAD(getInventory,"_Z21GetInventoryComponentv");
+        LOAD(localPlayer,"_ZN18GameLogicComponent14GetLocalPlayerEv");
         LOAD(lastLogY,"gLastLogRectY");
 #undef LOAD
         void* activateTextInputTarget=resolve("_Z23ActivateTextInputEntityP6Entity");
@@ -3501,6 +3893,10 @@ public:
         game.hookFunction(avatarIconTarget,&broadcastAvatarIcon,&n.avatarIcon);
         game.hookFunction(dialogIsOpenTarget,&dialogIsOpen,&n.dialogIsOpen);
         game.hookFunction(levelTouchTarget,&levelTouch,&n.levelTouch);
+        if (void* target=resolve("_ZN19LevelTouchComponent5OnAddEP6Entity"))
+            game.hookFunction(target,&levelTouchAdded,&n.levelTouchAdded);
+        if (void* target=resolve("_ZN19LevelTouchComponent8OnRemoveEv"))
+            game.hookFunction(target,&levelTouchRemoved,&n.levelTouchRemoved);
         game.hookFunction(dialogSelectTarget,&selectDialogButton,&n.dialogSelect);
         game.hookFunction(killDialogTarget,&killDialog,&n.killDialog);
         game.hookFunction(dialogTarget,&dialogMenu,&n.dialogMenu);

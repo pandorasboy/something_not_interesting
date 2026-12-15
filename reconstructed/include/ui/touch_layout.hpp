@@ -307,17 +307,54 @@ inline std::array<float, 4> avoid_shifts(const Boxes& b, const AvoidRects& r, fl
 //   * the result is a ControlTuning with one offset and one scale per button (tuning()).
 class ControlEditModel {
 public:
-    ControlEditModel(const Boxes& def, const Boxes& start, float W, float H) : def_(def), cur_(start), snap_(start), W_(W), H_(H) {}
-    const Boxes& boxes() const { return cur_; }
-    const Boxes& default_boxes() const { return def_; }
+    ControlEditModel(const Boxes& def, const Boxes& start, float W, float H) : W_(W), H_(H) {
+        std::copy(def.begin(), def.end(), def_.begin());
+        std::copy(start.begin(), start.end(), cur_.begin());
+        snap_ = cur_;
+        for (int i = 0; i < 4; ++i) kind_[i] = i;
+    }
+    static constexpr int max_buttons = 12;
+    Boxes boxes() const { return {{cur_[0], cur_[1], cur_[2], cur_[3]}}; }
+    Boxes default_boxes() const { return {{def_[0], def_[1], def_[2], def_[3]}}; }
+    const Box& button_box(int i) const { return cur_[idx(i)]; }
+    float button_scale(int i) const {
+        return def_[idx(i)].w() > 0 ? clamp_scale(cur_[idx(i)].w() / def_[idx(i)].w()) : 1.f;
+    }
+    int count() const { return count_; }
+    int kind(int i) const { return kind_[idx(i)]; }
+
+    int target(int i) const { return target_[idx(i)]; }
+    void set_target(int i, int target) { target_[idx(i)] = target; }
+
+    bool add(int kind, Box def, Box at, int target = 0) {
+        if (count_ == max_buttons) return false;
+        def_[idx(count_)] = def;
+        cur_[idx(count_)] = snap_[idx(count_)] = at;
+        kind_[idx(count_)] = kind;
+        target_[idx(count_++)] = target;
+        return true;
+    }
+    void remove(int i) {
+        if (i < 4 || i >= count_) return;
+        for (int next = i + 1; next < count_; ++next) {
+            def_[idx(next - 1)] = def_[idx(next)];
+            cur_[idx(next - 1)] = cur_[idx(next)];
+            kind_[idx(next - 1)] = kind_[idx(next)];
+            target_[idx(next - 1)] = target_[idx(next)];
+        }
+        --count_;
+        const unsigned before = (1u << i) - 1u;
+        sel_ = (sel_ & before) | ((sel_ >> 1) & ~before);
+        snap_ = cur_;
+    }
 
     unsigned selection() const { return sel_; }
     bool selected(int i) const { return (sel_ >> i) & 1u; }
-    int selected_count() const { int n = 0; for (int i = 0; i < 4; ++i) n += selected(i) ? 1 : 0; return n; }
-    void set_selection(unsigned mask) { sel_ = mask & 15u; }
+    int selected_count() const { int n = 0; for (int i = 0; i < count_; ++i) n += selected(i) ? 1 : 0; return n; }
+    void set_selection(unsigned mask) { sel_ = mask & ((1u << count_) - 1u); }
     void toggle(int i) { sel_ ^= 1u << i; }
     void select_only(int i) { sel_ = 1u << i; }
-    void select_all() { sel_ = 15u; }
+    void select_all() { set_selection(~0u); }
     void select_none() { sel_ = 0; }
 
     // a gesture: begin (snapshot), then any number of move_to / resize_to with the TOTAL change since the begin
@@ -327,11 +364,11 @@ public:
         cur_ = snap_;
         float lo = 1e9f, hi = -1e9f, top = 1e9f, bot = -1e9f;
         bool any = false;
-        for (int i = 0; i < 4; ++i) if (selected(i)) { any = true; lo = std::min(lo, snap_[idx(i)].l); hi = std::max(hi, snap_[idx(i)].r); top = std::min(top, snap_[idx(i)].t); bot = std::max(bot, snap_[idx(i)].b); }
+        for (int i = 0; i < count_; ++i) if (selected(i)) { any = true; lo = std::min(lo, snap_[idx(i)].l); hi = std::max(hi, snap_[idx(i)].r); top = std::min(top, snap_[idx(i)].t); bot = std::max(bot, snap_[idx(i)].b); }
         if (any) {
             dx = std::clamp(dx, std::min(-lo, 0.0f), std::max(W_ - hi, 0.0f));
             dy = std::clamp(dy, std::min(-top, 0.0f), std::max(H_ - bot, 0.0f));
-            for (int i = 0; i < 4; ++i) if (selected(i)) cur_[idx(i)] = moved(snap_[idx(i)], dx, dy);
+            for (int i = 0; i < count_; ++i) if (selected(i)) cur_[idx(i)] = moved(snap_[idx(i)], dx, dy);
         } else { dx = dy = 0.0f; }
         if (applied_dx) *applied_dx = dx;
         if (applied_dy) *applied_dy = dy;
@@ -341,7 +378,7 @@ public:
         cur_ = snap_;
         float fmin = 0.0f, fmax = 1e9f;
         bool any = false;
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < count_; ++i) {
             if (!selected(i)) continue;
             any = true;
             const Box& s = snap_[idx(i)];
@@ -354,7 +391,7 @@ public:
         }
         if (!any) return 1.0f;
         factor = fmin <= fmax ? std::clamp(factor, fmin, fmax) : fmin;
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < count_; ++i) {
             if (!selected(i)) continue;
             const Box& s = snap_[idx(i)];
             const float hw = s.w() * factor * 0.5f, hh = s.h() * factor * 0.5f;
@@ -368,18 +405,18 @@ public:
         }
         return factor;
     }
-    void reset() { cur_ = def_; snap_ = def_; }
+    void reset() { cur_ = def_; snap_ = def_; count_ = 4; set_selection(sel_); }
 
     // "Match": the lowest-numbered selected button is the reference (it does not move); every OTHER button moves vertically so that its centre has the reference's centre y (x and sizes
     // unchanged). A button that cannot reach it without leaving the screen is moved as far as it can (clamped); the others stay matched. Returns the reference (-1 = nothing selected,
     // nothing done). Part of the editor session like any move (Cancel drops it, Reset restores the default).
     int match_y() {
         int ref = -1;
-        for (int i = 0; i < 4 && ref < 0; ++i) if (selected(i)) ref = i;
+        for (int i = 0; i < count_ && ref < 0; ++i) if (selected(i)) ref = i;
         if (ref < 0) return -1;
         const float line = cur_[idx(ref)].cy();
-        for (int i = 0; i < 4; ++i) {
-            if (i == ref) continue;
+        for (int i = 0; i < count_; ++i) {
+            if (i == ref || ((i >= 4 || ref >= 4) && !selected(i))) continue;
             const Box& b = cur_[idx(i)];
             const float dy = std::clamp(line - b.cy(), std::min(-b.t, 0.0f), std::max(H_ - b.b, 0.0f));
             cur_[idx(i)] = moved(b, 0.0f, dy);
@@ -395,14 +432,14 @@ public:
     // than the screen) and the button is pushed back onto the screen if it would hang out. Returns the reference (-1 = nothing selected, nothing done). Part of the editor session.
     int match_size() {
         int ref = -1;
-        for (int i = 0; i < 4 && ref < 0; ++i) if (selected(i)) ref = i;
+        for (int i = 0; i < count_ && ref < 0; ++i) if (selected(i)) ref = i;
         if (ref < 0) return -1;
         const Box r = cur_[idx(ref)];
-        for (int i = 0; i < 4; ++i) {
-            if (i == ref) continue;
+        for (int i = 0; i < count_; ++i) {
+            if (i == ref || ((i >= 4 || ref >= 4) && !selected(i))) continue;
             const Box b = cur_[idx(i)];
             if (!(b.w() > 0.0f) || !(b.h() > 0.0f)) continue;
-            const bool same_kind = (i < 2) == (ref < 2);
+            const bool same_kind = (kind(i) < 2) == (kind(ref) < 2);
             float f = same_kind ? r.w() / b.w() : r.h() / b.h();
             const float dw = def_[idx(i)].w();
             const float sc = dw > 0.0f ? b.w() / dw : 1.0f;
@@ -439,7 +476,9 @@ public:
 
 private:
     static std::size_t idx(int i) { return static_cast<std::size_t>(i); }
-    Boxes def_, cur_, snap_;
+    std::array<Box, max_buttons> def_{}, cur_{}, snap_{};
+    std::array<int, max_buttons> kind_{}, target_{};
+    int count_ = 4;
     float W_, H_;
     unsigned sel_ = 0;
 };
