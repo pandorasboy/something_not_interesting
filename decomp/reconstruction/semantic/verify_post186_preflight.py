@@ -107,7 +107,9 @@ def replay_stage(inputs,elf,stage,workers,work):
     for alias,id in stage["inputs"].items():
         (isolated/alias).symlink_to(artifact(inputs,id).resolve(strict=True),target_is_directory=True)
     dest=root/"result"
-    command=[sys.executable,str(HERE/stage["verifier"]),"--inputs",str(isolated),"--out",str(dest),"--workers",str(workers)]
+    command=[sys.executable,str(HERE/stage["verifier"]),"--inputs",str(isolated),"--out",str(dest)]
+    # The first historical verifier is serial and has no --workers option.
+    if name!="186":command.extend(["--workers",str(workers)])
     with (root/"replay.log").open("w") as log:
         proc=subprocess.run(command,stdout=log,stderr=subprocess.STDOUT)
     log=(root/"replay.log").read_text()
