@@ -61,7 +61,7 @@ def fixture(seed,d):
     def write(p,o,x,n=4):gs.put(want[p],o,x,n);wr.update(span(p+o,n))
     obj=buf(0x160,1);data=buf(0x2a00,2);pool=buf(32*STRIDE,3)
     gs.put(obj,0,bias+d["primary"]["point"],8);gs.put(obj,24,0x12340000+seed,8);gs.put(obj,32,index);gs.put(obj,0x130,BUCKET,8);gs.put(obj,0x138,1,8)
-    off=index*STRIDE+0x18;gs.put(data,off+0x70,500 if embed else 499+mode%2)
+    off=index*STRIDE+0x18;gs.put(data,off+0x70,500 if embed else 499+2*(mode%2))
     for j in range(32):
         p=j*STRIDE;gs.put(pool,p,0x10000+j*19+seed);gs.put(pool,p+0x70,0x40+j*7+seed);gs.put(pool,p+4,1,1)
     region(OBJ,obj);region(DATA,data);region(POOL,pool);region(BUCKET,struct.pack("<Q",HEAD));region(HEAD,struct.pack("<Q",N0))
