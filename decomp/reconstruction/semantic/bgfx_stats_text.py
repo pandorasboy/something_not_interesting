@@ -176,7 +176,7 @@ def replay(d,seed):
                                 tr(320,328)
                                 if cw%32:tr(332,332)
                             else:tr(404,404)
-                            for k in range(cw%32 if cw>=32 else cw):tr(408,452)
+                            for k in range(cw%32 if cw>=32 else cw):tr(408 if k==0 else 416,452)
                             tr(456,476)
                             sa=ARG+row*pitch;da=dst+2*((y+row)*W+x)
                             rd|=span(sa,2*cw);wr|=span(da,2*cw)
