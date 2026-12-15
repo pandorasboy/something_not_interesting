@@ -101,7 +101,8 @@ def derive(data,current,base,rank,old,lane):
     for e in bodies[wrapper]["edges"]:norm[e["offset"]//4]&=0xfc000000
     assert sha(struct.pack("<18I",*norm))==GROUP
     assert bodies[EXCHANGE]["body_sha256"]==bs.EXCHANGE_SHA and bodies[DECREF]["body_sha256"]==bs.DECREF_SHA
-    assert list(cs.disasm(raws[BUF[lane]],BUF[lane]))[2].op_str in (f"x0, #{hex(stride)}",f"w0, #{hex(stride)}")
+    ins=list(cs.disasm(raws[BUF[lane]],BUF[lane]))[2]
+    assert ins.mnemonic=="mov" and ins.reg_name(ins.operands[0].reg) in ("x0","w0") and ins.operands[1].imm==stride
     return bodies,raws,stubs
 def fixture(bodies,raws,stubs,lane,v,seed):
     stride=8*(lane+1);n=512//stride;mode=seed//2
