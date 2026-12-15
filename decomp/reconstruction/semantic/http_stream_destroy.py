@@ -52,7 +52,36 @@ def derive(i):
             if off in active:
                 assert rec["target_va"]==active[off];calls[v+off]=rec["branch_va"];bindings[rec["branch_va"]]=rec
             else:d["dead"].append(v+off)
-        if ao is not None:d["vptrs"][v]=proof.vptr(saved.get(v) or hist.get(v) or row,raw,ao,ao+4)
+        if ao is not None:
+            rr=saved.get(v) or hist.get(v) or row
+            if v!=ENTITY:d["vptrs"][v]=proof.vptr(rr,raw,ao,ao+4)
+            else:
+                # Abstract-base vtable can be omitted from concrete virtual
+                # dispatch tables. Establish exact ELF identity independently.
+                ref,=[x for x in rr["candidate_relocated_adrp_ldr_references"] if x["adrp_offset"]==ao and x["load_offset"]==ao+4]
+                aw,lw=struct.unpack_from("<II",raw,ao)
+                assert aw&0x9f00001f==0x90000001 and lw&0xffc003ff==0xf9400021
+                imm=mc.lift.sign_value((((aw>>5)&0x7ffff)<<2)|((aw>>29)&3),21)
+                got=((v+ao)&~4095)+(imm<<12)+8*((lw>>10)&4095)
+                gp=rb.exact_pointer(image,got,proof.vt);assert gp and gp["binding"]!="external_symbol_identity"
+                owner="ubiservices::HttpEntity";sym=gp["symbol"];tab=proof.vt[sym];at=tab["va"]
+                assert got==ref["slot"] and sym==ref["symbol"]=="_ZTVN11ubiservices10HttpEntityE" and at==ref["symbol_va"]
+                assert rb.ed.virt.demangle([sym])[sym]=="vtable for "+owner and tab["size"]>=32 and at%8==0
+                rt="_ZTI"+sym[4:];types=rb.unique_defined(image,"_ZTI");tr=rb.exact_pointer(image,at+8,{rt:types.get(rt)})
+                assert image.file_bytes(at,8)==bytes(8) and not image.overlaps_reloc(at,8)
+                assert tr and tr["binding"]!="external_symbol_identity" and rt in proof.types,(hex(v),"abstract RTTI",tr)
+                assert struct.unpack_from("<II",raw,ao+8)==(0x91004021,0xf9000001)
+                slots=[]
+                for off in (16,24):
+                    rel=rb.relocation(image,at+off)
+                    if rel is None:
+                        assert image.file_bytes(at+off,8)==bytes(8) and not image.overlaps_reloc(at+off,8)
+                        slots.append(dict(slot=at+off,zero=True))
+                    else:
+                        target=image.defined_function(rel,set(symbols))
+                        assert target and any(a.endswith(("D0Ev","D1Ev","D2Ev")) and a[:-4] in [x[:-4] for x in rr["aliases"]] for _,a in symbols[target[0]])
+                        slots.append(dict(slot=at+off,target=target[0]))
+                d["vptrs"][v]=dict(owner=owner,got=got,table=at,point=at+16,rtti=rt,relocation=gp,rtti_relocation=tr,abstract_destructor_slots=slots,store_offset=ao+12)
         if v==ROOT:
             proof.new(saved[v]);assert len(raw)==112 and rb.normalized(raw,20,24,list(es))==GROUP and es[52]==es[88] and es[72]["symbol"]=="_ZN11ubiservices10RootObjectdlEPv" and es[96]["symbol"]=="_Unwind_Resume" and row["asm"][10]==["add","x0, x0, #0x10"]
         if v==QUEUE:assert len(raw)==28 and row["asm"][3]==["ldr","x0, [x29, #0x18]"]
