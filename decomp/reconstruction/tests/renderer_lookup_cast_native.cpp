@@ -34,9 +34,12 @@ int main(int argc,char** argv){
   const U cast=kind==0?lookup:0,stored=targets.at(v).particle?data:old;
   const U calls=lookup&&kind==1?2:0,chars=calls?compared(dynamic,dest)+compared(dynamic,source):0;
   if(calls&&!chars)return 3;
-  const U pc=cast?bias+targets.at(v).target:0x18000;
+  const U pc=cast?bias+targets.at(v).target:0x600000;
+  const U x0=targets.at(v).particle&&!data?0x720100:cast;
   const U flags=!data?(seed/2)<<28:lookup?0x60000000:match?0x20000000:0x60000000;
-  if(want[0]!=pc||want[1]!=cast||want[2]!=stored||want[3]!=lookup||want[4]!=cast||want[5]!=visits||want[6]!=calls||want[7]!=chars||want[10]!=flags)return 1;
+  const U reads=16+(targets.at(v).particle?0:8)+(data?20+12*visits+8*U(match):0)+(lookup?(kind==0?196:kind==1?305:160):0);
+  const U writes=16+(targets.at(v).particle?8:0)+(lookup?(kind==0?128:kind==1?200:104):0);
+  if(want[0]!=pc||want[1]!=x0||want[2]!=stored||want[3]!=lookup||want[4]!=cast||want[5]!=visits||want[6]!=calls||want[7]!=chars||want[8]!=reads||want[9]!=writes||want[10]!=flags)return 1;
  }
  if(!f.eof()||roots.size()!=targets.size()||seen.size()!=targets.size()*32)return 3;
  for(auto v:roots)for(U s=0;s<32;++s)if(!seen.count({v,s}))return 3;

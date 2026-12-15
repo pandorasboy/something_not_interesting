@@ -259,7 +259,7 @@ def replay(report,d,seed):
     u.hook_add(UC_HOOK_MEM_READ|UC_HOOK_MEM_WRITE,access);u.hook_add(UC_HOOK_CODE,step);u.emu_start(bias+v,STOP,count=512)
     pc=u.reg_read(ac.UC_ARM64_REG_PC);actual=[u.reg_read(r) for r in regs]
     assert not bad and trace==want_trace and pc==(bias+target if cast else STOP),(hex(v),seed,bad,trace[-10:],want_trace[len(trace):len(trace)+10])
-    assert observed["lookup"]==lookup and observed["cast"]==cast and actual[0]==cast and observed["visits"]==visits,(hex(v),seed,observed,actual[0],lookup,cast)
+    assert observed["lookup"]==lookup and observed["cast"]==cast and actual[0]==(OBJ if p and not live else cast) and observed["visits"]==visits,(hex(v),seed,observed,actual[0],lookup,cast)
     assert reads==rd and writes==wr,(hex(v),seed,"reads missing",sorted(rd-reads),"reads extra",sorted(reads-rd),"writes missing",sorted(wr-writes),"writes extra",sorted(writes-wr))
     assert import_events==want_import and import_reads==want_import_reads
     assert actual[19:]==args[19:] and [u.reg_read(r) for r in vectors]==q
