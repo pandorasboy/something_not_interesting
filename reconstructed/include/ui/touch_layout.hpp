@@ -349,6 +349,12 @@ public:
     }
 
     unsigned selection() const { return sel_; }
+    unsigned kind_mask(int kind) const {
+        unsigned mask = 0;
+        for (int i = 0; i < count_; ++i)
+            if (kind_[idx(i)] == kind) mask |= 1u << i;
+        return mask;
+    }
     bool selected(int i) const { return (sel_ >> i) & 1u; }
     int selected_count() const { int n = 0; for (int i = 0; i < count_; ++i) n += selected(i) ? 1 : 0; return n; }
     void set_selection(unsigned mask) { sel_ = mask & ((1u << count_) - 1u); }

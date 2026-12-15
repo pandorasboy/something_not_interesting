@@ -9,10 +9,12 @@ int main() {
     const Boxes stock{{{10,80,30,100},{40,80,60,100},{140,80,160,100},{170,80,190,100}}};
     ControlEditModel editor(stock,stock,200,120);
     assert(editor.count()==4 && editor.tuning().is_default());
+    assert(editor.kind_mask(4)==0);
 
     assert(editor.add(kPunch,stock[kPunch],{170,50,190,70}));
     assert(editor.add(4,stock[kPunch],{140,50,160,70},-2));
     assert(editor.add(4,stock[kPunch],{110,50,130,70},1));
+    assert(editor.kind_mask(4)==((1u<<5)|(1u<<6)));
     editor.select_only(4);
     editor.begin_gesture();
     editor.move_to(-20,-10);
@@ -27,6 +29,7 @@ int main() {
     editor.set_target(6,2);
     editor.remove(5);
     assert(editor.count()==6 && editor.selected(5) && editor.target(5)==2);
+    assert(editor.kind_mask(4)==(1u<<5));
     assert(editor.target(4)==0 && editor.kind(4)==kPunch);
     editor.select_all();
     assert(editor.selected_count()==6);

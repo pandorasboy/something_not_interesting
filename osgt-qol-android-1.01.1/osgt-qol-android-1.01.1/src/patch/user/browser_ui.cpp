@@ -4,6 +4,7 @@
 #include "game/music_preview_android.hpp"
 #include "game/tile_layout_android.hpp"
 #include "browser_build_art.hpp"
+#include "build_brick_art.hpp"
 #endif
 #include "browser_touch_layout.hpp"
 #include "browser_device_ppi.hpp"
@@ -569,7 +570,7 @@ const char* interruptedEditorStep() {
 
 enum EditorAction {
     SelectAll=4, MatchY, MatchSize, ResetLayout, Done, Cancel, RemoveControl,
-    AddControl, SetBuildTarget=AddControl+5
+    AddControl, SetBuildTarget=AddControl+5, SelectBuild=SetBuildTarget+5
 };
 struct Widget { Entity* entity; Box bounds; int action; Entity* background=nullptr; };
 struct Editor {
@@ -691,6 +692,11 @@ void placeRuntimeControl(const RuntimeControl& control) {
 }
 Entity* extraControlLayer=nullptr;
 std::vector<RuntimeControl> runtimeControls;
+float buildIdleOpacity=.45f;
+
+bool runtimeControlShown(const std::array<Entity*,4>& stock,int kind) {
+    return kind==kBuild ? shown(stock[kLeft]->GetParent()) : shown(stock[kind]);
+}
 void removeExtraControls() {
     if (extraControlLayer) n.remove(extraControlLayer->GetParent(),extraControlLayer,true);
 }
@@ -709,6 +715,7 @@ void syncExtraControls(const std::array<Entity*,4>& stock) {
         extraControlLayer->sig_onRemoved.connect([](Entity*) {
             extraControlLayer=nullptr;
             runtimeControls.clear();
+            buildIdleOpacity=.45f;
         });
         for (const ExtraControl& item:layout) {
             Entity* reference=stock[item.kind==kBuild?kPunch:item.kind];
@@ -921,13 +928,31 @@ void beginControlDraw(VariantList*) {
         }
     };
     for (size_t i=0;i<buttons.size();++i) collect(buttons[i],i);
+
+    // Take resting opacity from idle movement controls. Punch's animation
+    // must never change Build's appearance.
+    float idleOpacity=1.f;
+    bool foundIdle=false;
+    for (int key:{kLeft,kRight,kJump}) {
+        Entity* button=buttons[key];
+        if (!shown(button) || button->GetVar("qolBrowserControlPressed")->GetUINT32()) continue;
+        const Variant* value=button->GetVar("alpha");
+        if (value->GetType()!=Variant::TYPE_FLOAT) continue;
+        idleOpacity=std::min(idleOpacity,value->GetFloat());
+        foundIdle=true;
+    }
+    if (foundIdle) buildIdleOpacity=idleOpacity;
     for (size_t i=0;i<runtimeControls.size();++i) {
         const RuntimeControl& control=runtimeControls[i];
         if (!control.entity) continue;
-        Entity* stock=buttons[control.layout.kind==kBuild?kPunch:control.layout.kind];
-        set(control.entity,"visible",Variant(uint32_t(!menu && shown(stock))));
-        const Variant* alpha=stock->GetVar("alpha");
-        set(control.entity,"alpha",Variant(alpha->GetType()==Variant::TYPE_FLOAT ? alpha->GetFloat() : 1.f));
+        const int kind=control.layout.kind;
+        set(control.entity,"visible",Variant(uint32_t(!menu && runtimeControlShown(buttons,kind))));
+        if (kind==kBuild) {
+            set(control.entity,"alpha",Variant(control.finger>=0 ? 1.f : buildIdleOpacity));
+        } else {
+            const Variant* alpha=buttons[kind]->GetVar("alpha");
+            set(control.entity,"alpha",Variant(alpha->GetType()==Variant::TYPE_FLOAT ? alpha->GetFloat() : 1.f));
+        }
         collect(control.entity,i+buttons.size());
     }
 }
@@ -945,23 +970,18 @@ void drawBuildFallback(const Box& box,float opacity) {
     for (int i=0;i<bands;++i) {
         const float y=(i+.5f)/bands-.5f;
         const float outer=std::sqrt(.25f-y*y)*.92f;
-        const float inner=y*y<.208f ? std::sqrt(.208f-y*y)*.92f : 0.f;
-        const float t=.03f+.92f*i/bands,b=.03f+.92f*(i+1)/bands;
-        draw(.5f-outer,t,.5f-inner,b,0x225871ffu);
-        if (inner>0) draw(.5f-inner,t,.5f+inner,b,y<.16f ? 0xb2e3f1ffu : 0x8bd2eaffu);
-        draw(.5f+inner,t,.5f+outer,b,0x225871ffu);
+        const float inner=y*y<.217f ? std::sqrt(.217f-y*y)*.92f : 0.f;
+        const float t=.04f+.92f*i/bands,b=.04f+.92f*(i+1)/bands;
+        draw(.5f-outer,t,.5f-inner,b,kBuildArtInk);
+        if (inner>0) draw(.5f-inner,t,.5f+inner,b,kBuildArtFill);
+        draw(.5f+inner,t,.5f+outer,b,kBuildArtInk);
     }
-    for (int row=0;row<4;++row) {
-        const float y=.29f+row*.118f;
-        if (row%2==0) {
-            draw(.27f,y,.48f,y+.088f,0x155777ffu);
-            draw(.52f,y,.73f,y+.088f,0x155777ffu);
-        } else {
-            draw(.21f,y,.34f,y+.088f,0x155777ffu);
-            draw(.38f,y,.62f,y+.088f,0x155777ffu);
-            draw(.66f,y,.79f,y+.088f,0x155777ffu);
-        }
-    }
+    auto brickRect=[&](int l,int t,int r,int b,uint32_t color) {
+        const float edge=kBuildArtEdge;
+        draw(l/edge,t/edge,r/edge,b/edge,color);
+    };
+    for (const BrickBounds& brick:kBuildBricks)
+        brickRect(brick.left,brick.top,brick.right,brick.bottom,kBuildArtInk);
 }
 #endif
 
@@ -2922,18 +2942,16 @@ void refreshFrames() {
     }
 }
 
-bool selectedBuild(const ControlEditModel& model) {
-    for (int i=4;i<model.count();++i)
-        if (model.selected(i) && model.kind(i)==kBuild) return true;
-    return false;
-}
-
 void refreshWidgets() {
     if (!editor) return;
     const auto& model=*editor->model;
-    const bool build=selectedBuild(model);
+    const unsigned buildMask=model.kind_mask(kBuild);
+    const bool build=(model.selection() & buildMask)!=0;
     for (auto& w : editor->widgets) {
-        if (w.action <= SelectAll) {
+        if (w.action==SelectBuild) {
+            n.checkBox(w.entity,buildMask!=0 && (model.selection() & buildMask)==buildMask,false);
+            set(w.entity,"alpha",Variant(buildMask ? 1.f : .5f));
+        } else if (w.action <= SelectAll) {
             const bool on=w.action==SelectAll ? model.selected_count()==model.count() : model.selected(w.action);
             n.checkBox(w.entity,on,false);
         } else if (w.action == MatchY || w.action == MatchSize) {
@@ -2986,6 +3004,10 @@ void action(int id) {
     else if (id == SelectAll) {
         if (m.selected_count()==m.count()) m.select_none();
         else m.select_all();
+    } else if (id == SelectBuild) {
+        const unsigned buildMask=m.kind_mask(kBuild);
+        const unsigned selection=m.selection();
+        m.set_selection((selection & buildMask)==buildMask ? selection & ~buildMask : selection | buildMask);
     } else if (id == MatchY) m.match_y();
     else if (id == MatchSize) m.match_size();
     else if (id == ResetLayout || id == RemoveControl) {
@@ -3441,7 +3463,7 @@ void prioritizeInput(VariantList* args) {
         const bool overChat=meetsChat(visibleChatBounds(),[&](const Box& chat) { return contains(chat,point); });
         if (picker || overlapEnabled() || !overChat) {
             for (auto it=runtimeControls.rbegin();it!=runtimeControls.rend();++it) {
-                if (it->entity && shown(buttons[it->layout.kind==kBuild?kPunch:it->layout.kind]) &&
+                if (it->entity && runtimeControlShown(buttons,it->layout.kind) &&
                     contains(it->bounds,point)) {
                     extra=&*it;
                     break;
@@ -3601,7 +3623,6 @@ void openEditor() {
     const float panelWidth=e.W*fraction;
     const float panelHeight=e.H*.295f;
     const float pad=e.H*.012f;
-    const float cell=(panelWidth-2*pad)/5;
     const float panelX=(e.W-panelWidth)*.5f;
     const float left=panelX+pad;
     float top=e.H*.025f;
@@ -3616,8 +3637,11 @@ void openEditor() {
     if (!title) { abortOpen(); return; }
     real::SetupTextEntity(title,font,fs*1.15f);
     set(title,"alignment",Variant(uint32_t(ALIGNMENT_UPPER_CENTER)));
-    const char* labels[]={"1","2","3","4","All"};
-    for (int i=0;i<5;++i) {
+    const char* labels[]={"1","2","3","4","Build","All"};
+    const int selectionActions[]={kLeft,kRight,kJump,kPunch,SelectBuild,SelectAll};
+    const int selectionColumns=sizeof(labels)/sizeof(labels[0]);
+    const float cell=(panelWidth-2*pad)/selectionColumns;
+    for (int i=0;i<selectionColumns;++i) {
         const float y=top+e.H*.059f;
         Entity* check=n.createCheckBox(e.overlay,std::string("chip")+labels[i],labels[i],
                                           0,y,false,font,fs,true,"",false,"");
@@ -3627,7 +3651,7 @@ void openEditor() {
         if (Entity* label=find(std::string("_textchip")+labels[i],check))
             rowWidth+=vec(label,"size2d").x+pad*.8f;
         pos(check,x+(cell-rowWidth)*.5f,y);
-        e.widgets.push_back({check,{x,y-pad,x+cell,y+e.H*.057f},i});
+        e.widgets.push_back({check,{x,y-pad,x+cell,y+e.H*.057f},selectionActions[i]});
     }
     auto toolbar=[&](const std::string& text,int id,int col,int columns,float row) {
         const float span=(panelWidth-2*pad)/columns;
