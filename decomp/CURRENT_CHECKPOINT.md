@@ -1,11 +1,20 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-15 UTC (catalog188 full audit successful; 201 additional verified incremental roots, union 31,056/48,120). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-15 UTC (catalog188 full audit successful; 202 additional verified incremental roots, union 31,057/48,120). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
 
 
+
+## Frontier188v — concrete PrismaticAura receiver contract (2026-12-15 UTC)
+
+**Verified union 31,057/48,120 (64.54%), 17,063 remaining; 202/300 incremental roots, 6,464 comparisons, 98 to minimum consolidation threshold.** Whole catalog188 unchanged (30,855, artifact 16885785508; ZIP 663ca9f08cfc027de8b9d9ba13c549ee20ae005720bff75a40506ebf7a6f8342; inventory 18f17dd1fecd2ff8b9364beed94fd056362d394d1e61a02e2b28534d16ec9341; summary d44537b90be73d1a9073a824afa61d5563f479281abf405c5ba66f3efc53d60a). Startup HEAD a6d25bef658c181e73b2c7adce2a5ff993c8ff0b; read AGENTS, checkpoint, latest handoff, remote Actions, rank, catalog and 201-root ledger; downloaded pinned input artifacts and checked SHA/CRC. +1 root /32 comparisons; no full consolidation.
+
+- Implementation commit 880c60da96967b357f29ad4b5c68951e90f7c1ef: semantic/prismatic_guarded_update.py, tests/prismatic_guarded_update_native.cpp, .github/workflows/reconstruction-prismatic-guarded-update.yml. Root 0xfefed0 PrismaticAuraRenderObject2::Update(), exact 24-byte group d1ea86bf6a651284792e26af7a67fce82ba497f148146db5a4b836195f3bc12c; Init target 0xfefab0, extent 1056, body SHA a245fd4eaa148bfc1086920d31778178bad1d9bab91adc8a2e6df878bb2e938c. Separate concrete direct AvatarRenderObject RTTI contract, unique primary slot +0x18 and Init +0x10. Original Frontier188t GenericAvatarRenderObject path remains rejected, independently asserted absent; historical native artifact 16897182335 and failure 16897023590 retained unchanged. Receiver +0x78 zero or nonzero; 16 returns and 16 typed Init-entry dispatches across two biases, exact read set, no writes, complete GPR/SIMD and flags/SP checks. No target execution, lifetime or GPU claim.
+- Native [run 49585239324](https://github.com/pandorasboy/something_not_interesting/actions/runs/49585239324), job 152687283473 success; host 49585239058 success. Artifact 16901298530, ZIP 31280b50fa0c7715bd4a97cbb167f58c4d2f1ed2f64e1b4fb8608f7fb0b588a0, evidence d693b6e0148e2a114444a6aaf3dfb684ffd3669e0123d41a760d1933185dd49b, fixtures 64a1a70479fbc58b2a791b16860326797cd35053877b2412188b985210501e7e, verdict 3f6672cad7a982d2d5f54544fb253b4d843fec06b20a82bb090a2366cbaf3a0b. 32/32 comparisons passed; no new native failure.
+- Audit commit 100941628f5482a7922e299eeef0b48fb390e492, semantic/verify_frontier188v.py, .github/workflows/verify-frontier188v.yml. [Run 49585548559](https://github.com/pandorasboy/something_not_interesting/actions/runs/49585548559), job 152688407364 success; host 49585548397 success. Artifact **16901158752**, ZIP **679d6830ce2f9b1030fabdc6fa8bf384b0b43a63bcff887fd73228fb884a13ed**, ledger **06e10a2eb3a7c3232670baa908a8e1ec0b628b0d134210d2c5f39e77c0878531**, summary **0407c26834a660795037188e22e2e5c5a25bf819e46be4c866b86da313e8d3d5**. Both archives downloaded and SHA/CRC checked; preceding 201 rows unchanged, only new root 0xfefed0; zero lost or duplicate roots, historical exclusions 0x1777564/0x177758c unchanged.
+- Next: six renderer Update/RenderPet/OnClothingModified roots 0xffce50, 0x100b04c, 0x100facc, 0x100fe14, 0x1015558, 0x120ab84 and five clothing-particle roots 0xffcf18, 0xffcf68, 0xffecb0, 0x101578c, 0x10157dc. Pinned rank confirms exact lookup 0xdeeaec (104 bytes, already generated), __dynamic_cast 0x1776dd0 (304 bytes, already modeled). Inspect concrete RTTI and original cast closure before credit; no fabricated cast results. CacheEntry, Queue pairs, ProfileInfo and allocator forwarding remain pending. Re-filter pinned rank against the 202-root ledger. No full consolidation.
 
 ## Frontier188t/u — guarded renderer Update and frame-indexed render forwarding (2026-12-15 UTC)
 
