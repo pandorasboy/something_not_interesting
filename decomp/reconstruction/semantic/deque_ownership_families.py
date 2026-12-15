@@ -66,7 +66,7 @@ def derive(data,current,base,ledger,rank,old,lane):
     if member:assert proof.path(vptrs[member]["rtti"],vptrs[rb.REF]["rtti"])
     bodies={};bindings={};calls={};boundaries={};dead=[];visiting=set()
     allowed_unmodeled=set(kinds)|MEMBERS
-    def exact(v):
+    def exact(v,boundary=False):
         n,={x for x,_ in symbols[v]};r=current[v]
         assert r["defined_symbol"]=="1" and int(r["symbol_extent_bytes"])==n
         assert 4<=n<=400 and n%4==0 and text[3]<=v<v+n<=text[3]+text[5] and v+n<=mc.NEXT_START.get(v,v+n)
@@ -80,7 +80,7 @@ def derive(data,current,base,ledger,rank,old,lane):
             if x.mnemonic in ("br","blr"):
                 assert v==bs.DECREF and x.address==v+60 and x.mnemonic=="blr"
                 dead.append(v+60)
-            if x.mnemonic in ("adr","adrp"):assert v in vptrs and x.mnemonic=="adrp"
+            if x.mnemonic in ("adr","adrp"):assert (v in vptrs or boundary) and x.mnemonic=="adrp"
             if x.mnemonic not in ("b","bl"):continue
             t=x.operands[0].imm
             if v<=t<v+n:assert x.mnemonic=="b";continue
@@ -122,7 +122,7 @@ def derive(data,current,base,ledger,rank,old,lane):
             calls[site]=rec["branch_va"];bindings[rec["branch_va"]]=rec
             tn=current[t]["name"]
             if ">::deallocate(void*, unsigned long)" in tn and tn.startswith("ubiservices::ContainerAllocator<"):
-                tb,_=exact(t)
+                tb,_=exact(t,boundary=True)
                 assert t in base and tb["size"]==56 and current[t]["semantic_model"]=="AllocatorFamiliesModel::DeallocateWrapper"
                 assert ("::_M_deallocate_map(" in name and off==48) or ("::_M_deallocate_node(" in name and off==44)
                 boundaries[site]=dict(kind=3 if "::_M_deallocate_map(" in name else 1,body=tb,binding=rec)
