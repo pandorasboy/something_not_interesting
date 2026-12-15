@@ -55,8 +55,8 @@ def derive(i):
         dead.update(dd)
     assert set(raw0)<=known
     image,text,symbols=sd.setup(data);proof=rb.Proof(image,text,symbols,rank,current)
-    g=proof.groups[GROUP];assert {r["va"] for r in g["members"]}==ROOTS|{0x15a2808,0x15a2bf0}
-    assert len(g["members"])==9
+    g=proof.groups[GROUP];assert {r["va"] for r in g["members"]}==ROOTS|{0x15a2808,0x15a2bf0,0x1556bb4,0x159c6f0}
+    assert len(g["members"])==11 and {0x1556bb4,0x159c6f0}<=known and not {0x15a2808,0x15a2bf0}&known
     dis=Cs(CS_ARCH_ARM64,CS_MODE_ARM);dis.detail=True
     raw={};edges={};rows={};inactive={}
     def include(v):
