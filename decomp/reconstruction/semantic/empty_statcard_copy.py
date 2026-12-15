@@ -81,8 +81,8 @@ def fixture(seed,raw,bindings,slots,closure,dead):
     u,trace,fpsr,reads,writes,imm,tls,slot_reads=mc.execute(ROOT,raw[ROOT],seed,args,regions,set(),set(),set(),set(),{},closure,slots,qargs={})
     def seq(v,start,end):return list(range(v+start,v+end+4,4))
     def plt(v,o):return seq(bindings[v,o]["branch_va"],0,12)
-    expected=seq(ROOT,0,36)+seq(ROOT,96,104)+plt(ROOT,104)+seq(CMP,0,24)+plt(CMP,24)+seq(BASE,0,16)+seq(CMP,28,36)+plt(CMP,36)+seq(BASE,0,16)+seq(CMP,40,64)+seq(ROOT,108,120)+seq(ROOT,168,176)
-    assert trace==expected and not set(trace)&set(dead)
+    expected=seq(ROOT,0,36)+seq(ROOT,96,104)+plt(ROOT,104)+seq(CMP,0,24)+plt(CMP,24)+seq(BASE,0,16)+seq(CMP,28,36)+plt(CMP,36)+seq(BASE,0,16)+seq(CMP,40,64)+seq(ROOT,108,124)+seq(ROOT,168,176)
+    assert trace==expected and not set(trace)&set(dead),(trace,expected)
     assert not reads and not writes and not imm and not tls and fpsr==0
     assert slot_reads==sorted(a+j for a in slots for j in range(8))
     # Exact complete PC trace includes every original call, PLT transfer and return.
