@@ -16,7 +16,7 @@ PARENT_SHA="9898aa91a3d751f4d4f6c2c8807d37ee6278989a9b1f71e64c586803c4fd6595"
 PARENT_SUMMARY="9a341b751d1bd4d84a02c4d5f85ecd2e248b216a93a1326bdb36e1f0c6200fdb"
 OBJ=old_job.OBJ;SIZE=old_job.SIZE;POINTEES=old_job.POINTEES
 CASES=32
-EXCLUDED_MEMBER=0x16a2050
+JSON_JOB=0x16a2050
 def read(i):
     current,defined,base,rank=baseline.read(i)
     raw=pinned(i/"parent"/"verified-delta.tsv",PARENT_SHA)
@@ -71,11 +71,13 @@ def derive(i):
             for pos in (40,52):
                 w,=struct.unpack_from("<I",b,pos);assert w&0xffc003ff==0x91000000
                 offs.append((w>>10)&4095)
-            assert all(0xe0<=o<=SIZE-8 and o%8==0 for o in offs) and offs[0]>offs[1]
+            assert offs==[0xf8,0xe0]
             members=[c["rec"]["target_va"] for c in cs[:2]]
-            if any(m not in base and m not in ledger for m in members):
-                assert v==EXCLUDED_MEMBER and 0x15533c0 in members
-                raise ValueError("unverified_Json_auto_ptr_member_destructor")
+            assert all(m in base or m in ledger for m in members)
+            if v==JSON_JOB:
+                assert members[0]==0x15533c0 and ledger[members[0]]["model"]=="AutoPtrFrontierModel::DestroyVirtual"
+                assert ledger[members[0]]["native_compiled_cases"]=="32"
+                assert json.loads(ledger[members[0]]["callbacks"])==["synthetic_primary_D0:_ZN11ubiservices4JsonD0Ev"]
             d=dict(old_models[t],kind=5,derived_point=q,derived_calls=cs,member_offsets=offs,derived_path=path,dead_calls=[call(rr,o) for o in (84,104,120,128)])
             models[v]=d;records[v]=dict(va=v,name=rr["name"],size=rr["size"],aliases=rr["aliases"],body_sha256=rr["body_sha256"],words=words(b))
         except (ValueError,KeyError,AssertionError) as e:
@@ -241,6 +243,6 @@ def generate(a):
     (a.out/"job_two_member_evidence.json").write_text(json.dumps(report,separators=(",",":"))+"\n")
     for x in excluded+rejected:print(x)
     print(f"{len(models)} roots, {len(cases)} native cases, {len(excluded)} structural exclusions, {len(rejected)} replay rejects")
-    assert len(models)==14 and len(cases)==14*CASES and len(excluded)==1 and excluded[0]["va"]==EXCLUDED_MEMBER and not rejected
+    assert len(models)==15 and len(cases)==15*CASES and not excluded and not rejected
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--inputs",required=True,type=pathlib.Path);p.add_argument("--out",required=True,type=pathlib.Path);generate(p.parse_args())

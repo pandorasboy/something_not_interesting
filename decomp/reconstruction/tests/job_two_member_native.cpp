@@ -13,7 +13,7 @@ int main(int argc,char** argv){
     auto read=[&](Bytes& b){for(auto& x:b){unsigned v;if(!(f>>v)||v>255)return false;x=std::uint8_t(v);}return true;};
     while(f>>va){
         Model m{};Bytes want{};
-        if(!(f>>seed>>off1>>off2>>m.dp>>m.jp>>m.hp>>member1>>member2>>m.base)||seed>=32||off1<=off2||off2<0xe0||off1>504||off1%8||off2%8||!seen[va].insert(seed).second)return 3;
+        if(!(f>>seed>>off1>>off2>>m.dp>>m.jp>>m.hp>>member1>>member2>>m.base)||seed>=32||off1!=0xf8||off2!=0xe0||!seen[va].insert(seed).second)return 3;
         for(auto& x:m.a)if(!(f>>x))return 4;
         for(auto& x:m.f)if(!(f>>x))return 4;
         for(auto& x:m.h)if(!(f>>x))return 4;
@@ -22,7 +22,7 @@ int main(int argc,char** argv){
         m.put(0,m.dp);m.call(member1,off1);m.call(member2,off2);m.job();
         if(m.obj!=want||m.ev!=events){std::cerr<<"mismatch "<<va<<" "<<seed<<"\n";return 6;}
     }
-    if(!f.eof()||seen.size()!=14)return 7;
+    if(!f.eof()||seen.size()!=15)return 7;
     for(const auto& item:seen)if(item.second.size()!=32)return 8;
-    std::cout<<"14 distinct roots, 448 native/compiled comparisons passed\n";
+    std::cout<<"15 distinct roots, 480 native/compiled comparisons passed\n";
 }
