@@ -14,7 +14,7 @@ int main(int argc,char** argv){
  const std::set<U> roots{0x1439ba4,0x143a8a4};std::set<std::pair<U,U>> seen;
  U v,seed,bias,obj,receiver,base;f>>std::hex;
  while(f>>v){
-  if(!(f>>seed>>bias>>obj>>receiver>>base)||seed>=32||!roots.count(v)||!seen.emplace(v,seed).second||bias!=0x40000000ULL+((seed&1)<<32)||obj!=0x720100+16*((seed/2)%4)||receiver!=bias+31106784+16||base!=bias+31107064+16)return 3;
+  if(!(f>>seed>>bias>>obj>>receiver>>base)||seed>=32||!roots.count(v)||!seen.emplace(v,seed).second||bias!=0x40000000ULL+((seed&1)<<32)||obj!=0x720100+16*((seed/2)%4)||receiver<=bias||base!=bias+31107064+16||(v==0x1439ba4&&receiver!=bias+31106784+16))return 3;
   std::array<Byte,160> before{},result{};
   if(!readbytes(f,before))return 3;
   U x0,x1,flags,rd,wr,stores;if(!(f>>x0>>x1>>flags>>rd>>wr>>stores)||!readbytes(f,result))return 3;

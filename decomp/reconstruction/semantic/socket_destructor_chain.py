@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Frontier188af non-deleting Socket/StreamSocket destructor chains with exact direct original Close body. Initialized concrete StreamSocket receiver or its zero-offset Socket base subobject only; no live socket, OS close, deletion or arbitrary lifetime claim."""
+"""Frontier188af non-deleting Socket/StreamSocket destructor chains with exact direct original Close body. Initialized zero-offset StreamSocket/Socket base subobject of concrete TcpSocket only; no live socket, OS close, deletion or arbitrary lifetime claim."""
 import argparse,csv,json,pathlib,re,struct,subprocess,traceback
 import refcounted_base_destructors as rb
 from deleting_wrapper_bulk import mc,lift,Uc,UC_ARCH_ARM64,UC_MODE_ARM,UC_HOOK_MEM_READ,UC_HOOK_MEM_WRITE,UC_HOOK_CODE,UC_MEM_WRITE,ac,STACK,SP,STOP,span,digest,words
@@ -79,14 +79,38 @@ def derive(data,current,defined,base,rank):
             assert all(image.defined_function(rb.relocation(image,s["slot_va"]),set(symbols))[0]==v for s in primary)
         # A concrete StreamSocket receiver must be proved; Socket D2 may
         # only be invoked as its zero-offset base, not as an abstract object.
-        if v==STREAM:assert primary
+        # Abstract base tables may have null destructor slots. They are
+        # not treated as concrete objects; require the separately proved
+        # concrete TcpSocket caller and its actual direct D2 base call below.
         page=((v+16)&~4095)+(imm<<12)
         expected=[("stp","x29, x30, [sp, #-0x20]!"),("mov","x29, sp"),("str","x0, [x29, #0x18]"),("ldr","x0, [x29, #0x18]"),("adrp",f"x1, #0x{page:x}"),("ldr",f"x1, [x1, #0x{8*((lw>>10)&4095):x}]"),("add","x1, x1, #0x10"),("str","x1, [x0]"),("ldr","x0, [x29, #0x18]"),("bl",f"#0x{rec['branch_va']:x}"),("mov","w0, #0"),("cmp","w0, wzr"),("b.eq",f"#0x{v+60:x}"),("ldr","x0, [x29, #0x18]"),("bl",f"#0x{dead['branch_va']:x}"),("ldp","x29, x30, [sp], #0x20"),("ret","")]
         assert [(x.mnemonic,x.op_str) for x in dis.disasm(b,v)]==expected
         descs[v]=dict(root=v,name=r["name"],words=words(b),body_sha256=digest(b),got=got,table=table,point=point,relocation=rel,header=header,rtti=ti,primary_slots=primary,binding=rec,dead_delete=dead)
     path=proof.path(descs[STREAM]["rtti"],descs[SOCKET]["rtti"])
     assert path==[descs[STREAM]["rtti"],descs[SOCKET]["rtti"]]
-    return {v:dict(root=v,name=descs[v]["name"],chain=[descs[v]]+([descs[SOCKET]] if v==STREAM else []),receiver_point=descs[STREAM]["point"],path=path,close=dict(va=CLOSE,words=words(cb),body_sha256=digest(cb))) for v in ROOTS}
+    tcp=0x143abbc;name="_ZTVN11ubiservices9TcpSocketE";ti="_ZTI"+name[4:]
+    sz,={n for n,_ in symbols[tcp]};assert sz==140 and tcp in defined and int(current[tcp]["symbol_extent_bytes"])==sz and tcp+sz<=mc.NEXT_START.get(tcp,tcp+sz)
+    aliases=sorted(a for _,a in symbols[tcp]);assert set(aliases)=={"_ZN11ubiservices9TcpSocketD1Ev","_ZN11ubiservices9TcpSocketD2Ev"}
+    raw=image.file_bytes(tcp,sz);assert not image.overlaps_reloc(tcp,sz)
+    asm=list(dis.disasm(raw,tcp));assert 4*len(asm)==sz
+    table=proof.vt[name];assert image.file_bytes(table["va"],8)==bytes(8) and not image.overlaps_reloc(table["va"],8)
+    header=rb.exact_pointer(image,table["va"]+8,{ti:types[ti]});assert header and header["symbol"]==ti
+    point=table["va"]+16;pt=proof.tables["ubiservices::TcpSocket"]
+    assert pt["vtable_symbol"]==name and pt["address_point"]==point and pt["rtti_evidence"]!="null_rtti"
+    primary=[s for s in pt["slots"].values() if s["target_va"]==tcp];assert primary
+    assert all(image.defined_function(rb.relocation(image,s["slot_va"]),set(symbols))[0]==tcp for s in primary)
+    concrete_path=proof.path(ti,descs[SOCKET]["rtti"]);assert concrete_path==[ti,*path] and proof.path(ti,descs[STREAM]["rtti"])==[ti,path[0]]
+    direct=[]
+    for ins in asm:
+        if ins.mnemonic!="bl":continue
+        branch=int(ins.op_str[1:],0);rec=mc.STUBS.get(branch)
+        if rec and rec["kind"]=="defined_plt" and rec["target_va"]==STREAM and rec["symbol"]=="_ZN11ubiservices12StreamSocketD2Ev":
+            assert words(image.file_bytes(branch,16))==rec["words"];direct.append(dict(offset=ins.address-tcp,binding=rec))
+    assert direct
+    # The concrete destructor itself is not executed or credited. The
+    # direct D2 entry is separately tested on its zero-offset base storage.
+    concrete=dict(root=tcp,body_sha256=digest(raw),size=sz,aliases=aliases,table=table,header=header,point=point,primary_slots=primary,direct_base_calls=direct,path=concrete_path)
+    return {v:dict(root=v,name=descs[v]["name"],chain=[descs[v]]+([descs[SOCKET]] if v==STREAM else []),receiver_point=point if v==STREAM else descs[STREAM]["point"],path=path,concrete=concrete,close=dict(va=CLOSE,words=words(cb),body_sha256=digest(cb))) for v in ROOTS}
 def replay(d,seed):
     v=d["root"];bias=0x40000000+((seed&1)<<32);m=seed//2;obj=OBJ+16*(m%4);chain=d["chain"];depth=len(chain)
     before=bytearray((seed*19+j*7)&255 for j in range(160));struct.pack_into("<Q",before,16,bias+d["receiver_point"])
