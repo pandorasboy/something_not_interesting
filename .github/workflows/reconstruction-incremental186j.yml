@@ -1,0 +1,80 @@
+name: Incremental verification of catalog186j cache and clock roots
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/verify_frontier186j.py'
+      - '.github/workflows/reconstruction-incremental186j.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  delta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Download independently pinned artifacts concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16802044176 c4a47a9baa8e1affcc09b0b8af309db3db7a5062274202894d75456f188f3bb6 catalog' \
+            '16749673188 7d938c092bf70f99c0f0eb463a15aeb0189630d142c89e29ec4e1d7ad8d40455 rank' \
+            '16844873454 5396a707e43a1e756ace154386c673c6e6d55b3d2cee5729ed232654ea9e1a91 delta' \
+            '16609809024 817798fc2ee6521984833ebc837ba193e7d2518f607ba5b1f1af87ba1c842249 old' \
+            '16845857188 787e80f101f01f28ff193c31be81603470c64a87eb60fbfa6df20182c6c98025 parent' \
+            '16846614156 489b75ec36458a44f5beff324ffbf487180e126577d07f330e1a9dfea300d427 latest' \
+            '16846173705 6157f4f19c2e314608441d0edae451279250348ba5bd22718b64708ca87b1ffa inspect' \
+            '16847926721 f6964150252d3ca28b1e388ebd12f6b92c8428929ec26b774b9d9c65af89c8dd frontier' \
+            '16849305170 3e8db757e08581dda2e415d68d669f96a2e5f39b6c52744fad8e8f8499deba8c frontieri' \
+            '16849386544 1e2e21e8b979f59a16e4891497bb8672cea4b7a52a629f077b36fcb0edb32877 cacheinspect' \
+            '16849248073 959e705c68912f541f33d44259c562b82674a3facbeabd78eeb76c9d5640b202 lane0' \
+            '16850161694 a9d59f66d5e555e91790c5d648b27405331366d8109a889dd1e60e5383f6e084 lane1' \
+            '16848578768 dc15060382f452c0a3fa08da78b2d43e51f46eddabe0ff32c0b20af85bc82a73 lane2' \
+            '16850166508 c5a6819e169a987e3eb9c983aa0dd688c056545b0f554ec3ee491f03eabb5524 lane3' \
+            '16848538813 5a222552171826dc403dc5ba5a7f5a883c1a3ed6fa1c011cf0617ca5bee8aa95 lane4' \
+            '16849362907 dd46abbb2f31a5aa1ce74d3edd5e5937ed40d6eb0209b81ab0119b942de212d2 lane5' \
+            '16850007256 32734c265d6627c27df788aacae79124e90c70d5430e392f03fa74b502775dd9 lane6' \
+            '16849397972 5c8f236549c3cda35e1e66bf0129d13eebb594cb4158ec41f919a307a14482d7 lane7' \
+            '16849623478 50909ed9ff21f56e738ba70e44b8c51f2d219c164b31484617e4fbcd2bb60f34 lane8' \
+            '16849467757 95d4bb752157c1d0d0cb8b340b870cf198275ad754325aae22d1b26968a8adce lane9' \
+            '16850131222 776e5e44be7842b9ca36757ebec82dd9d604312ea4bc53b31d8c9889bdbbb2ee lane10' \
+            '16850097081 7d90a69fbbc1984f598bfa6d919f31bd529e395af6922d69ec846c54da24855a lane11' \
+            '16849083493 18be944ba47446ead4f1bcab11caa1b71a6c0ea663d85602e8e260383d782a2b lane12' \
+            '16849673360 b1c22d713014baa134379e844d94bf2e1f2640d58093c2bda23085cea1cb7099 lane13' \
+            '16849402979 0c37ed56f79fdfe2c6b0a9a64dd88b8b7c1feca4432395f4c5001084e1919df2 lane14' \
+            '16848633603 930328994d734e0e64546f9473921810ab64ca696af732338e6d4440694a32f6 lane15' \
+            '16849087640 e77c881a12b75f6023ef2c4dbdfbee06c5ea6c39439e917439c33f1461507498 lane16' \
+            '16849198400 cf956a7194d8efb51ffa2e06b344ac0606d8579b0ab009a7edf361fb63c24410 lane17'
+      - name: Re-derive native closures and compare independent compiled models in parallel
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/verify_frontier186j.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/verified" --workers 4 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: gt403-verified-incremental186j
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: error
+          retention-days: 30
