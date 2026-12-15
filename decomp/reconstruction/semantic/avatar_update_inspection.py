@@ -15,6 +15,8 @@ def main():
     image,text,symbols=rb.sd.setup(data);proof=rb.Proof(image,text,symbols,rank,current)
     dis=Cs(CS_ARCH_ARM64,CS_MODE_ARM);dis.detail=True
     roots=[BASE]+[r["va"] for r in proof.groups[GROUP]["members"]];assert len(roots)==13
+    extras=[v for v,r in current.items() if r['name'].endswith('::GetCharacterOffsetSpecified(AvatarRenderData*) const') and v!=0xfd04f4]
+    roots+=extras
     out=[]
     for v in roots:
         owner=current[v]["name"].rsplit("::",1)[0];t=proof.tables.get(owner)
@@ -23,7 +25,7 @@ def main():
         point=t["address_point"];rt="_ZTI"+t["vtable_symbol"][4:]
         path=proof.path(rt,"_ZTI18AvatarRenderObject")
         slots=[]
-        for off in (0x140,0x178):
+        for off in (0x108,0x140,0x178,0x180):
             s=point+off;rel=rb.relocation(image,s)
             target,kind=image.defined_function(rel,set(symbols))
             row=dict(offset=off,slot=s,target=target,relocation_kind=kind)
