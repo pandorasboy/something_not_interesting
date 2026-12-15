@@ -52,6 +52,7 @@ def derive(i):
         if v==CAST:assert rec["body_sha256"]==ms.CAST_SHA
         assert v in ROOTS or v in base
         bodies[v]=rec;decoded[v]=ii
+    assert all(int(w,16)&0xffffffe0!=0xd53bd040 for t in (CAST,SI) for w in bodies[t]["words"])
     expected={RAD:[CLOTHING,CLOTHING,SURFING,SLEEP],NEW:[STAR,TRANS,TREE,CAST,RAPTOR],SPRING:[STAR,TREE,CAST,SPRINGLOG],RAPTOR:[BED,RIDING,SURFING,CLOTHING],SPRINGLOG:[BED,RIDING,SURFING,CLOTHING],STAR:[CLOTH]*5,CLOTHING:[CLOTH],SLEEP:[BED],TRANS:[],TREE:[],CAST:[],BED:[]}
     for v,targets in expected.items():
         es=[]
@@ -324,7 +325,7 @@ def fixture(v,seed,d):
     u,trace,fpsr,reads,writes,imm,tls,slot_reads=mc.execute(v,rawbody(d["bodies"][v]),seed,args,regions,rd,rd,wr,wr,extra,closure,slots,qargs={})
     assert reads==sorted(rd) and writes==sorted(wr) and not fpsr
     assert [tuple(x) for x in imm]==sorted(imm_expected.items())
-    assert tls==(list(range(0x28,0x30)) if any(t in events for t in (CACHEGET,CAR,HORSE,CAST)) else [])
+    assert tls==(list(range(0x28,0x30)) if any(t in events for t in (CACHEGET,CAR,HORSE)) else [])
     assert all(bytes(u.mem_read(p,len(b)))==(want if p==OUT else b) for p,b in regions.items())
     actual=struct.unpack("<2I",u.mem_read(OUT,8));assert actual==struct.unpack("<2I",want),(hex(v),seed,actual,want)
     assert [pc for pc in trace if pc in d["bodies"]]==events,(hex(v),seed,events,[pc for pc in trace if pc in d["bodies"]])
