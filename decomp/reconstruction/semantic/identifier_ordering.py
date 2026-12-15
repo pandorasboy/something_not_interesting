@@ -180,13 +180,13 @@ def fixture(image,bodies,raws,stubs,v,seed,lane):
     for reg,val in zip(regs,initial):u.reg_write(reg,val)
     u.reg_write(ac.UC_ARM64_REG_SP,sp);u.reg_write(ac.UC_ARM64_REG_NZCV,(seed&1)*0xf0000000)
     for j in range(32):u.reg_write(getattr(ac,f"UC_ARM64_REG_Q{j}"),(j+1)*0x100000001+seed)
-    reads=set();sr=set();stack=set();trace=[];events=[]
+    reads=set();slot_reads=set();stack=set();trace=[];events=[]
     def access(uc,typ,at,n,value,_):
         p=span(at,n)
         if sp-4096<=at<at+n<=sp:
             if typ==UC_MEM_WRITE:stack.update(p)
             else:assert p<=stack,("uninitialized stack",at,n)
-        elif typ!=UC_MEM_WRITE and p<=slotbytes:sr.update(p)
+        elif typ!=UC_MEM_WRITE and p<=slotbytes:slot_reads.update(p)
         else:
             assert typ!=UC_MEM_WRITE and p<=expected,("unexpected data access",hex(uc.reg_read(ac.UC_ARM64_REG_PC)-bias),hex(at),n,typ)
             reads.update(p)
@@ -226,12 +226,12 @@ def fixture(image,bodies,raws,stubs,v,seed,lane):
         else:assert nxt==pc+4
     assert not links
     visited_slots={bias+rec["slot_va"]+j for t,rec in bindings.items() if t in trace for j in range(8)}
-    assert sr==visited_slots
+    assert slot_reads==visited_slots
     for at,p in slots.items():assert bytes(u.mem_read(bias+at,8))==struct.pack("<Q",bias+p)
     for at,s in regions.items():
         assert bytes(u.mem_read(at-16,len(s)+32))==bytes([0xa5])*16+s+bytes([0x5a])*16
     vals=[v,seed,op,len(a),*a,len(b),*b,result]
-    return vals,dict(seed=seed,inputs=vals[:-1],result=[result],trace=trace,reads=sorted(reads),slot_reads=sorted(x-bias for x in sr),events=events)
+    return vals,dict(seed=seed,inputs=vals[:-1],result=[result],trace=trace,reads=sorted(reads),slot_reads=sorted(x-bias for x in slot_reads),events=events)
 def metadata(v,lane):
     model="IdentifierOrderingModel::Compare"
     objects=["initialized_disjoint_string_snapshots","original_comparison_and_exact_wrapper_closure","bounded_readonly_cow_representation"]
