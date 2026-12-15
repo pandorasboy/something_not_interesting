@@ -1,11 +1,18 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-15 UTC (catalog188 full audit successful; 301 additional verified incremental roots, union 31,156/48,120; catalog189 preflight started). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-15 UTC (catalog188 full audit successful; 301 additional verified incremental roots, union 31,156/48,120; catalog189 preflight successful). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
 
 
+
+## Catalog189 preflight complete — full historical integration next (2026-12-15 UTC)
+
+**Verified union unchanged 31,156/48,120 (64.75%), 16,964 remaining; consolidation counter 301/300, 9,632 incremental comparisons.** Catalog188 (artifact 16885785508, 30,855 modeled defined starts) remains the last complete whole-catalog audit; no counter reset until catalog189 completes and is independently validated.
+
+- [Preflight run 49615530963](https://github.com/pandorasboy/something_not_interesting/actions/runs/49615530963), job 152796325733, source commit d57482232dc1536bbdb9754ae3b73ed411f4eb2e, all steps successful. 70 distinct individually SHA-256-pinned source and cumulative ledger archives; 31 isolated successful stages 188g–188ao, exact historical workflow blobs, freshly executed authorized ELF and independently recompiled C++, byte-identical cumulative ledgers and stable summaries. Replay elapsed 88.96 seconds, 301 roots/9,632 comparisons, zero lost/duplicate, historical exclusions preserved. Preflight artifact **16915782182**, ZIP **17cf9b5f13dbbb63d473417e8ab526ffc9a2d9be9112de18afce5c9309b50cd4**, consolidation-preflight.json **44fec4a151aab8f70952abca30fdcc3c92dc83e029a7c0ba031c00b5163432c1**, source-manifest.json **a978ff6bbfdf5c33d5ccdc3dc27d61426f24ca80a27cf3f2809f302b16e3f041**, verified-delta.tsv **830939425b6b479e8b9716f07b748dcdb065a2c4e516062ec056af65c371fcca**. Local downloaded ZIP SHA/CRC and all member digests checked, TSV byte-identical to final Frontier188ao ledger artifact 16914859279; independently recomputed stage totals and manifest identity. No preflight failure.
+- **Next action:** implement catalog/verify_post188_consolidated.py with pinned preflight and exact parent transition 8eb55d8c74f39cfe000d519967ea8437732776a0693cbe1fdd4bbcd82440c429; append to existing copy-construction consolidation verifier chain after unchanged 3,902-root/90,128-case historical chain (new 4,203/99,760). Conditional incremental frontier aggregate expected 1,512/46,736. Add post188 downloads/preflight validation and final catalog189 check to .github/workflows/reconstruction-catalog.yml, using atomic multi-file commit to avoid partial integration trigger. Re-execute every historical stage and the 31 new stages; verify parent catalog188 rows, every prior transition/manifest/replay preserved and separate revalidation records, exact 301 promoted rows and 57,271 unchanged, 48,120 defined and 31,156 modeled. After full audit success, independently download final ZIP and verify exact delta, inventory, exclusions, transitions, summary; only then reset counter. No full catalog189 workflow started; no credit from consolidation itself. Refer to Frontier188ao below for latest native evidence and pending pet dispatch.
 
 ## Frontier188ao — standard container release and catalog189 preflight (2026-12-15 UTC)
 
