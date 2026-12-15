@@ -146,7 +146,7 @@ def derive(i):
         ds[rng]=dict(calls=[]);dead[rng]=[28,40]
         b,ii,row=inspected(base_d);assert base_d in base and len(b) in (68,88,96)
         e,=row["edges"];br=binding(row,b,e["offset"]);assert br["target_va"]==dealloc
-        assert row["asm"][5][1].endswith("[x0]") and row["asm"][7]==["ldr","x0, [x0, #0x10]"]
+        assert row["asm"][4][1].endswith("[x0]") and row["asm"][6]==["ldr","x0, [x0, #0x10]"]
         ds[base_d]=dict(calls=[dict(offset=0,binding=br)]);dead[base_d]=[]
         b,ii,row=inspected(dealloc);assert dealloc in base and len(b)==56 and row["asm"][5:8]==[["ldr","x0, [x29, #0x20]"],["cmp","x0, xzr"],["b.eq","#"+hex(dealloc+48)]]
         binding(row,b,44);ds[dealloc]=dict(calls=[]);dead[dealloc]=[44]
