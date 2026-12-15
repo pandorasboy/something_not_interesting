@@ -163,13 +163,14 @@ def derive(i):
         eb,ei,rr=inspected(erase)
         if erase==ERASE:
             assert len(eb)==200 and rr["asm"][4:7]==[["mov","x20, x1"],["mov","x19, x0"],["cbz","x20, #0xae22a4"]] and rr["asm"][43:47]==[["ldp","x29, x30, [sp, #0x20]"],["ldp","x20, x19, [sp, #0x10]"],["ldp","x22, x21, [sp], #0x30"],["ret",""]]
-            assert [e["offset"] for e in rr["edges"]]==[36,160]
+            assert [e["offset"] for e in rr["edges"]]==[36,160,188,192,196] and all(e["binding"] is None and e["target"]==0x9dc7bc for e in rr["edges"][2:])
             skips=[36,160,100,152,188,192,196]
         else:
             assert erase in base and len(eb)==92 and ei[4].mnemonic=="b" and ei[4].operands[0].imm==erase+72
             assert rr["asm"][18:20]==[["ldr","x0, [x29, #0x10]"],["cmp","x0, xzr"]] and ei[20].mnemonic=="b.ne" and ei[20].operands[0].imm==erase+20
             skips=[24,36,44,60];assert [e["offset"] for e in rr["edges"]]==skips
-        for e in rr["edges"]:binding(rr,eb,e["offset"])
+        for e in rr["edges"]:
+            if e["binding"]:binding(rr,eb,e["offset"])
         ds[tree]=dict(calls=[dict(offset=0,binding=ge),dict(offset=0,binding=er)])
         ds[getter]=dict(calls=[],empty_root=16);ds[erase]=dict(calls=[])
         dead[tree]=dead[getter]=[];dead[erase]=skips
