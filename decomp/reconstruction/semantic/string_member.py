@@ -73,7 +73,7 @@ def derive(i):
         calls=[]
         for off,target,offset in plan:
             assert es[off]["target_va"]==target and es[off]["symbol"].endswith(("D1Ev","D2Ev"))
-            if offset:assert ins[off//4-1].mnemonic=="add" and ins[off//4-1].op_str==f"x0, x0, #0x{offset:x}"
+            if offset:assert ins[off//4-1].mnemonic=="add" and ins[off//4-1].op_str.split(", ")[:2]==["x0","x0"] and ins[off//4-1].operands[2].imm==offset
             else:assert ins[off//4-1].mnemonic=="ldr" and ins[off//4-1].op_str=="x0, [x29, #0x28]"
             calls.append(dict(offset=offset,binding=es[off]))
         end=plan[-1][0]+4;assert ins[end//4].mnemonic=="b" and ins[end//4].operands[0].imm==v+len(b)-12
