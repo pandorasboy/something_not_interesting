@@ -24,7 +24,7 @@ static V model(const V& in){
     const W freq=1000000000/res, now=static_cast<W>((double(sec*1000000000+ns)*1e9)/double(freq));
     auto event=[&](W a,W b,W c,W d){ev.insert(ev.end(),{a,b,c,d});};
     auto clocks=[&](){event(6,1,sec,ns);event(7,1,0,res);};
-    auto invalid=[&](W j){W p=entries.at((j*stride+ao+8)/8);check(p>=ctrl&&p+128<=ctrl+controls.size()*8);return entries.at((j*stride+ao+32)/8)>=now&&(get32(controls,p-ctrl+24)==3||get32(controls,p-ctrl+24)==4);};
+    auto invalid=[&](W j){W p=entries.at((j*stride+ao+8)/8);check(p>=ctrl&&p+128<=ctrl+controls.size()*8);return entries.at((j*stride+ao+32)/8)<now||get32(controls,p-ctrl+24)==3||get32(controls,p-ctrl+24)==4;};
     auto release=[&](W j,W off){W& p=entries.at((j*stride+off)/8);if(p){check(p>=ctrl&&p+128<=ctrl+controls.size()*8);W c=get32(controls,p-ctrl+8);check(c>1);put32(controls,p-ctrl+8,c-1);}p=0;};
     W ret=0;
     if(kind==0){hdr[1]=hdr[2]=hdr[3]=0;hdr[10]=desc;put32(hdr,36,opaque);event(1,0,0,0);event(2,1,0,0);event(3,obj+36,opaque,0);}

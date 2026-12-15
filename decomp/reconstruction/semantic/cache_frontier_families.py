@@ -162,8 +162,8 @@ def replay(d,root,kind,seed):
         # Invalid entries must be a suffix; all predicate comparison paths
         # appear across seeds. Nonzero references survive every decrement.
         invalid=j>=cut if kind==1 else bool(mode&1)
-        state=(3,4)[j%2] if invalid else (0,1,2,5)[(mode+j)%4]
-        epoch=now+(j%3) if invalid else now-1 if (mode+j)%2 and now else now
+        state=(3,4)[j%2] if invalid and (mode+j)%2 else (0,1,2,5)[(mode+j)%4]
+        epoch=now-1 if invalid and (mode+j)%2==0 else now+(j%3)
         if kind==2:
             state=(0,1,2,3,4,5,3,4)[mode%8]
             epoch=now+1 if mode%3==0 else now if mode%3==1 else now-1
@@ -344,7 +344,7 @@ def replay(d,root,kind,seed):
     assert trace.count(root)==1
     assert all(bytes(u.mem_read(p,len(b)))==want[p] and bytes(u.mem_read(p-16,16))==bytes([0xa5])*16 and bytes(u.mem_read(p+len(b),16))==bytes([0x5a])*16 for p,b in regions.items())
     assert all(bytes(u.mem_read(bias+a,8))==pack([bias+t]) for a,t in alls.items())
-    ret=(int(epochs[0]>=now and states[0] in (3,4)) if kind==2 else now if kind==4 else freq if kind==5 else 0)
+    ret=(int(epochs[0]<now or states[0] in (3,4)) if kind==2 else now if kind==4 else freq if kind==5 else 0)
     actual=u.reg_read(regs[1 if kind==4 else 0]) if kind>=2 and kind!=3 else 0
     assert actual==ret,(actual,ret)
     inp=[root,seed,kind,stride,ao,count,action,sec,ns,res,OBJ,ENT,CTRL,desc,opaque,basepoint,*unpack(regions[OBJ]),*unpack(regions[ENT]),*unpack(regions[CTRL])]
