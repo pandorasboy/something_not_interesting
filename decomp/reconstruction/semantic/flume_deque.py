@@ -120,7 +120,7 @@ def derive(i):
     def targets(v):return [e["binding"]["target_va"] for e in bodies[v]["edges"]]
     assert targets(WRAPPER)==[0x151ad30,0x151ad30,AUX]
     assert targets(AUX)==[0x160f400,0x15675e4,RANGE,0x15675e4,RANGE,0x15675e4,RANGE,0x15675e4,RANGE]
-    assert targets(RANGE)==[0x164181c,TRAIT] or (len(targets(RANGE))==2 and targets(RANGE)[1]==TRAIT and "::__addressof(" in bodies[targets(RANGE)[0]]["name"])
+    assert targets(RANGE)==[0x1641818,TRAIT] and "std::__addressof<ubiservices::FlumeLog>" in bodies[0x1641818]["name"]
     assert bodies[RANGE]["size"]==80 and targets(TRAIT)==[DESTROY] and targets(DESTROY)==[at.FLUME]
     assert targets(at.FLUME)==[mo.STRING,at.WRITER,at.WRITER,0x17dde6c]
     assert set(vptrs)<=set(bodies)
