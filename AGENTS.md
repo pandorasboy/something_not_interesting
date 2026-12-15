@@ -2,6 +2,14 @@
 
 These instructions apply to this repository on `decomp-4.03`. They are shared by Codex, ChatGPT web and any other coding environment. They do not depend on a previous conversation.
 
+## New-chat resume prompt
+
+Copy this into any new GitHub-connected chat; no prior chat history is required:
+
+> Continue the Growtopia 4.03 reconstruction in GitHub repository `pandorasboy/something_not_interesting`, branch `decomp-4.03`. Read `AGENTS.md`, `decomp/CURRENT_CHECKPOINT.md` and `decomp/RECOVERY_HANDOFF.md`. Verify the remote state, continue implementation and testing autonomously, and commit updated checkpoint and handoff files before finishing.
+
+The repository is the durable source of truth. The top section of CURRENT_CHECKPOINT.md and the most recent section of RECOVERY_HANDOFF.md contain the active pins and next candidates. Do not rely on cached conversation counts; verify HEAD, runs and artifacts first.
+
 ## Resume in this order
 
 1. Verify the actual remote branch HEAD, local checkout/working tree (if applicable), latest commits, and recent Actions results. The active branch is `decomp-4.03`; do not change the default branch or the separate QoL build.
