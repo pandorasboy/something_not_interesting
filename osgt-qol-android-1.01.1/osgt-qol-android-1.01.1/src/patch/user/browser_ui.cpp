@@ -1,10 +1,9 @@
 #include "browser_ui.hpp"
 #include "build_target.hpp"
+#include "build_brick_art.hpp"
 #ifdef __ANDROID__
 #include "game/music_preview_android.hpp"
 #include "game/tile_layout_android.hpp"
-#include "browser_build_art.hpp"
-#include "build_brick_art.hpp"
 #endif
 #include "browser_touch_layout.hpp"
 #include "browser_device_ppi.hpp"
@@ -40,6 +39,7 @@ DEFINE_GAME_FUNCTION(EntitySetScaleBySize, void, Entity*, const CL_Vec2f&, bool,
 #ifdef __ANDROID__
 DEFINE_GAME_FUNCTION(TileArtLoad, bool, SurfaceAnim*, uint8_t*, int);
 DEFINE_GAME_FUNCTION(TileArtDestroy, void, SurfaceAnim*);
+DEFINE_GAME_FUNCTION(TileArtSetSmoothing, void, SurfaceAnim*, bool);
 #endif
 
 
@@ -63,6 +63,8 @@ const char* kX[] = {"ctrlOffXL", "ctrlOffXR", "ctrlOffXJ", "ctrlOffXP"};
 const char* kY[] = {"ctrlOffYL", "ctrlOffYR", "ctrlOffYJ", "ctrlOffYP"};
 
 struct Native {
+    void* (*fileManager)();
+    uint8_t* (*readAsset)(void*,std::string,int*,bool,bool);
     void (*setVariant)(Variant*, const Variant&);
     void (*setPos)(Entity*, const CL_Vec2f&);
     void (*setSize)(Entity*, const CL_Vec2f&);
@@ -624,6 +626,20 @@ Box extraBox(const Box& base,float x,float y,float factor,float W,float H) {
 std::set<EntityComponent*>& buildArtRenderers=*new std::set<EntityComponent*>;
 
 #ifdef __ANDROID__
+const BuildPalette& buildArtPalette() {
+    // Read through the game's file manager so packed stock textures are
+    // unpacked the same way as they are for the existing touch controls.
+    static const BuildPalette palette=[] {
+        if (!n.fileManager || !n.readAsset) return BuildPalette{};
+        void* files=n.fileManager();
+        if (!files) return BuildPalette{};
+        int size=0;
+        std::unique_ptr<uint8_t[]> art(n.readAsset(files,kControlArt[kJump],&size,true,true));
+        return stockBuildPalette(art.get(),size>0 ? static_cast<size_t>(size) : 0);
+    }();
+    return palette;
+}
+
 SurfaceAnim* buildArtSurface() {
     // Use the same native RTTEX loader as the tile preview. A memory-backed
     // surface needs to be recreated if Android drops its graphics resources.
@@ -636,7 +652,9 @@ SurfaceAnim* buildArtSurface() {
     if (now<retryAfter) return nullptr;
     if (surface) real::TileArtDestroy(surface);
     surface=new(storage) SurfaceAnim;
-    if (!real::TileArtLoad(surface,kBuildControlArt,sizeof(kBuildControlArt)) || surface->m_texture==0xffff ||
+    surface->m_texType=Surface::TYPE_GUI;
+    static auto texture=makeBuildTexture(buildArtPalette());
+    if (!real::TileArtLoad(surface,texture.data(),static_cast<int>(texture.size())) || surface->m_texture==0xffff ||
         surface->GetWidth()<=0 || surface->GetHeight()<=0) {
         real::TileArtDestroy(surface);
         surface=nullptr;
@@ -644,6 +662,7 @@ SurfaceAnim* buildArtSurface() {
         return nullptr;
     }
     surface->SetupAnim(1,1);
+    if (real::TileArtSetSmoothing) real::TileArtSetSmoothing(surface,true);
     return surface;
 }
 #endif
@@ -948,7 +967,7 @@ void beginControlDraw(VariantList*) {
         const int kind=control.layout.kind;
         set(control.entity,"visible",Variant(uint32_t(!menu && runtimeControlShown(buttons,kind))));
         if (kind==kBuild) {
-            set(control.entity,"alpha",Variant(control.finger>=0 ? 1.f : buildIdleOpacity));
+            set(control.entity,"alpha",Variant(buildOpacity(buildIdleOpacity,control.finger>=0)));
         } else {
             const Variant* alpha=buttons[kind]->GetVar("alpha");
             set(control.entity,"alpha",Variant(alpha->GetType()==Variant::TYPE_FLOAT ? alpha->GetFloat() : 1.f));
@@ -966,22 +985,23 @@ void drawBuildFallback(const Box& box,float opacity) {
         const auto alpha=static_cast<uint32_t>((color&0xff)*opacity);
         real::DrawFilledRect(rect,(color&0xffffff00u)|alpha,0.f,&zero);
     };
-    constexpr int bands=24;
+    const auto& palette=buildArtPalette();
+    constexpr int bands=96;
     for (int i=0;i<bands;++i) {
         const float y=(i+.5f)/bands-.5f;
         const float outer=std::sqrt(.25f-y*y)*.92f;
         const float inner=y*y<.217f ? std::sqrt(.217f-y*y)*.92f : 0.f;
         const float t=.04f+.92f*i/bands,b=.04f+.92f*(i+1)/bands;
-        draw(.5f-outer,t,.5f-inner,b,kBuildArtInk);
-        if (inner>0) draw(.5f-inner,t,.5f+inner,b,kBuildArtFill);
-        draw(.5f+inner,t,.5f+outer,b,kBuildArtInk);
+        draw(.5f-outer,t,.5f-inner,b,palette.ink);
+        if (inner>0) draw(.5f-inner,t,.5f+inner,b,palette.fill);
+        draw(.5f+inner,t,.5f+outer,b,palette.ink);
     }
     auto brickRect=[&](int l,int t,int r,int b,uint32_t color) {
         const float edge=kBuildArtEdge;
         draw(l/edge,t/edge,r/edge,b/edge,color);
     };
     for (const BrickBounds& brick:kBuildBricks)
-        brickRect(brick.left,brick.top,brick.right,brick.bottom,kBuildArtInk);
+        brickRect(brick.left,brick.top,brick.right,brick.bottom,palette.ink);
 }
 #endif
 
@@ -3950,6 +3970,8 @@ public:
         auto& game=game::GameHarness::get();
 #define LOAD(field, symbol) n.field = reinterpret_cast<decltype(n.field)>(resolve(symbol))
         LOAD(setVariant,"_ZN7Variant3SetERKS_");
+        LOAD(fileManager,"_Z14GetFileManagerv");
+        LOAD(readAsset,"_ZN11FileManager3GetESsPibb");
         LOAD(setPos,"_Z14SetPos2DEntityP6EntityRK7CL_Vec2IfE");
         LOAD(setSize,"_Z15SetSize2DEntityP6EntityRK7CL_Vec2IfE");
         LOAD(setScale,"_Z16SetScale2DEntityP6EntityRK7CL_Vec2IfE");

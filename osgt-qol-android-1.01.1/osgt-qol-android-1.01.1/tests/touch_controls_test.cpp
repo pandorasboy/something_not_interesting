@@ -1,4 +1,5 @@
 #include "patch/user/build_target.hpp"
+#include "patch/user/build_brick_art.hpp"
 #include "ui/touch_layout.hpp"
 #include <cassert>
 #include <limits>
@@ -35,6 +36,23 @@ int main() {
     assert(editor.selected_count()==6);
     editor.reset();
     assert(editor.count()==4 && editor.selected_count()==4 && editor.boxes()==stock);
+
+    using namespace browser_ui;
+    assert(buildOpacity(.45f,false)==.45f);
+    assert(buildOpacity(.45f,true)>.45f);
+    assert(buildOpacity(1.f,true)<=.78f && buildOpacity(1.f,false)<buildOpacity(1.f,true));
+
+    // The texture has real alpha coverage at its edge, including when enlarged.
+    const BuildPalette stockColors{0x9ec8eaffu,0x405e8cffu};
+    const auto art=makeBuildTexture(stockColors);
+    assert(textureWord(art.data()+8)==256 && textureWord(art.data()+12)==256);
+    bool sawSoftEdge=false;
+    for (size_t i=kTextureHeaderSize+3;i<art.size();i+=4)
+        sawSoftEdge|=art[i]>0 && art[i]<255;
+    assert(sawSoftEdge);
+    const auto sampled=stockBuildPalette(art.data(),art.size());
+    assert(sampled.fill==stockColors.fill && sampled.ink==stockColors.ink);
+    assert(stockBuildPalette(art.data(),art.size()-1).fill==BuildPalette{}.fill);
 
     browser_ui::BuildTile tile{};
     browser_ui::BuildTileGate heldBuild;
