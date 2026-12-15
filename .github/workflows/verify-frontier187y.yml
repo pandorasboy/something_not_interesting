@@ -42,12 +42,12 @@ jobs:
             '16870452523 76cac15197d664ebe999ab489744b96cab19a136bcaa9b3eba1b514d55c3b4f4 latest' \
             '16871445324 8c332d7c01b4d8960cf4f6866b69be5182bb451840147da309dd18495b0400f2 inspection' \
             '16870464615 1154c55528dc22a24157f8d117b28ac3d4293901f30f460b394f3cc9e96c2cdb forwarding_copy'
-      - name: Replay original bodies and compare independent C++
+      - name: Independent replay, C++ recompile and cumulative ledger audit
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
-          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/forwarding_copy.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/verified"
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/verify_frontier187y.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/verified"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
