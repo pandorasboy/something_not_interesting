@@ -34,6 +34,18 @@ int main() {
     assert(editor.count()==4 && editor.selected_count()==4 && editor.boxes()==stock);
 
     browser_ui::BuildTile tile{};
+    browser_ui::BuildTileGate heldBuild;
+    assert(heldBuild.enter({4,4}));
+    for (int frame=0;frame<60;++frame) assert(!heldBuild.enter({4,4}));
+    assert(heldBuild.enter({5,4}));
+    assert(!heldBuild.enter({5,4}));
+    assert(heldBuild.enter({4,4}));
+    assert(!heldBuild.enter({4,4}));
+    assert(heldBuild.enter({4,3}));
+    assert(!heldBuild.enter({4,3}));
+    heldBuild.reset();
+    assert(heldBuild.enter({4,3}));
+    assert(!heldBuild.enter({4,3}));
     for (int offset=-2;offset<=2;++offset) {
         assert(browser_ui::buildTarget(135,130,20,30,offset,10,10,tile));
         assert(tile.x==4+offset && tile.y==4);

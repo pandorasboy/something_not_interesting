@@ -3,6 +3,7 @@
 #ifdef __ANDROID__
 #include "game/music_preview_android.hpp"
 #include "game/tile_layout_android.hpp"
+#include "browser_build_art.hpp"
 #endif
 #include "browser_touch_layout.hpp"
 #include "browser_device_ppi.hpp"
@@ -16,7 +17,7 @@
 #include "game/struct/renderutils.hpp"
 #include "game/struct/components/gamelogic.hpp"
 #include "game/struct/netavatar/netavatar.hpp"
-#include "browser_build_art.hpp"
+#include "game/struct/graphics/surface.hpp"
 #include "patch/patch.hpp"
 #include <array>
 #include <chrono>
@@ -35,6 +36,10 @@ DEFINE_GAME_FUNCTION(CreateTextButtonEntity, Entity*, Entity*, const std::string
                      const std::string&, bool, int, const std::string&, bool, const std::string&, bool, bool);
 DEFINE_GAME_FUNCTION(AddBMPRectAroundEntity, void, Entity*, uint32_t, uint32_t, float, bool, float, uint32_t, bool);
 DEFINE_GAME_FUNCTION(EntitySetScaleBySize, void, Entity*, const CL_Vec2f&, bool, bool);
+#ifdef __ANDROID__
+DEFINE_GAME_FUNCTION(TileArtLoad, bool, SurfaceAnim*, uint8_t*, int);
+DEFINE_GAME_FUNCTION(TileArtDestroy, void, SurfaceAnim*);
+#endif
 
 
 namespace browser_ui {
@@ -615,19 +620,32 @@ Box extraBox(const Box& base,float x,float y,float factor,float W,float H) {
     return {l,t,l+w,t+h};
 }
 
-void* buildArtSurface() {
-    static void* surface=nullptr;
-    if (surface) return surface;
-    const std::string base=real::GetSavePath();
-    if (base.empty()) return nullptr;
-    const std::string path=base+"qol-build-control.png";
-    std::FILE* file=std::fopen(path.c_str(),"wb");
-    if (!file) return nullptr;
-    const bool written=std::fwrite(kBuildControlArt,1,sizeof(kBuildControlArt),file)==sizeof(kBuildControlArt);
-    if (std::fclose(file)!=0 || !written) return nullptr;
-    surface=n.surface(n.resources(),path,false);
+std::set<EntityComponent*>& buildArtRenderers=*new std::set<EntityComponent*>;
+
+#ifdef __ANDROID__
+SurfaceAnim* buildArtSurface() {
+    // Use the same native RTTEX loader as the tile preview. A memory-backed
+    // surface needs to be recreated if Android drops its graphics resources.
+    if (!real::TileArtLoad || !real::TileArtDestroy) return nullptr;
+    alignas(SurfaceAnim) static unsigned char storage[sizeof(SurfaceAnim)];
+    static SurfaceAnim* surface=nullptr;
+    static auto retryAfter=std::chrono::steady_clock::time_point::min();
+    if (surface && surface->m_texture!=0xffff) return surface;
+    const auto now=std::chrono::steady_clock::now();
+    if (now<retryAfter) return nullptr;
+    if (surface) real::TileArtDestroy(surface);
+    surface=new(storage) SurfaceAnim;
+    if (!real::TileArtLoad(surface,kBuildControlArt,sizeof(kBuildControlArt)) || surface->m_texture==0xffff ||
+        surface->GetWidth()<=0 || surface->GetHeight()<=0) {
+        real::TileArtDestroy(surface);
+        surface=nullptr;
+        retryAfter=now+std::chrono::seconds(1);
+        return nullptr;
+    }
+    surface->SetupAnim(1,1);
     return surface;
 }
+#endif
 
 Entity* createControlArt(Entity* parent,const std::string& name,int kind,Entity* stock) {
     const char* fallback=kControlArt[kind==kBuild?kPunch:kind];
@@ -639,17 +657,17 @@ Entity* createControlArt(Entity* parent,const std::string& name,int kind,Entity*
             if (!custom.empty()) art=custom;
         }
     }
-    void* buildSurface=kind==kBuild ? buildArtSurface() : nullptr;
-    if (kind==kBuild && !buildSurface)
-        return real::CreateTextLabelEntity(parent,name,0,0,"Build");
     Entity* entity=real::CreateOverlayEntity(parent,name,art,0,0);
-    if (entity && buildSurface) {
+    if (entity && kind==kBuild) {
         auto* render=n.component(entity,"OverlayRender",false);
         if (!render) {
             n.remove(parent,entity,true);
             return nullptr;
         }
-        n.setSurface(render,buildSurface,false);
+        // Keep the native overlay's geometry and render order. Its draw hook
+        // substitutes the brick artwork for the stock punch texture.
+        buildArtRenderers.insert(render);
+        entity->sig_onRemoved.connect([render](Entity*) { buildArtRenderers.erase(render); });
     }
     return entity;
 }
@@ -660,6 +678,8 @@ struct RuntimeControl {
     Geometry geometry;
     Box bounds{};
     int finger=-1;
+    const World* buildWorld=nullptr;
+    BuildTileGate buildTiles;
 };
 void placeRuntimeControl(const RuntimeControl& control) {
     Box b=control.bounds;
@@ -911,10 +931,70 @@ void beginControlDraw(VariantList*) {
         collect(control.entity,i+buttons.size());
     }
 }
+#ifdef __ANDROID__
+void drawBuildFallback(const Box& box,float opacity) {
+    // The usual path draws a single texture. Keep a drawn icon available
+    // while Android is recovering its rendering resources.
+    CL_Vec2f zero(0.f,0.f);
+    auto draw=[&](float l,float t,float r,float b,uint32_t color) {
+        const Rectf rect(box.l+l*box.w(),box.t+t*box.h(),box.l+r*box.w(),box.t+b*box.h());
+        const auto alpha=static_cast<uint32_t>((color&0xff)*opacity);
+        real::DrawFilledRect(rect,(color&0xffffff00u)|alpha,0.f,&zero);
+    };
+    constexpr int bands=24;
+    for (int i=0;i<bands;++i) {
+        const float y=(i+.5f)/bands-.5f;
+        const float outer=std::sqrt(.25f-y*y)*.92f;
+        const float inner=y*y<.208f ? std::sqrt(.208f-y*y)*.92f : 0.f;
+        const float t=.03f+.92f*i/bands,b=.03f+.92f*(i+1)/bands;
+        draw(.5f-outer,t,.5f-inner,b,0x225871ffu);
+        if (inner>0) draw(.5f-inner,t,.5f+inner,b,y<.16f ? 0xb2e3f1ffu : 0x8bd2eaffu);
+        draw(.5f+inner,t,.5f+outer,b,0x225871ffu);
+    }
+    for (int row=0;row<4;++row) {
+        const float y=.29f+row*.118f;
+        if (row%2==0) {
+            draw(.27f,y,.48f,y+.088f,0x155777ffu);
+            draw(.52f,y,.73f,y+.088f,0x155777ffu);
+        } else {
+            draw(.21f,y,.34f,y+.088f,0x155777ffu);
+            draw(.38f,y,.62f,y+.088f,0x155777ffu);
+            draw(.66f,y,.79f,y+.088f,0x155777ffu);
+        }
+    }
+}
+#endif
+
+void drawControlOverlay(EntityComponent* component,VariantList* args) {
+#ifndef __ANDROID__
+    n.drawOverlay(component,args);
+#else
+    if (!buildArtRenderers.count(component)) {
+        n.drawOverlay(component,args);
+        return;
+    }
+    Entity* entity=component->GetParent();
+    if (!shown(entity)) return;
+    const Box bounds=box(entity);
+    if (bounds.w()<=0 || bounds.h()<=0) return;
+    const Variant* alpha=entity->GetVar("alpha");
+    const float opacity=alpha->GetType()==Variant::TYPE_FLOAT ?
+        std::max(0.f,std::min(1.f,alpha->GetFloat())) : 1.f;
+    if (auto* surface=buildArtSurface()) {
+        CL_Vec2f scale(bounds.w()/surface->GetWidth(),bounds.h()/surface->GetHeight());
+        surface->BlitScaledAnim(bounds.l,bounds.t,0,0,&scale,ALIGNMENT_UPPER_LEFT,
+                               0xffffff00u|static_cast<uint32_t>(255.f*opacity),
+                               0.f,CL_Vec2f(0.f,0.f),false,false,real::g_globalBatcher);
+    } else {
+        drawBuildFallback(bounds,opacity);
+    }
+#endif
+}
+
 void replayOverlay(const ControlDraw& draw) {
     VariantList args;
     args.Get(0).Set(draw.parentOffset);
-    n.drawOverlay(draw.renderer,&args);
+    drawControlOverlay(draw.renderer,&args);
 }
 void endControlDraw(VariantList*) {
     // BaseApp dispatches render before flushing its batch. Replay the native
@@ -971,7 +1051,7 @@ void drawOverlay(EntityComponent* component,VariantList* args) {
                 n.setSurface(component,horizontalBackpackSurface,false);
         }
     }
-    n.drawOverlay(component,args);
+    drawControlOverlay(component,args);
 }
 
 float browserLogScale() {
@@ -3231,23 +3311,55 @@ EntityComponent* findLevelTouch(Entity* entity) {
     return nullptr;
 }
 
-void placeSelectedBlock(int offset) {
+void placeSelectedBlock(RuntimeControl& control) {
     auto* logic=real::GetApp()->GetGameLogic();
-    if (!logic || !logic->m_pWorld || !n.localPlayer || n.nativeUI() || n.dialogIsOpen(logic)) return;
+    if (!logic || !control.buildWorld || logic->m_pWorld!=control.buildWorld ||
+        !n.localPlayer || n.nativeUI() || n.dialogIsOpen(logic)) return;
     // The selected item is the same one used by the stock level-touch handler.
     int tool;
     std::memcpy(&tool,reinterpret_cast<const unsigned char*>(logic)+0x288,sizeof(tool));
     if (tool<=0 || tool==18 || tool==32 || tool==9638) return;
     const auto* avatar=n.localPlayer(logic);
-    if (!avatar) return;
+    if (!avatar) {
+        control.buildTiles.reset();
+        return;
+    }
     const auto& map=logic->m_pWorld->m_tiles;
     BuildTile tile;
     if (!buildTarget(avatar->m_vPos.x,avatar->m_vPos.y,avatar->m_vSize.x,avatar->m_vSize.y,
-                     offset,map.m_sizeX,map.m_sizeY,tile)) return;
+                     control.layout.target,map.m_sizeX,map.m_sizeY,tile)) {
+        control.buildTiles.reset();
+        return;
+    }
+    if (!control.buildTiles.enter(tile)) return;
     EntityComponent* component=activeLevelTouch;
     if (!levelTouchEntity || n.component(levelTouchEntity,levelTouchName,false)!=component)
         component=findLevelTouch(root());
-    if (component) n.levelTouch(component,CL_Vec2f(buildTileCenter(tile.x),buildTileCenter(tile.y)),true);
+    if (component)
+        n.levelTouch(component,CL_Vec2f(buildTileCenter(tile.x),buildTileCenter(tile.y)),true);
+    else
+        control.buildTiles.reset();
+}
+
+void stopBuild(RuntimeControl& control) {
+    control.finger=-1;
+    control.buildWorld=nullptr;
+    control.buildTiles.reset();
+    placeRuntimeControl(control);
+}
+
+void updateHeldBuildControls() {
+    if (std::none_of(runtimeControls.begin(),runtimeControls.end(),
+                     [](const RuntimeControl& control) { return control.buildWorld!=nullptr; })) return;
+    auto* logic=world() ? real::GetApp()->GetGameLogic() : nullptr;
+    const bool playing=logic && !editor && !menuOpen() && !n.nativeUI() && !n.dialogIsOpen(logic);
+    for (size_t i=0;i<runtimeControls.size();++i) {
+        auto& control=runtimeControls[i];
+        if (!control.buildWorld) continue;
+        if (!playing || logic->m_pWorld!=control.buildWorld ||
+            overlapOwners[control.finger]!=control.entity) stopBuild(control);
+        else placeSelectedBlock(control);
+    }
 }
 
 void levelTouch(void* component,const CL_Vec2f& worldPoint,bool firstPress) {
@@ -3312,7 +3424,11 @@ void prioritizeInput(VariantList* args) {
     const unsigned finger=args->Get(2).GetUINT32();
     if (kind<0 || kind>2 || finger>=overlapOwners.size()) return;
     Entity*& owner=overlapOwners[finger];
-    if (kind==0) owner=nullptr;
+    if (kind==0) {
+        for (auto& control:runtimeControls)
+            if (control.buildWorld && control.finger==static_cast<int>(finger)) stopBuild(control);
+        owner=nullptr;
+    }
     const bool picker=localPickerOpen();
     const CL_Vec2f point=args->Get(1).GetVector2();
     std::array<Entity*,4> buttons{};
@@ -3363,11 +3479,12 @@ void prioritizeInput(VariantList* args) {
         n.claim(track,true,owner);
         if (kind==0 && extra->finger<0) {
             extra->finger=finger;
+            extra->buildWorld=real::GetApp()->GetGameLogic()->m_pWorld;
+            extra->buildTiles.reset();
             placeRuntimeControl(*extra);
-            placeSelectedBlock(extra->layout.target);
+            placeSelectedBlock(*extra);
         } else if (kind==1 && extra->finger==static_cast<int>(finger)) {
-            extra->finger=-1;
-            placeRuntimeControl(*extra);
+            stopBuild(*extra);
         }
         if (kind==1) owner=nullptr;
         return;
@@ -3742,6 +3859,9 @@ void appUpdate(App* app) {
     }
     if (closeRequested) closeEditor(closeRequested==1,true);
     if (openRequested) openEditor();
+    // Track the avatar after the game update even when the Build finger
+    // stays still and Android sends no move events for it.
+    updateHeldBuildControls();
     updateWeather();
     updateWardrobe();
 #ifdef __ANDROID__

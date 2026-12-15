@@ -6,6 +6,19 @@ namespace browser_ui {
 
 struct BuildTile { int x, y; };
 
+class BuildTileGate {
+public:
+    bool enter(BuildTile tile) {
+        if (last_.x==tile.x && last_.y==tile.y) return false;
+        last_=tile;
+        return true;
+    }
+    void reset() { last_={-1,-1}; }
+
+private:
+    BuildTile last_{-1,-1};
+};
+
 inline bool buildTarget(float left,float top,float width,float height,
                         int offset,int mapWidth,int mapHeight,BuildTile& tile) {
     constexpr float tileSize=32.f;
