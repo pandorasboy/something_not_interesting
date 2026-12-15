@@ -139,7 +139,7 @@ def fixture(v,seed,raw,edges,dead,points):
         if t==STRING:retain(d,p,o)
         elif t==DATE:
             cp(d,p,o,10);cp(d+10,p,o+10,1,True)
-        elif t==SPACE:retain(d+8,p,o+8)
+        elif t==SPACE:model(STRING,d+8,p,o+8)
         elif t in VECTORS:
             inputs[p][o:o+24]=bytes(24);want[d:d+24]=bytes(24)
             rd.update(sd.span(p+o,16)|sd.span(base+d,8));wr.update(sd.span(base+d,24))
@@ -178,7 +178,7 @@ def fixture(v,seed,raw,edges,dead,points):
     for p,c in zip(CTRL,wc):assert bytes(u.mem_read(p,32))==c
     assert slot_reads==sorted(a+i for a in slots for i in range(8)) and not set(trace)&dead
     assert trace.count(CAS)==sum(retains)
-    assert all(trace.count(t)==events.count(t) for t in set(events))
+    assert [t for t in trace if t in set(events)]==events,(hex(v),seed,[hex(t) for t in trace if t in set(events)],[hex(t) for t in events])
     stores=[t+points[t]["store"] for t in (BASE,JSON)]
     assert [pc for pc in trace if pc in stores]==stores*events.count(JSON)
     code={at+4*j:(at,w) for at,b in {v:raw[v],**closure}.items() for j,(w,) in enumerate(struct.iter_unpack("<I",b))}
