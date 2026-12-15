@@ -96,7 +96,12 @@ def derive(i):
         r=rows[v];b=proof.exact(r);raw[v]=b
         assert v in defined and int(current[v]["symbol_extent_bytes"])==len(b) and current[v]["name"]==r["name"] and not image.overlaps_reloc(v,len(b))
         di=list(dis.disasm(b,v));assert len(di)*4==len(b)
-        if "asm" in r:assert [[x.mnemonic,x.op_str] for x in di]==r["asm"],(hex(v),r["name"],[[x.mnemonic,x.op_str] for x in di],r["asm"])
+        if "asm" in r:
+            refasm=r["asm"]
+            if refasm and isinstance(refasm[0],dict):
+                assert [dict(offset=x.address-v,mnemonic=x.mnemonic,operands=x.op_str) for x in di]==refasm,(hex(v),r["name"])
+            else:
+                assert [[x.mnemonic,x.op_str] for x in di]==refasm,(hex(v),r["name"])
         if v in ROOTS:
             proof.new(r);aliases=r["aliases"];assert len(aliases)==2 and aliases[0].replace("C1E","C2E",1)==aliases[1]
         else:assert v in base|set(ledger)
