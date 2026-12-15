@@ -87,10 +87,15 @@ def derive(data,current,base,ledger,rank,old,lane):
         b["edges"]=edges
         if v in kinds and kinds[v]<5 and kinds[v]!=1:
             g=GROUPS[kinds[v]]
-            assert v in {m["va"] for m in groups[g]["members"]}
+            if v in new:
+                assert v in {m["va"] for m in groups[g]["members"]}
+            else:
+                # The already modeled HTTP wrappers predate the rank's
+                # candidate list. Still verify the complete original shape.
+                assert v==wrapper and v in base and current[v]["machine_lift"]=="bulk_closed_local_binding"
             ws=[int(w,16) for w in b["words"]]
             for e in edges:ws[e["offset"]//4]&=0xfc000000
-            assert sha(struct.pack("<"+"I"*len(ws),*ws))==g
+            assert sha(struct.pack("<"+"I"*len(ws),*ws))==g,(hex(v),"skeleton mismatch",sha(struct.pack("<"+"I"*len(ws),*ws)),g)
         return b,instr
     def visit(v,depth=0):
         if v in bodies:return
@@ -314,7 +319,11 @@ def replay(d,root,kind,seed):
     return dict(va=root,seed=seed,inputs=inputs,result=result,trace=trace,reads=sorted(reads),writes=sorted(writes),slot_reads=sorted(slot_reads),events=events,elements=elements,smart=smart,dec=dec)
 def generate(a):
     current,base,ledger,rank,old=read(a.inputs);a.out.mkdir()
-    d=derive((a.inputs/"libgrowtopia.so").read_bytes(),current,base,ledger,rank,old,a.lane)
+    try:
+        d=derive((a.inputs/"libgrowtopia.so").read_bytes(),current,base,ledger,rank,old,a.lane)
+    except Exception:
+        (a.out/"deque_http_destroy_structural_failure.txt").write_text(traceback.format_exc())
+        raise
     cases=[];models=[];rejected=[]
     with (a.out/"deque_http_destroy_fixtures.txt").open("w") as f:
         f.write("gt403-deque-http-destroy-v1\n")
