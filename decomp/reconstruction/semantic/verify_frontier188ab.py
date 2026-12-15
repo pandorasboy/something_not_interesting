@@ -60,12 +60,12 @@ def main():
             for rec in (binding,h["binding"]):rd|=fc.span(bias+rec["slot_va"],8)
             trace.extend(range(binding["branch_va"],binding["branch_va"]+16,4));trace.append(t)
             trace.extend(range(h["binding"]["branch_va"],h["binding"]["branch_va"]+16,4));trace.append(h["import_va"])
-            a=dst+64*k
-            events.append([t,a,arg,64,fc.STOP if k==1 and arg else bias+v+off+4,sp if k==1 and arg else sp-48])
+            dest=dst+64*k
+            events.append([t,dest,arg,64,fc.STOP if k==1 and arg else bias+v+off+4,sp if k==1 and arg else sp-48])
             before[16+64*k:16+64*(k+1)]=srcs[k] if arg else identity
             if arg:ir|=fc.span(arg,64)
             else:
-                for diag in (0,20,40,60):wr|=fc.span(a+diag,4)
+                for diag in (0,20,40,60):wr|=fc.span(dest+diag,4)
             if not k:root([68] if arg else range(80,100,4))
             elif not arg:root(range(164,200,4))
         assert c["trace"]==trace and c["events"]==events
