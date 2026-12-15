@@ -1,0 +1,59 @@
+name: Independent Frontier188n separate-member typed pair audit
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/verify_frontier188n.py'
+      - '.github/workflows/verify-frontier188n.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Download independently pinned artifacts concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16885785508 663ca9f08cfc027de8b9d9ba13c549ee20ae005720bff75a40506ebf7a6f8342 catalog' \
+            '16749673188 7d938c092bf70f99c0f0eb463a15aeb0189630d142c89e29ec4e1d7ad8d40455 rank' \
+            '16892582692 660f1326a00bc425f4be5fe6f2de3e9d7d44edaecbece0cea9d31fb5f4709aee latest' \
+            '16886476543 314366ee2f3a9eaef2a7ec66eb6f65e603648df7c977b79c41f2609533ea76e4 inspection' \
+            '16886660627 65c07de80fb3e0688ef7a84c42ebca350b946699469dd87b1af62209f9c89abf historical61' \
+            '16885839094 a8b942da105e67a985824cd0fc2f88fdbc606f737029100b9ef5d4f7f45549c5 historical68' \
+            '16891783112 29aac24980d0efaf2fd6df8a449cc0fa110aec0546cc5af429f4436c8c837319 pairs'
+      - name: Replay original bodies and compare independent C++
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/verify_frontier188n.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/verified"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-verified-delta188n
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: warn
+          retention-days: 30
