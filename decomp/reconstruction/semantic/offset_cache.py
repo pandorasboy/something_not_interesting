@@ -144,8 +144,8 @@ def fixture(v,seed,d):
         if j==1:gs.put(b,16,NODES[0],8);gs.put(b,24,NODES[2],8)
         gs.put(b,32,ks[j]&0xffffffff);gs.put(b,40,0 if nullhit and ks[j]==key else RENDER,8);region(p,b)
     region(RENDER,packq(bias+table["point"]))
-    data=bytearray(0x2a00);gs.put(data,0x24f8,NET if net else 0,8);gs.put(data,0x28aa,item if not net else 0x23b0,2);gs.put(data,0x1c81,flag,1);region(DATA,data)
-    nb=bytearray(0x260);gs.put(nb,0x222,item if net else 0x23b0,2);region(NET,nb)
+    data=bytearray(0x2a00);gs.put(data,0x24f8,NET if net else 0,8);gs.put(data,0x28aa,(item&0xffff) if not net else 0x23b0,2);gs.put(data,0x1c81,flag,1);region(DATA,data)
+    nb=bytearray(0x260);gs.put(nb,0x222,(item&0xffff) if net else 0x23b0,2);region(NET,nb)
     cg=d["cache_global"]["target"];gv=d["global_binding"]["target_va"]
     region(bias+cg,packq(CACHE));region(bias+gv,packq(APP))
     app=bytearray(0xa40);gs.put(app,0xa20,ITEMS,8);gs.put(app,0xa28,ITEMS,8);region(APP,app)
