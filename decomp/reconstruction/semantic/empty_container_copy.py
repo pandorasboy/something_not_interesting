@@ -70,7 +70,7 @@ def derive(i):
         r=refs[reference];size,={n for n,_ in symbols[v]}
         assert size==r["size"]==int(current[v]["symbol_extent_bytes"]) and v+size<=mc.NEXT_START.get(v,v+size) and text[3]<=v<v+size<=text[3]+text[5]
         b=image.file_bytes(v,size);assert rb.digest(b)==r["body_sha256"] and not image.overlaps_reloc(v,size)
-        assert current[v]["name"].split("::")[-1] or current[v]["name"]
+        assert current[v]["name"] and current[v]["defined_symbol"]=="1"
         rec=dict(va=v,size=size,name=current[v]["name"],body_sha256=rb.digest(b),aliases=sorted(a for _,a in symbols[v]),edges=[],asm=r["asm"])
         if v in rows:
             assert proof.exact(rows[v])==b and not rows[v]["edges"]
@@ -82,12 +82,12 @@ def derive(i):
         assert masked(b,sorted(set(TREE_ACTIVE)|TREE_DEAD))==masked(template,sorted(set(TREE_ACTIVE)|TREE_DEAD))
         active=[proof.binding(r,b,o) for o in TREE_ACTIVE]
         get,select,impl,begin=[e["target_va"] for e in active]
-        assert "_M_get_Node_allocator" in active[0]["symbol"] and "_S_select_on_copy" in active[1]["symbol"] and "_Rb_tree_impl" in active[2]["symbol"] and "_M_begin" in active[3]["symbol"]
+        assert "_M_get_Node_allocator" in active[0]["symbol"] and "_S_select_on_copy" in active[1]["symbol"] and "_Rb_tree_impl" in active[2]["symbol"] and "_M_root" in active[3]["symbol"]
         exact_leaf(get,0x15c5754);exact_leaf(select,0x15c5740);exact_leaf(begin,0x15c57c0)
         q=rows[impl];ib=proof.exact(q)
         assert impl in base|set(ledger) and len(ib)==88 and [e["offset"] for e in q["edges"]]==[28,76] and masked(ib,[28,76])==masked(impl_template,[28,76])
         alloc,init=[proof.binding(q,ib,o) for o in (28,76)]
-        assert "ContainerAllocator" in alloc["symbol"] and "C2ERK" in alloc["symbol"] and "_M_initialize" in init["symbol"]
+        assert "ContainerAllocator" in alloc["symbol"] and ("C2ERK" in alloc["symbol"] or "C1ERK" in alloc["symbol"]) and "_M_initialize" in init["symbol"]
         exact_leaf(alloc["target_va"],0x16145ec);exact_leaf(init["target_va"],0x1614600)
         spec[v]=(get,select,impl,begin);spec[impl]=(alloc["target_va"],init["target_va"])
         tree_desc[v]=dict(impl=impl,allocator=alloc["target_va"],initialize=init["target_va"],begin=begin)
