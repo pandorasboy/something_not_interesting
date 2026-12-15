@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Actual ZombieHorse clothing shutdown: existing pointer-key state lookup,
 conditional embedded emitter reset, two original safe pool lookups and resets,
-unconditional state index invalidation. Initialized nonnull AvatarRenderData,
+conditional state index invalidation only after a nonnull safe lookup. Initialized nonnull AvatarRenderData,
 bounded index, no insertion, particle allocation, callbacks or concurrent access."""
 import argparse,json,struct,pathlib,traceback
 import particle_shutdown as ps
@@ -47,6 +47,7 @@ def derive(i):
             bindings[rec["branch_va"]]=rec;calls[v+e["offset"]]=rec["branch_va"]
     assert [e["binding"]["target_va"] for e in rows[ROOT]["edges"]]==[GENERIC,GET,RESET,WORLDGET,SAFE,RESET,WORLDGET,SAFE,RESET]
     assert [e["offset"] for e in rows[ROOT]["edges"]]==[20,32,88,92,104,124,136,148,168]
+    assert rows[ROOT]["asm"][0x6c//4]==["cbz","x0, #0x1113b5c"] and rows[ROOT]["asm"][0x98//4]==["cbz","x0, #0x1113b88"]
     assert current[GET]["semantic_model"]=="RendererCachedStateModel::ZombieHorseCachedStateLookup"
     gb=gs.global_binding(image);assert gb["symbol"]["name"]=="g_pApp" and gs.GOT==0x1dfd0e8
     defaults=image.immutable(0x18088e0,16);assert defaults is not None
@@ -89,8 +90,8 @@ def fixture(seed,d):
     if embed:reset(DATA,off)
     for o,idx in ((0x20,id0),(0x1c,id1)):
         events.extend([WORLDGET,LOGICGET,SAFE]);read(bias+gv,0,8);read(APP,0xa08,8);read(LOGIC,0xf8,8);read(node,o,4)
-        if idx<32:read(WORLD,0x118,8);reset(POOL,idx*STRIDE)
-        write(node,o,0xffffffff)
+        if idx<32:
+            read(WORLD,0x118,8);reset(POOL,idx*STRIDE);write(node,o,0xffffffff)
     raw=b"".join(int(w,16).to_bytes(4,"little") for w in d["bodies"][ROOT]["words"])
     u,trace,fpsr,reads,writes,imm,tls,slot_reads=mc.execute(ROOT,raw,seed,[OBJ,DATA],region0,rd,rd,wr,wr,extra,closure,slots,qargs={})
     assert reads==sorted(rd) and writes==sorted(wr) and not tls and fpsr==0

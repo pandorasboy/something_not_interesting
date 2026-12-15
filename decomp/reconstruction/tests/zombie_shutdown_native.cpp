@@ -31,7 +31,7 @@ int main(int argc,char** argv){
   for(W idx:{id0,id1})if(idx<32)reset(pool,idx*160,defaults);
   std::array<W,3> actual{};for(auto& x:actual)if(!(s>>x))return 5;
   Bytes em(160),pp(32*160);W trailing;if(!read(s,em)||!read(s,pp)||s>>trailing)return 5;
-  if(actual!=std::array<W,3>{0x500100,0xffffffff,0xffffffff}||embedded!=em||pool!=pp||!seen.insert(seed).second){std::cerr<<"mismatch "<<std::hex<<seed<<"\n";return 6;}
+  if(actual!=std::array<W,3>{0x500100,id1<32?0xffffffffULL:id1,id0<32?0xffffffffULL:id0}||embedded!=em||pool!=pp||!seen.insert(seed).second){std::cerr<<"mismatch "<<std::hex<<seed<<"\n";return 6;}
  }
  if(seen.size()!=32)return 7;
  std::cout<<"1 distinct roots, 32 native/compiled comparisons passed\n";
