@@ -18,7 +18,7 @@ PARENT_SUMMARY="6dfbd7843ad078b59cf5957eaf08ec26d90a2235745bdcd06622b9b1f46f02b5
 WRAPPER=0x15675f8;AUX=0x15be00c;FULL=0x151b170;RANGE=0x160f41c
 ROOTS=(WRAPPER,AUX,FULL,RANGE)
 TRAIT=0x16417f4;DESTROY=0x1567054
-STRIDE=88;N=512//STRIDE;SW=STRIDE//8;CASES=32;MASK=(1<<64)-1
+STRIDE=96;N=512//STRIDE;SW=STRIDE//8;CASES=32;MASK=(1<<64)-1
 OBJ=0x710100;A=0x720100;B=0x730100;MAP=0x740100
 BLOCKS=[0x800100+j*0x1000 for j in range(3)]
 CTRL=[0x900100+j*0x1000 for j in range(6)]
@@ -95,7 +95,7 @@ def derive(i):
         name=b["name"]
         assert any(x in name for x in ("std::","__gnu_cxx::","ubiservices::")),(hex(v),name)
         if "::_S_buffer_size(" in name:
-            assert b["size"]==28 and ins[2].mnemonic=="mov" and ins[2].operands[1].imm==STRIDE
+            assert b["size"]==28 and ins[2].mnemonic=="mov" and ins[2].operands[1].imm==STRIDE,(hex(v),[(x.mnemonic,x.op_str) for x in ins])
         if "ubiservices::Atomic::exchange<" in name:assert b["body_sha256"]==bs.EXCHANGE_SHA
         if v==bs.DECREF:assert b["body_sha256"]==bs.DECREF_SHA
         skipped=skip.get(v,set());assert skipped<={e["offset"] for e in b["edges"]}
@@ -108,12 +108,12 @@ def derive(i):
             tn=current[t]["name"]
             if t==at.FREE:
                 assert v==at.FREE_REF and off==32 and rec==owned["free"]["binding"]
-                boundaries[site]=dict(kind=0,body=owned["free"],binding=rec)
+                boundaries[site]=dict(kind=0,body=owned["free"],binding=rec,first_word=words(raw[t][:4])[0])
             elif ">::deallocate(void*, unsigned long)" in tn and tn.startswith("ubiservices::ContainerAllocator<"):
                 tb,_=exact(t,boundary=True)
                 assert t in base and tb["size"]==56 and current[t]["semantic_model"]=="AllocatorFamiliesModel::DeallocateWrapper"
                 assert ("::_M_deallocate_map(" in name and off==48) or ("::_M_deallocate_node(" in name and off==44)
-                boundaries[site]=dict(kind=3 if "::_M_deallocate_map(" in name else 1,body=tb,binding=rec)
+                boundaries[site]=dict(kind=3 if "::_M_deallocate_map(" in name else 1,body=tb,binding=rec,first_word=tb["words"][0])
             else:visit(t,depth+1)
         bodies[v]=b;visiting.remove(v)
     for v in ROOTS:visit(v)
@@ -191,7 +191,7 @@ def fixture(v,seed,d):
             rec=allbindings[allcalls[site]];calls[site]=rec["branch_va"];bindings[rec["branch_va"]]=rec
             if site in allbounds:boundaries[site]=allbounds[site]
             else:todo.append(rec["target_va"])
-    u=Uc(UC_ARCH_ARM64,UC_MODE_ARM);mapped=set();code={};owners={};slots={};trace=[];reads=set();writes=set();slot_reads=set();stack_writes=set();events=[];returns=[STOP];last=[None];bad=[];resume=[None];actual_elements=[];actual_smart=[];actual_dec=[];actual_stores=[];actual_args=[];actual_ref=[];released=set()
+    u=Uc(UC_ARCH_ARM64,UC_MODE_ARM);mapped=set();code={};owners={};slots={};trace=[];reads=set();writes=set();slot_reads=set();stack_writes=set();events=[];returns=[STOP];last=[None];bad=[];resume=[None];actual_elements=[];actual_smart=[];actual_dec=[];actual_stores=[];actual_args=[];actual_ref=[];released=set();current_array=[0]
     dis=Cs(CS_ARCH_ARM64,CS_MODE_ARM)
     def mem(at,b):
         for p in range(at&-4096,(at+len(b)+4095)&-4096,4096):
@@ -207,8 +207,8 @@ def fixture(v,seed,d):
         t=e["binding"]["target_va"]
         if t not in targets:
             # Boundary identities are proved by exact symbol/hash/PLT;
-            # map a single sentinel instruction at the original entry only.
-            mem(bias+t,b"\xc0\x03\x5f\xd6");targets[t]=e
+            # map the original first instruction at the entry only.
+            mem(bias+t,int(e["first_word"],16).to_bytes(4,"little"));targets[t]=e
     for t,r in bindings.items():
         body(t,r["words"]);q=r["target_va"]
         assert slots.get(r["slot_va"],q)==q;slots[r["slot_va"]]=q
@@ -271,15 +271,17 @@ def fixture(v,seed,d):
             if pc==at.ARRAYS[0]:
                 arg=[uc.reg_read(regs[0]),uc.reg_read(regs[1]),uc.reg_read(regs[2])&0xffffffff]
                 assert arg==array_args[len(actual_args)];actual_args.append(arg)
+                current_array[0]=int.from_bytes(uc.mem_read(arg[0],8),"little")
+            if pc==at.HEADER:assert current_array[0] and uc.reg_read(regs[0])==current_array[0]
             if pc==at.FREE_REF:
                 x=[uc.reg_read(regs[i]) for i in range(4)]
                 assert x[:]==[uc.reg_read(ac.UC_ARM64_REG_SP)+0x30,6,bias+at.SOURCE,127]
                 ptr=int.from_bytes(uc.mem_read(x[0],8),"little")
                 assert int.from_bytes(uc.mem_read(actual_args[-1][0],8),"little")==0
                 arg=[6,bias+at.SOURCE,127,ptr];assert arg==array_ref[len(actual_ref)];actual_ref.append(arg)
-            if pc==at.ARRAYS[0]+152 and len(actual_ref)==len(events) and actual_ref:
+            if pc==at.ARRAYS[0]+152 and current_array[0]:
                 # The original freeMemory wrapper has cleared the temporary local handle.
-                assert int.from_bytes(uc.mem_read(uc.reg_read(ac.UC_ARM64_REG_SP)+0x30,8),"little")==0 or int.from_bytes(uc.mem_read(actual_args[-1][0],8),"little")==0
+                assert int.from_bytes(uc.mem_read(uc.reg_read(ac.UC_ARM64_REG_SP)+0x30,8),"little")==0
             if pc in targets:
                 site=returns[-1]-bias-4;e=boundaries[site];r=e["binding"];k=e["kind"]
                 assert r["target_va"]==pc and trace[-4:]==list(range(r["branch_va"],r["branch_va"]+16,4))

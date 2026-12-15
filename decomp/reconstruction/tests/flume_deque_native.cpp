@@ -17,14 +17,14 @@ int main(int argc,char** argv){
   W root,seed,kind,n,sw,lo,hi,vp,ref,obj,map,sp;
   if(!(s>>root>>seed>>kind>>n>>sw>>lo>>hi>>vp>>ref>>obj>>map>>sp))return 3;
   const V addresses{0x15675f8,0x15be00c,0x151b170,0x160f41c};
-  if(seed>=32||kind>=4||root!=addresses.at(kind)||n!=5||sw!=11||lo>hi||hi>3*n||(kind!=3&&hi==3*n)||!vp||!ref)return 4;
+  if(seed>=32||kind>=4||root!=addresses.at(kind)||n!=5||sw!=12||lo>hi||hi>3*n||(kind!=3&&hi==3*n)||!vp||!ref)return 4;
   auto read=[&](W count){V a;for(W j=0;j<count;++j){W x;if(!(s>>x))throw std::runtime_error("short fixture");a.push_back(x);}return a;};
   V blocks=read(3),ctrl=read(6),counts=read(6),header=read(10),elems=read(3*n*sw),arr=read(3*n*3);
   V order,events,elementAddresses;W loops=0;
   auto add=[&](W a,W b){for(W j=a;j<b;++j)order.push_back(j);};
   if(kind==3||lo/n==hi/n)add(lo,hi);else{add((lo/n+1)*n,(hi/n)*n);add(lo,(lo/n+1)*n);add((hi/n)*n,hi);}
   for(W j:order){
-   auto p=j*sw;W elem=blocks.at(j/n)+(j%n)*88;elementAddresses.push_back(elem);
+   auto p=j*sw;W elem=blocks.at(j/n)+(j%n)*96;elementAddresses.push_back(elem);
    for(W field:{10,4}){
     W& q=elems.at(p+field);
     if(q){auto it=std::find(ctrl.begin(),ctrl.end(),q);if(it==ctrl.end())return 5;auto& c=counts.at(static_cast<std::size_t>(it-ctrl.begin()));if(c<2)return 5;--c;}
