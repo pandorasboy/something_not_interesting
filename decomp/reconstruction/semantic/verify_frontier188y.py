@@ -51,8 +51,8 @@ def main():
         names=[bytes.fromhex(n) for n in c["type_names"]];assert all(n.endswith(b"\0") for n in names)
         if c["strcmp"]:
             for event,b in zip(c["strcmp"],(names[1],names[0])):
-                a=names[2];n=next(i for i,(l,r) in enumerate(zip(a,b)) if l!=r or l==0)
-                assert event[2:]==[(a[n]-b[n])&fc.MASK,n+1]
+                lhs=names[2];n=next(i for i,(l,r) in enumerate(zip(lhs,b)) if l!=r or l==0)
+                assert event[2:]==[(lhs[n]-b[n])&fc.MASK,n+1]
         counts[(live,bool(lookup),bool(cast),kind)]+=1
     assert counts=={(False,False,False,0):44,(True,False,False,0):132,(True,True,True,0):88,(True,True,False,1):66,(True,True,False,2):22}
     assert sum(len(c["strcmp"]) for c in report["cases"])==132
