@@ -1,0 +1,65 @@
+name: Catalog186 identifier and GUID ordering
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/identifier_ordering.py'
+      - 'decomp/reconstruction/include/gt403/identifier_ordering.hpp'
+      - 'decomp/reconstruction/tests/identifier_ordering_native.cpp'
+      - '.github/workflows/reconstruction-identifier-ordering.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [0, 1]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Download independently pinned artifacts concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16802044176 c4a47a9baa8e1affcc09b0b8af309db3db7a5062274202894d75456f188f3bb6 catalog' \
+            '16749673188 7d938c092bf70f99c0f0eb463a15aeb0189630d142c89e29ec4e1d7ad8d40455 rank' \
+            '16804452982 81393bc94574c1402460f3818fbed481480f053818bdca64e29d6e907d7fa9a1 delta'
+      - name: Native replay and independent C++ comparison
+        env:
+          LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          c++ -std=c++17 -O2 -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/identifier_ordering_native.cpp -o "$RUNNER_TEMP/native"
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/identifier_ordering.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/verified" --lane "$LANE"
+          "$RUNNER_TEMP/native" "$RUNNER_TEMP/verified/identifier_ordering_fixtures.txt" "$LANE" | tee "$RUNNER_TEMP/verified/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-identifier-ordering186c-${{ matrix.lane }}
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: warn
+          retention-days: 30
