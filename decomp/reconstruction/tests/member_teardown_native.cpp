@@ -23,7 +23,7 @@ int main(int argc,char** argv){
   switch(root){
    case 0x1544424:case 0x16aa848:case 0x14e6ab0:fields={64,56,48,32,16};clear=40+(wrapper?16:0);break;
    case 0x169f1a8:case 0x169f23c:case 0x169f2d0:case 0x169f92c:case 0x169f9c0:case 0x169fa54:case 0x169fae8:case 0x169fff0:case 0x16a0084:case 0x16a2560:case 0x16a2afc:case 0x16ac314:case 0x16abaf4:if(get(b,32,8)!=0||get(b,56,8)!=0)return 5;break;
-   case 0x169ebe0:case 0x169ec74:case 0x16a075c:if(get(b,40,8)!=0||get(b,64,8)!=0)return 5;break;
+   case 0x169ebe0:case 0x169ec74:case 0x16a075c:case 0x16a0d38:if(get(b,40,8)!=0||get(b,64,8)!=0)return 5;break;
    default:return 4;
   }
   if(clear)put(b,clear,0,1);
@@ -36,6 +36,6 @@ int main(int argc,char** argv){
   Bytes actual;W x;while(s>>x){if(x>255)return 6;actual.push_back(static_cast<unsigned char>(x));}
   if(b!=actual||!seen.insert({root,seed}).second){std::cerr<<"mismatch "<<std::hex<<root<<" "<<seed<<"\n";return 7;}roots.insert(root);
  }
- if(roots.size()!=19||seen.size()!=608)return 8;
- std::cout<<"19 distinct roots, 608 native/compiled comparisons passed\n";
+ if(roots.size()!=20||seen.size()!=640)return 8;
+ std::cout<<"20 distinct roots, 640 native/compiled comparisons passed\n";
 }

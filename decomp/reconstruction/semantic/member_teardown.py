@@ -35,7 +35,8 @@ TREES={
 0x16abaf4:(16,(0x14141d4,0x14141b8,0x1512f84,0x1560468,0x156040c)),
 0x169ebe0:(24,(0x1503cc0,0x1503c64,0x1503c48,0x155a864,0x15b0d48,0x15b0cec)),
 0x169ec74:(24,(0x1504624,0x15045c8,0x15045ac,0x155ac58,0x15b1100,0x15b10a4)),
-0x16a075c:(24,(0x1505288,0x150522c,0x1505210,0x155b118,0x15b1580,0x15b1524))}
+0x16a075c:(24,(0x1505288,0x150522c,0x1505210,0x155b118,0x15b1580,0x15b1524)),
+0x16a0d38:(24,(0x15028bc,0x1502860,0x1502844,0x155a2e8,0x15b0708,0x15b06ac))}
 WRAPPERS={**PROFILES,**{v:plan[1][0] for v,plan in TREES.items()}}
 ROOTS=(PROFILE,*WRAPPERS)
 SIZE=128;CTRLS=[bs.OTHER+0x1000*j for j in range(3)];CASES=32
@@ -127,7 +128,7 @@ def derive(i):
         assert [e["offset"] for e in row["edges"]]==[16,28]
         ge=binding(row,b,16);er=binding(row,b,28);assert ge["target_va"]==getter and er["target_va"]==erase and "8_M_beginEv" in ge["symbol"] and "8_M_eraseE" in er["symbol"]
         gb,gi,gr=inspected(getter);assert getter in base and not gr["edges"] and gr["asm"]==[["sub","sp, sp, #0x10"],["str","x0, [sp, #8]"],["ldr","x0, [sp, #8]"],["ldr","x0, [x0, #0x10]"],["add","sp, sp, #0x10"],["ret",""]]
-        eb,ei,rr=inspected(erase);assert erase in base and len(eb)==88 and rr["asm"][:4]==[["stp","x29, x30, [sp, #-0x30]!"],["mov","x29, sp"],["str","x0, [x29, #0x18]"],["str","x1, [x29, #0x10]"]]
+        eb,ei,rr=inspected(erase);assert erase in base and len(eb)==92 and rr["asm"][:4]==[["stp","x29, x30, [sp, #-0x30]!"],["mov","x29, sp"],["str","x0, [x29, #0x18]"],["str","x1, [x29, #0x10]"]]
         assert ei[4].mnemonic=="b" and ei[4].operands[0].imm==erase+72 and rr["asm"][18:20]==[["ldr","x0, [x29, #0x10]"],["cmp","x0, xzr"]] and ei[20].mnemonic=="b.ne" and ei[20].operands[0].imm==erase+20 and rr["asm"][21:]==[["ldp","x29, x30, [sp], #0x30"],["ret",""]]
         # Pin every excluded call as well as the actual empty path.
         assert [e["offset"] for e in rr["edges"]]==[24,36,44,60]
@@ -234,6 +235,6 @@ def generate(a):
     (a.out/"member_teardown_evidence.json").write_text(json.dumps(report,separators=(",",":"))+"\n")
     for x in rejected:print(x)
     print(f"{len(models)} roots, {len(cases)} native cases, {len(rejected)} rejects")
-    assert len(models)==19 and len(cases)==608 and not rejected
+    assert len(models)==20 and len(cases)==640 and not rejected
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--inputs",required=True,type=pathlib.Path);p.add_argument("--out",required=True,type=pathlib.Path);generate(p.parse_args())
