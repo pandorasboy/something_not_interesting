@@ -108,10 +108,10 @@ def derive(i):
     b,ii,row=inspected(0x162848c);e=binding(row,b,16);assert e["target_va"]==BOOL
     assert row["size"]==28 and len(row["edges"])==1
     ds[0x162848c]=dict(calls=[dict(offset=0,binding=e)]);dead[0x162848c]=[]
-    b,ii,row=inspected(BOOL);assert len(b)==92 and row["asm"][3:7]==[["ldr","x0, [x29, #0x18]"],["ldr","x0, [x0]"],["cmp","x0, xzr"],["b.eq",hex(BOOL+84)]]
+    b,ii,row=inspected(BOOL);assert len(b)==92 and row["asm"][3:7]==[["ldr","x0, [x29, #0x18]"],["ldr","x0, [x0]"],["cmp","x0, xzr"],["b.eq","#"+hex(BOOL+84)]]
     e=binding(row,b,80);assert e["target_va"]==0x1673a10
     ds[BOOL]=dict(calls=[],null_storage=40);dead[BOOL]=[80]
-    b,ii,row=inspected(AUTO);assert len(b)==60 and row["asm"][4:8]==[["ldr","x0, [x29, #0x28]"],["ldr","x19, [x0]"],["cmp","x19, xzr"],["b.eq",hex(AUTO+48)]]
+    b,ii,row=inspected(AUTO);assert len(b)==60 and row["asm"][4:8]==[["ldr","x0, [x29, #0x28]"],["ldr","x19, [x0]"],["cmp","x19, xzr"],["b.eq","#"+hex(AUTO+48)]]
     assert [binding(row,b,o)["target_va"] for o in (36,44)]==[0x153c6f8,0x1436b50]
     ds[AUTO]=dict(calls=[],null_storage=8);dead[AUTO]=[36,44]
     member(0x14fb318,((24,0x14fb294,32),(36,0x14fb278,8)))
@@ -140,7 +140,7 @@ def derive(i):
         b,ii,row=inspected(getter);assert getter in base and len(b)==20 and not row["edges"] and row["asm"]==[["sub","sp, sp, #0x10"],["str","x0, [sp, #8]"],["ldr","x0, [sp, #8]"],["add","sp, sp, #0x10"],["ret",""]]
         ds[getter]=dict(calls=[]);dead[getter]=[]
         b,ii,row=inspected(rng);assert rng in base and len(b)==80
-        assert row["asm"][5]==["b",hex(rng+56)] and row["asm"][14:18]==[["ldr","x1, [x29, #0x28]"],["ldr","x0, [x29, #0x20]"],["cmp","x1, x0"],["b.ne",hex(rng+24)]]
+        assert row["asm"][5]==["b","#"+hex(rng+56)] and row["asm"][14:18]==[["ldr","x1, [x29, #0x28]"],["ldr","x0, [x29, #0x20]"],["cmp","x1, x0"],["b.ne","#"+hex(rng+24)]]
         assert [e["offset"] for e in row["edges"]]==[28,40]
         for o in (28,40):binding(row,b,o)
         ds[rng]=dict(calls=[]);dead[rng]=[28,40]
@@ -148,7 +148,7 @@ def derive(i):
         e,=row["edges"];br=binding(row,b,e["offset"]);assert br["target_va"]==dealloc
         assert row["asm"][5][1].endswith("[x0]") and row["asm"][7]==["ldr","x0, [x0, #0x10]"]
         ds[base_d]=dict(calls=[dict(offset=0,binding=br)]);dead[base_d]=[]
-        b,ii,row=inspected(dealloc);assert dealloc in base and len(b)==56 and row["asm"][5:8]==[["ldr","x0, [x29, #0x20]"],["cmp","x0, xzr"],["b.eq",hex(dealloc+48)]]
+        b,ii,row=inspected(dealloc);assert dealloc in base and len(b)==56 and row["asm"][5:8]==[["ldr","x0, [x29, #0x20]"],["cmp","x0, xzr"],["b.eq","#"+hex(dealloc+48)]]
         binding(row,b,44);ds[dealloc]=dict(calls=[]);dead[dealloc]=[44]
     for v,member in WRAPPERS.items():
         row=pending[v];p.new(row);b=exact(v,row)
@@ -186,6 +186,8 @@ def fixture(v,seed,ds,raw,s,string_rec,dead):
             q=d["point"];stored.append(t+q["store_offset"])
             initial_vptrs.setdefault(off,bias+q["point"]);final_vptrs[off]=bias+q["point"]
             slots[q["got"]]=q["table"];wr.update(sd.span(base+off,8))
+        if t in (0x1457250,0x145743c):
+            sd.put(obj,off+(8 if t==0x1457250 else 24),mode%2,1)
         if d.get("empty_vector"):
             vectors.append(off);sd.put(obj,off,0,8);sd.put(obj,off+8,0,8);sd.put(obj,off+16,0,8);rd.update(sd.span(base+off,24))
         if "null_storage" in d:
