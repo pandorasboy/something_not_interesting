@@ -12,7 +12,7 @@ PARENT_SUMMARY="c7ddd1c1eede8d2fe5486dcd2c91612beff5091fc7353d322a0c2e897a7e171a
 INSPECTION=16867470740
 INS_SHA="43ee53bd70fbc6e6eb11ad04200ecc61000743cddb4354c6531dcc109e08cc5b"
 ROOT=0x16ab474;QUEUE=0x14261dc;FULL=0x1518818;ENTITY=0x141fa7c;REF=rb.REF;OUTER=OBJ-16
-ROOTS=(ROOT,)
+ROOTS=(ROOT,ENTITY)
 GROUP="c44930c21a058f1382cbc6a5a09b986166c05e2876d5de49cbeb5c3ddda0e6c7"
 def read(i):
     current,defined,base,rank=baseline.read(i)
@@ -21,7 +21,7 @@ def read(i):
     summary=json.loads(pinned(i/"latest"/"verified-delta-summary.json",PARENT_SUMMARY))
     assert len(rows)==len(ledger)==214 and set(ledger)<=defined-base and sum(int(r["native_compiled_cases"]) for r in rows)==6848
     assert summary["verified_union_count"]==30762 and summary["delta_sha256"]==PARENT_SHA and summary["parent_catalog_artifact"]==baseline.CATALOG and summary["parent_inventory_sha256"]==baseline.INV_SHA
-    assert ROOT in defined-base-set(ledger) and FULL in ledger and not (base|set(ledger))&baseline.EXCLUDED
+    assert set(ROOTS)<=defined-base-set(ledger) and FULL in ledger and not (base|set(ledger))&baseline.EXCLUDED
     return current,defined,base,ledger,rank
 def derive(i):
     current,defined,base,ledger,rank=read(i)
@@ -40,8 +40,8 @@ def derive(i):
     spec={ROOT:({44:QUEUE,52:ENTITY},[72,88,96],20),QUEUE:({16:FULL},[],None),ENTITY:({36:REF},[56],16),REF:({},[48],16)}
     bindings={x["branch_va"]:x for x in d["bindings"]};calls=dict(d["calls"]);bodies={x["va"]:x for x in d["bodies"]}
     for v,(active,skip,ao) in spec.items():
-        row=rows[v];raw=proof.exact(saved.get(v) or hist[v] or row)
-        assert v==ROOT or v in base|set(ledger)
+        row=rows[v];raw=proof.exact(saved.get(v) or hist.get(v) or row)
+        assert v in ROOTS or v in base|set(ledger)
         assert current[v]["defined_symbol"]=="1" and int(current[v]["symbol_extent_bytes"])==len(raw)==row["size"] and current[v]["name"]==row["name"] and sha(raw)==row["body_sha256"]
         assert [[x.mnemonic,x.op_str] for x in dis.disasm(raw,v)]==row["asm"]
         assert all(a.endswith(("D1Ev","D2Ev")) for a in row["aliases"])
@@ -52,16 +52,17 @@ def derive(i):
             if off in active:
                 assert rec["target_va"]==active[off];calls[v+off]=rec["branch_va"];bindings[rec["branch_va"]]=rec
             else:d["dead"].append(v+off)
-        if ao is not None:d["vptrs"][v]=proof.vptr(saved.get(v) or hist[v],raw,ao,ao+4)
+        if ao is not None:d["vptrs"][v]=proof.vptr(saved.get(v) or hist.get(v) or row,raw,ao,ao+4)
         if v==ROOT:
             proof.new(saved[v]);assert len(raw)==112 and rb.normalized(raw,20,24,list(es))==GROUP and es[52]==es[88] and es[72]["symbol"]=="_ZN11ubiservices10RootObjectdlEPv" and es[96]["symbol"]=="_Unwind_Resume" and row["asm"][10]==["add","x0, x0, #0x10"]
         if v==QUEUE:assert len(raw)==28 and row["asm"][3]==["ldr","x0, [x29, #0x18]"]
-        if v==ENTITY:assert len(raw)==68 and es[56]["symbol"]=="_ZN11ubiservices10RootObjectdlEPv"
+        if v==ENTITY:
+            proof.new(saved.get(v) or hist.get(v) or row);assert len(raw)==68 and es[56]["symbol"]=="_ZN11ubiservices10RootObjectdlEPv"
         if v==REF:assert len(raw)==60 and es[48]["symbol"]=="_ZN11ubiservices10RootObjectdlEPv"
         bodies[v]=dict(va=v,name=row["name"],size=len(raw),aliases=row["aliases"],body_sha256=sha(raw),words=words(raw),edges=[dict(e,kind="call") for e in row["edges"]])
     d["paths"]=[proof.path(d["vptrs"][a]["rtti"],d["vptrs"][b]["rtti"]) for a,b in ((ROOT,ENTITY),(ENTITY,REF))]
     assert all(d["paths"])
-    d.update(roots={ROOT:2},bodies=list(bodies.values()),bindings=list(bindings.values()),calls=sorted(calls.items()),dead=sorted(set(d["dead"])))
+    d.update(roots={ROOT:2,ENTITY:2},bodies=list(bodies.values()),bindings=list(bindings.values()),calls=sorted(calls.items()),dead=sorted(set(d["dead"])))
     return d
 def replay(d,root,kind,seed):
     lane=d["lane"];_,_,_,_,_,stride,ptrs,member=ROWS[lane];n=512//stride;sw=stride//8;mode=seed//2;bias=0x40000000+((seed&1)<<32)
@@ -72,11 +73,11 @@ def replay(d,root,kind,seed):
     start=cut if kind==3 else lo
     def it(i):
         j,k=divmod(i,n);return [BLOCKS[j]+k*stride,BLOCKS[j],BLOCKS[j]+n*stride,MAP+8*(j+2)]
-    assert root==ROOT and kind==2
+    assert root in ROOTS and kind==2
     initobj=[MAP,8,*it(lo),*it(hi)]
     mapwords=[0]*8
     for j in range(lo//n,hi//n+1):mapwords[j+2]=BLOCKS[j]
-    initial_outer=[bias+d["vptrs"][ROOT]["point"],0]
+    initial_outer=[bias+d["vptrs"][root]["point"],0]
     regions={OUTER:pack(initial_outer+initobj),A:pack(it(cut)),B:pack(it(hi)),MAP:pack(mapwords)}
     vp=bias+d["vptrs"][member]["point"] if member else 0
     finalvp=bias+d["vptrs"][rb.REF]["point"] if member else 0
@@ -112,6 +113,7 @@ def replay(d,root,kind,seed):
         for j in range(start//n+1,hi//n+1):rd|=span(MAP+8*(j+2),8);expected.append([1,OBJ,BLOCKS[j],n])
         wr|=span(OBJ+48,32);want[OBJ][48:80]=pack(it(start))
     order=list(range(start,hi)) if start//n==hi//n or kind==5 else list(range((start//n+1)*n,(hi//n)*n))+list(range(start,(start//n+1)*n))+list(range((hi//n)*n,hi))
+    if root==ENTITY:rd=set();expected=[];order=[]
     elem_events=[];smart_events=[];dec_events=[]
     for j in order:
         block,k=divmod(j,n);p=BLOCKS[block];off=k*stride
@@ -231,8 +233,8 @@ def replay(d,root,kind,seed):
         assert not bad,(hex(root),seed,bad,trace[-10:])
         if resume[0] is None:break
         next_pc=resume[0]
-    assert entries==[[ROOT,OUTER],[QUEUE,OBJ],[FULL,OBJ],[ENTITY,OUTER],[REF,OUTER]]
-    assert vptr_events==[[v+d['vptrs'][v]['store_offset'],bias+d['vptrs'][v]['point']] for v in (ROOT,ENTITY,REF)]
+    assert entries==([[ROOT,OUTER],[QUEUE,OBJ],[FULL,OBJ]] if root==ROOT else [])+[[ENTITY,OUTER],[REF,OUTER]]
+    assert vptr_events==[[v+d['vptrs'][v]['store_offset'],bias+d['vptrs'][v]['point']] for v in ((ROOT,ENTITY,REF) if root==ROOT else (ENTITY,REF))]
     assert events==expected and u.reg_read(ac.UC_ARM64_REG_PC)==STOP and not returns
     assert u.reg_read(ac.UC_ARM64_REG_SP)==SP and all(u.reg_read(regs[i])==x for i,x in saved.items())
     assert all((u.reg_read(getattr(ac,f"UC_ARM64_REG_Q{i}"))&MASK)==x for i,x in qsaved.items())
