@@ -1,11 +1,18 @@
 # Current reconstruction checkpoint — resume here
 
-**Updated:** 2026-12-15 UTC (catalog188 consolidation preflight passed; whole audit running; 307 verified incremental roots, union 30,855/48,120). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
+**Updated:** 2026-12-15 UTC (catalog188 full audit successful; 30,855/48,120; new incremental counter 0). **Active branch:** `decomp-4.03`. **Repository:** `pandorasboy/something_not_interesting`.
 
 Read [../AGENTS.md](../AGENTS.md) and [RECOVERY_HANDOFF.md](RECOVERY_HANDOFF.md). Actual remote commits and validated artifacts supersede older notes.
 
 
 
+
+## Catalog188 complete — verified whole-catalog baseline (2026-12-15 UTC)
+
+**Whole catalog188: 30,855/48,120 (64.12%), 17,265 remaining. Incremental counter reset to 0/300 only after successful full replay and independent artifact validation.** Full run 49537083474, job 152516113275, commit 6cb6ff9e0e733da6c2ee6f42fb0bb9991477e710, all steps successful. Artifact **16885785508**, ZIP **663ca9f08cfc027de8b9d9ba13c549ee20ae005720bff75a40506ebf7a6f8342**, inventory **18f17dd1fecd2ff8b9364beed94fd056362d394d1e61a02e2b28534d16ec9341**, summary **d44537b90be73d1a9073a824afa61d5563f479281abf405c5ba66f3efc53d60a**, catalog188-transition.json **8eb55d8c74f39cfe000d519967ea8437732776a0693cbe1fdd4bbcd82440c429**, post187-integration-replay.json **151590d967082d3202039069a20d304cebcaf1bdd49fb6012dc15e59e6b55017**, post187-source-manifest.json 14b5732a0d23226968f266d8e7a1c8353fa00802758310e11abaecd0829167d2. Automation summary 894f9b3c8aa7de16399ca0b5e0e343ed73367433930d48ebe1aee97989c354d3. Preflight 16878060729 and final incremental ledger 16877493511 remain historical inputs, not new credit.
+
+- Rechecked actual remote HEAD 488ea948d24ba1107f2866411554a0ff102e41d8, AGENTS.md, both handoff records, workflow/job success, and downloaded ZIP SHA/CRC. Independent comparison against catalog187 16852918811 and frontier188f 16877493511: all 57,572 inventory keys and 48,120 defined starts unchanged; exactly 307 rows differ, exactly equal to the ledger roots; 57,265 unchanged rows; old 30,548 modeled roots preserved and disjoint from delta; 30,855 union; both exclusions 0x1777564/0x177758c absent. Post187 replayed TSV byte-identical to both preflight and frontier188f; historical catalog185/186/187 transitions byte-identical to parent. 9,824 incremental comparisons consolidated, 64 supplemental base comparisons kept separate. Previous host regression 49537083472 job 152516113672 passed 22/22. No new coverage from consolidation alone.
+- Next frontier188g: 61 uncredited Boost typed member invokers in pinned rank 16749673188 (ZIP 7d938c092bf70f99c0f0eb463a15aeb0189630d142c89e29ec4e1d7ad8d40455; JSON a7ae1c0f0ac435bbf731195dd473b277d9e8e9b308f28d8828fc315a0c21712d), group 027f2367fa5026a96c54a1cbccb2d1bded14409522fba57a35982a306a2ff5c6. Actual seven-instruction tail dispatch; direct exact typed method identities and primary virtual slot only if proven, signed adjustment, bounded synthetic receiver/argument and explicit callback boundary. Previous attempted commit stopped at local workflow template substitution assertion; no repository changes or run. Fix template, replay, compile and independently audit against new catalog188 baseline. Other candidates forwarding group 336248a282a9 and typed ProfileId/vector group 3683644c3a524bca. No default branch changes.
 
 ## Catalog188 consolidation — preflight complete, whole-catalog audit started (2026-12-15 UTC)
 
