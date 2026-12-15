@@ -1,0 +1,60 @@
+name: Catalog187 ExternalSessionInfo actual ownership destruction
+on:
+  push:
+    branches: [decomp-4.03]
+    paths:
+      - 'decomp/reconstruction/semantic/external_session.py'
+      - 'decomp/reconstruction/tests/external_session_native.cpp'
+      - '.github/workflows/reconstruction-external-session.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: decomp/reconstruction/requirements-native.txt
+      - name: Verify authorized input
+        env:
+          BINARY_URL: ${{ secrets.GT403_BINARY_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$BINARY_URL" == https://* ]]
+          mkdir -p "$RUNNER_TEMP/inputs"
+          curl --fail --silent --location --proto '=https' --proto-redir '=https' --retry 2 "$BINARY_URL" -o "$RUNNER_TEMP/inputs/libgrowtopia.so"
+          echo "594adbdea09d2b4328a1fb7e7a4e7f4c192c88777500c1c44b3e03dc5cbd9e52  $RUNNER_TEMP/inputs/libgrowtopia.so" | sha256sum -c -
+      - name: Download independently pinned artifacts concurrently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/inputs" \
+            '16852918811 17ea3c0453f500f924ebcb533776591f5978649b7117c5384517141b1a562c3c catalog' \
+            '16749673188 7d938c092bf70f99c0f0eb463a15aeb0189630d142c89e29ec4e1d7ad8d40455 rank' \
+            '16609809024 817798fc2ee6521984833ebc837ba193e7d2518f607ba5b1f1af87ba1c842249 old' \
+            '16858761270 fec983ef0460e9a3cb9a7f2b97261b47ecef9f0ef2d5b6ef6e47e0bafbb9bc39 parent' \
+            '16856854562 cc456268aca51f9adfbaf6256342e7550090e4e7c4beaa60418bc9ae428a9fe7 inspection'
+      - name: Native replay and independent C++ comparison
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+          c++ -std=c++17 -O2 -ffp-contract=off -Wall -Wextra -Wpedantic -Werror -I decomp/reconstruction/include decomp/reconstruction/tests/external_session_native.cpp -o "$RUNNER_TEMP/native"
+          "$RUNNER_TEMP/venv/bin/python" decomp/reconstruction/semantic/external_session.py --inputs "$RUNNER_TEMP/inputs" --out "$RUNNER_TEMP/verified"
+          "$RUNNER_TEMP/native" "$RUNNER_TEMP/verified/external_session_fixtures.txt" | tee "$RUNNER_TEMP/verified/compiled-native-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gt403-external-session187j
+          path: ${{ runner.temp }}/verified/
+          if-no-files-found: warn
+          retention-days: 30
