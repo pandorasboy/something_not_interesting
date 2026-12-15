@@ -595,6 +595,15 @@ jobs:
           python3 decomp/reconstruction/semantic/verify_post186_preflight.py --inputs "$RUNNER_TEMP/catalog-input/post186" --download
           bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/catalog-input/post186" \
             '16852105296 c42802d532feb02e95418bf0da746fb99575e3f7cd26fdc5857c370bc50aaf7e preflight'
+      - name: Fetch post187 consolidation sources and verified preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GT403_FETCH_JOBS: "6"
+        run: |
+          set -euo pipefail
+          python3 decomp/reconstruction/semantic/verify_post187_preflight.py --inputs "$RUNNER_TEMP/catalog-input/post187" --download
+          bash decomp/reconstruction/semantic/fetch_pinned_artifacts.sh "$RUNNER_TEMP/catalog-input/post187" \
+            '16878060729 54e63da462d64bfb6c66be2ed3a9662f4d80b46bfec02881fea94c8cce8cc1f3 preflight'
       - name: Resolve AArch64 disassembler
         run: |
           set -euo pipefail
@@ -613,6 +622,12 @@ jobs:
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/catalog-venv"
           "$RUNNER_TEMP/catalog-venv/bin/pip" install --disable-pip-version-check -r decomp/reconstruction/requirements-native.txt
+      - name: Validate pinned post187 preflight and prior exact transition before historical replay
+        env:
+          PYTHONPATH: decomp/reconstruction/semantic:decomp/reconstruction/catalog
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/catalog-venv/bin/python" decomp/reconstruction/catalog/verify_post187_consolidated.py --inputs "$RUNNER_TEMP/catalog-input"
       - name: Validate pinned post186 preflight and prior exact transition before historical replay
         env:
           PYTHONPATH: decomp/reconstruction/semantic:decomp/reconstruction/catalog
@@ -808,12 +823,12 @@ jobs:
             --semantic decomp/reconstruction/catalog/semantic-addresses.tsv \
             --objdump "$GT403_OBJDUMP" \
             --out "$RUNNER_TEMP/native-catalog" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Verify exact catalog187 coverage transition and preserve both historical transitions
+      - name: Verify exact catalog188 coverage transition and preserve all historical transitions
         env:
           PYTHONPATH: decomp/reconstruction/semantic:decomp/reconstruction/catalog
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/catalog-venv/bin/python" decomp/reconstruction/catalog/verify_post186_consolidated.py --inputs "$RUNNER_TEMP/catalog-input" --result "$RUNNER_TEMP/native-catalog"
+          "$RUNNER_TEMP/catalog-venv/bin/python" decomp/reconstruction/catalog/verify_post187_consolidated.py --inputs "$RUNNER_TEMP/catalog-input" --result "$RUNNER_TEMP/native-catalog"
       - name: Classify whole native inventory for automated batches
         run: |
           set -euo pipefail
