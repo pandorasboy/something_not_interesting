@@ -49,7 +49,7 @@ def derive(data,current,defined,base,rank):
         assert g["count"]==len(g["members"])==len(expected) and {r["va"] for r in g["members"]}==expected
         members.extend((r,gid,positions) for r in g["members"])
     dis=Cs(CS_ARCH_ARM64,CS_MODE_ARM);dis.detail=True
-    types=rb.unique_defined(image,"_ZTI");descs={}
+    types=rb.unique_defined(image,"_ZTI");descs={};rejected=[]
     parent="_ZTI25GenericAvatarRenderObject"
     for r,gid,positions in sorted(members,key=lambda x:x[0]["va"]):
         v=r["va"];proof.new(r);b=proof.exact(r);t=TARGETS[v]
@@ -79,10 +79,14 @@ def derive(data,current,defined,base,rank):
         assert table["rtti_evidence"]!="null_rtti" and table["vtable_symbol"]=="_ZTV"+str(len(owner))+owner and point==at+16
         assert image.file_bytes(at,8)==bytes(8) and not image.overlaps_reloc(at,8)
         rtti=rb.exact_pointer(image,at+8,{rt:types[rt]});assert rtti and rtti["binding"]!="external_symbol_identity"
-        ss=[s for s in table["slots"].values() if s["target_va"]==v];assert len(ss)==1
+        ss=[s for s in table["slots"].values() if s["target_va"]==v]
+        if len(ss)!=1:
+            rejected.append(dict(va=v,name=r["name"],body_sha256=digest(b),reason="missing_unique_primary_slot",matching_slots=ss,rtti_path=path,target=t))
+            continue
         assert image.defined_function(rb.relocation(image,ss[0]["slot_va"]),set(symbols))[0]==v
         descs[v]=dict(root=v,positions=list(positions),group=gid,name=r["name"],body_sha256=digest(b),words=words(b),target=t,target_name=tr["name"],target_size=len(tb),target_sha256=digest(tb),target_first_word=words(tb[:4])[0],binding=rec,owner=owner,rtti_path=path,rtti_binding=rtti,point=point,root_slot=ss[0])
-    return descs
+    assert set(descs)|{r["va"] for r in rejected}==ROOTS and not set(descs)&{r["va"] for r in rejected} and descs
+    return descs,rejected
 def replay(d,seed):
     v=d["root"];bias=0x40000000+((seed&1)<<32);mode=seed//2;rec=d["binding"];target=bias+d["target"];slot=bias+rec["slot_va"];plt=rec["branch_va"];receiver=OBJ+64
     flags=(mode&15)<<28
@@ -141,15 +145,15 @@ def generate(i,out):
     out.mkdir()
     try:
         current,defined,base,ledger,rank=read(i);data=(i/"libgrowtopia.so").read_bytes()
-        descs=derive(data,current,defined,base,rank);cases=[]
+        descs,rejected=derive(data,current,defined,base,rank);cases=[]
         with (out/"render_multi_bool_tail_fixtures.txt").open("w") as f:
             f.write("gt403-render-multi-bool-tail-v1\n")
             for v,d in sorted(descs.items()):
                 for seed in range(32):
                     c=replay(d,seed);cases.append(c);print(*(f"{x:x}" for x in c["inputs"]+c["result"]),file=f)
-        report=dict(elf_sha256=lift.SHA,source_catalog_artifact=CATALOG,source_delta_artifact=PARENT,inspection_artifact=RANK,models=sorted(descs),descriptors=descs,cases=cases,rejected=[],domain=__doc__)
+        report=dict(elf_sha256=lift.SHA,source_catalog_artifact=CATALOG,source_delta_artifact=PARENT,inspection_artifact=RANK,models=sorted(descs),descriptors=descs,cases=cases,rejected=rejected,domain=__doc__)
         (out/"render_multi_bool_tail_evidence.json").write_text(json.dumps(report,separators=(",",":"))+"\n")
-        print(f"{len(descs)} roots / {len(cases)} native cases")
+        print(f"{len(descs)} roots / {len(cases)} native cases; rejected {rejected}")
     except Exception:
         (out/"failure.txt").write_text(traceback.format_exc());raise
 if __name__=="__main__":

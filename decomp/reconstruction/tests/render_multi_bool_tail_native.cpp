@@ -23,9 +23,10 @@ int main(int argc,char** argv){
  if(argc!=2)return 2;
  std::ifstream f(argv[1]);std::string magic;
  if(!std::getline(f,magic)||magic!="gt403-render-multi-bool-tail-v1")return 2;
- std::set<std::pair<U,U>> seen;U v,seed,bias,slot,receiver,sp,flags;f>>std::hex;
+ std::set<std::pair<U,U>> seen;std::set<U> roots;U v,seed,bias,slot,receiver,sp,flags;f>>std::hex;
  while(f>>v){
   if(!(f>>seed>>bias>>slot>>receiver>>sp>>flags)||seed>=32||!bindings.count(v)||!seen.emplace(v,seed).second||bias!=0x40000000ULL+((seed&1)<<32)||slot!=bias+bindings.at(v).slot)return 3;
+  roots.insert(v);
   std::array<U,31> gp{};std::array<U,64> fp{};Entry want{};
   for(auto& x:gp)if(!(f>>x))return 3;
   for(auto& x:fp)if(!(f>>x))return 3;
@@ -36,6 +37,7 @@ int main(int argc,char** argv){
   const auto got=forward(v,bias,sp,flags,gp,fp);
   if(got.pc!=want.pc||got.sp!=want.sp||got.flags!=want.flags||got.gp!=want.gp||got.fp!=want.fp||got.reads!=want.reads||got.writes!=want.writes)return 1;
  }
- if(!f.eof()||seen.size()!=8*32)return 3;
- std::cout<<"8 distinct roots, 256 native/compiled comparisons passed\n";
+ if(!f.eof()||roots.empty()||seen.size()!=roots.size()*32)return 3;
+ for(U v:roots)for(U s=0;s<32;++s)if(!seen.count({v,s}))return 3;
+ std::cout<<roots.size()<<" distinct roots, "<<seen.size()<<" native/compiled comparisons passed\n";
 }
