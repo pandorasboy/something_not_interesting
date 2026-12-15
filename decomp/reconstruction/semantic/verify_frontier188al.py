@@ -102,10 +102,10 @@ def main():
                     if n%16:
                         add([276,280]);add(*(range(284,312,4) for _ in range(n%16)))
                 add([312])
-        for t,a,b,n,lr,sp in ev:
+        for t,dest,source,n,lr,sp in ev:
             if t==fc.COPY:
-                assert a+n<=b or b+n<=a
-                ir.update(range(b,b+n));iw.update(range(a,a+n))
+                assert dest+n<=source or source+n<=dest
+                ir.update(range(source,source+n));iw.update(range(dest,dest+n))
         binding={off:(rec,t) for (off,t),rec in zip(fc.PLANS[mode],d["bindings"])}
         trace=[];targets=[]
         for off in pc:
