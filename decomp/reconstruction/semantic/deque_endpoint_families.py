@@ -97,8 +97,11 @@ def derive(data,current,base,ledger,rank,old,inspection,previous,lane):
             assert rec and rec["kind"]=="defined_plt",(hex(v),off,rec)
             t=rec["target_va"];calls[site]=rec["branch_va"];bindings[rec["branch_va"]]=rec
             if "::_M_allocate_node()" in name and off==40:
-                tb,_=exact(t,True);assert t in base and tb["size"]==72 and tb["name"].startswith("ubiservices::ContainerAllocator<") and ">::allocate(unsigned long, void const*)" in tb["name"]
-                assert current[t]["semantic_model"]=="AllocationGrowthFamiliesModel::ContainerAllocate"
+                tb,_=exact(t,True)
+                specs=((0x16642e0,80,"Extension"),(0x1640d7c,72,"Extension"),(0x1643de0,72,"Extension"),(0x16648b0,80,"Extension"),(0x166ba94,80,"Growth"),(0x167218c,80,"Extension"),(0x1663d2c,80,"Growth"),(0x1672be4,100,"Final"),(0x16731c8,80,"Growth"))
+                at,size,family=specs[lane]
+                assert t==at and t in base and tb["size"]==size and tb["name"].startswith("ubiservices::ContainerAllocator<") and ">::allocate(unsigned long, void const*)" in tb["name"]
+                assert current[t]["semantic_model"]=="Allocation"+family+"FamiliesModel::ContainerAllocate"
                 boundaries[site]=dict(kind=0,body=tb,binding=rec)
             else:visit(t,depth+1)
         bodies[v]=body;visiting.remove(v)
